@@ -1,0 +1,71 @@
+name: CI/CD
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bot:
+    name: Bot build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+      - run: npm install --no-audit --no-fund
+        working-directory: src/app
+      - run: npm run build
+        working-directory: src/app
+
+  dashboard-frontend:
+    name: Dashboard frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+      - run: npm install --no-audit --no-fund
+        working-directory: src/dashboard/frontend
+      - run: npm run lint
+        working-directory: src/dashboard/frontend
+      - run: npm run build
+        working-directory: src/dashboard/frontend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-frontend-${{ github.sha }}
+          path: src/dashboard/frontend/dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  dashboard-backend:
+    name: Dashboard backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/dashboard/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, ctype, iconv, sqlite3, pdo_sqlite
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: php artisan test
+
