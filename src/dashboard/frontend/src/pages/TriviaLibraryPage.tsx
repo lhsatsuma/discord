@@ -3,6 +3,7 @@ import { ErrorAlert } from '../components/ErrorAlert'
 import { PageHeading } from '../components/PageHeading'
 import { CopyToClipboardButton } from '../components/CopyToClipboardButton'
 import { api } from '../lib/api'
+import { routePaths } from '../router'
 import { TriviaContentPage } from './TriviaContentPage'
 
 type LibraryCategory = {
@@ -117,8 +118,8 @@ export function TriviaLibraryPage({ token, section, isSuperadmin, onNavigate }: 
         action={<button type="button" className="save-button" onClick={() => setView('create')}>Create trivia content</button>}
       />
       <nav className="trivia-library-tabs" aria-label="Trivia library sections">
-        <button type="button" className={section === 'categories' ? 'active' : ''} onClick={() => onNavigate('/trivia/library/categories')}>Categories</button>
-        <button type="button" className={section === 'questions' ? 'active' : ''} onClick={() => onNavigate('/trivia/library/questions')}>Questions</button>
+        <button type="button" className={section === 'categories' ? 'active' : ''} onClick={() => onNavigate(routePaths.triviaCategories)}>Categories</button>
+        <button type="button" className={section === 'questions' ? 'active' : ''} onClick={() => onNavigate(routePaths.triviaQuestions)}>Questions</button>
       </nav>
       <ErrorAlert message={error} className="page-alert"/>
 

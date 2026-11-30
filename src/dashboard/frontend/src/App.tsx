@@ -21,7 +21,8 @@ import { MemeSettingsPage } from './pages/settings/MemeSettingsPage'
 import { VoiceUpdatesPage } from './pages/settings/VoiceUpdatesPage'
 import { WelcomeMessagePage } from './pages/settings/WelcomeMessagePage'
 import { TriviaSettingsPage } from './pages/settings/TriviaSettingsPage'
-import { blankConfig, type Channel, type Config, type Page, type Server, type SettingGroup, type TriviaCategory, type User } from './types/dashboard'
+import { blankConfig, type Channel, type Config, type Server, type SettingGroup, type TriviaCategory, type User } from './types/dashboard'
+import { resolveRoute, routePaths, useDashboardRouter } from './router'
 
 const TOKEN_KEY = 'guilddesk.jwt'
 const PROFILE_KEY = 'guilddesk.user'
@@ -67,30 +68,8 @@ function readStoredUser(): User | null {
   }
 }
 
-function normalizeRoute(path: string): string {
-  const legacyTriviaContentRoute = path.match(/^\/servers\/(\d+)\/trivia\/content\/?$/)
-  if (legacyTriviaContentRoute) {
-    const libraryRoute = '/trivia/library/questions'
-    window.history.replaceState({}, '', libraryRoute)
-    return libraryRoute
-  }
-
-  if (path === '/trivia/library' || path === '/trivia/library/') {
-    const questionsRoute = '/trivia/library/questions'
-    window.history.replaceState({}, '', questionsRoute)
-    return questionsRoute
-  }
-
-  const legacyServerRoute = path.match(/^\/servers\/config\/(\d+)\/?$/)
-  if (!legacyServerRoute) return path
-
-  const normalizedPath = `/servers/${legacyServerRoute[1]}`
-  window.history.replaceState({}, '', normalizedPath)
-  return normalizedPath
-}
-
 function App() {
-  const [path, setPath] = useState(() => normalizeRoute(window.location.pathname))
+  const { pathname: path, route, navigate: routerNavigate } = useDashboardRouter()
   const [token, setToken] = useState(() => readAuthValue(TOKEN_KEY) || '')
   const [user, setUser] = useState<User | null>(() => readStoredUser())
   const [validatedToken, setValidatedToken] = useState('')
@@ -111,31 +90,14 @@ function App() {
   const callbackProcessed = useRef(false)
   const loadedServersToken = useRef('')
   const loadedConfigServerId = useRef('')
-  const serverRoute = path.match(/^\/servers\/(\d+)(?:\/(autoban|memes|channels|voice|welcome|locale|trivia))?\/?$/)
-  const isServerRoute = serverRoute !== null
-  const serverId = serverRoute?.[1] || ''
-  const page: Page = path === '/auth/callback' ? 'callback'
-    : path === '/home' ? 'home'
-      : path === '/trivia/library' || path === '/trivia/library/' ? 'trivia-questions'
-        : path === '/trivia/library/categories' ? 'trivia-categories'
-        : path === '/trivia/library/questions' ? 'trivia-questions'
-      : path === '/privacy-policy' ? 'privacy-policy'
-        : path === '/terms-of-service' ? 'terms-of-service'
-      : path === '/user-commands' ? 'user-commands'
-      : path === '/superadmin/status' ? 'superadmin-status'
-        : path === '/superadmin/logs' ? 'superadmin-logs'
-            : path === '/superadmin/trivia/review' ? 'superadmin-trivia'
-        : serverRoute ? (serverRoute[2] as SettingGroup | undefined) || 'server'
-        : 'login'
-  const isPublicDocument = page === 'privacy-policy' || page === 'terms-of-service' || page === 'user-commands'
+  const { page, serverId, isServerRoute, isPublicDocument, isSuperadminRoute } = route
 
-  const navigate = useCallback((to: string) => {
-    window.history.pushState({}, '', to)
-    setPath(to)
-    if (!to.startsWith('/servers/')) setLoading(false)
+  const navigate = useCallback((to: string, replace = false) => {
+    const destination = routerNavigate(to, { replace })
+    if (!resolveRoute(destination).isServerRoute) setLoading(false)
     setError('')
     setNotice('')
-  }, [])
+  }, [routerNavigate])
 
   const expireSession = useCallback(() => {
     removeAuthValue(TOKEN_KEY)
@@ -147,16 +109,9 @@ function App() {
     setSessionCheckError('')
     setUser(null)
     setServers([])
-    window.history.replaceState({}, '', '/login')
-    setPath('/login')
+    navigate(routePaths.login, true)
     setError('Your session expired. Please sign in with Discord again.')
-  }, [])
-
-  useEffect(() => {
-    const pop = () => setPath(normalizeRoute(window.location.pathname))
-    window.addEventListener('popstate', pop)
-    return () => window.removeEventListener('popstate', pop)
-  }, [])
+  }, [navigate])
 
   useEffect(() => {
     window.addEventListener(SESSION_EXPIRED_EVENT, expireSession)
@@ -171,14 +126,14 @@ function App() {
         loadedServersToken.current = ''
         loadedConfigServerId.current = ''
         setValidatedToken('')
+        setSessionCheckError('')
         setServers([])
         setServer(null)
 
         if (!event.newValue) {
           setToken('')
           setUser(null)
-          window.history.replaceState({}, '', '/login')
-          setPath('/login')
+          navigate(routePaths.login, true)
           setError('Your dashboard session ended in another tab. Sign in again to continue.')
           return
         }
@@ -194,23 +149,23 @@ function App() {
 
     window.addEventListener('storage', syncSessionAcrossTabs)
     return () => window.removeEventListener('storage', syncSessionAcrossTabs)
-  }, [])
+  }, [navigate])
 
   useLayoutEffect(() => {
     // Discord must be able to return to this public route to finish OAuth login.
-    if (path === '/auth/callback' || isPublicDocument) return
+    if (page === 'callback' || isPublicDocument) return
 
-    if (path.startsWith('/superadmin/') && sessionVerified && user && !user.is_superadmin) {
-      window.history.replaceState({}, '', '/home')
-      setPath('/home')
-      setError('This area is only available to the system superadmin.')
+    if (isSuperadminRoute && sessionVerified && user && !user.is_superadmin) {
+      queueMicrotask(() => {
+        navigate(routePaths.home, true)
+        setError('This area is only available to the system superadmin.')
+      })
       return
     }
 
-    if (path === '/login') {
+    if (page === 'login') {
       if (token) {
-        window.history.replaceState({}, '', '/home')
-        queueMicrotask(() => setPath('/home'))
+        queueMicrotask(() => navigate(routePaths.home, true))
       }
       return
     }
@@ -218,19 +173,18 @@ function App() {
     if (!token) {
       removeAuthValue(TOKEN_KEY)
       removeAuthValue(PROFILE_KEY)
-      window.history.replaceState({}, '', '/login')
       queueMicrotask(() => {
-        setPath('/login')
+        navigate(routePaths.login, true)
         setError('Sign in with Discord to access the dashboard.')
         setUser(null)
         setServers([])
         setServer(null)
       })
     }
-  }, [path, token, user, sessionVerified, isPublicDocument])
+  }, [path, page, token, user, sessionVerified, isPublicDocument, isSuperadminRoute, navigate])
 
   useEffect(() => {
-    if (path !== '/auth/callback' || callbackProcessed.current) return
+    if (page !== 'callback' || callbackProcessed.current) return
     callbackProcessed.current = true
 
     const hash = new URLSearchParams(window.location.hash.slice(1))
@@ -244,18 +198,18 @@ function App() {
     if (receivedToken) {
       storeAuthValue(TOKEN_KEY, receivedToken)
       removeAuthValue(PROFILE_KEY)
-      window.history.replaceState({}, '', '/home')
       queueMicrotask(() => {
+        navigate(routePaths.home, true)
         setUser(null)
         setValidatedToken('')
+        setSessionCheckError('')
         setToken(receivedToken)
-        setPath('/home')
       })
       return
     }
 
     if (authorizationCode && authorizationState) {
-      window.history.replaceState({}, '', '/auth/callback')
+      queueMicrotask(() => navigate(routePaths.authCallback, true))
       fetch('/api/auth/exchange', {
         method: 'POST',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -272,14 +226,12 @@ function App() {
         setUser(result.user)
         setSessionCheckError('')
         setValidatedToken(result.token)
-        window.history.replaceState({}, '', '/home')
+        navigate(routePaths.home, true)
         setToken(result.token)
-        setPath('/home')
       }).catch(reason => {
         console.warn('Discord login callback failed.', reason)
+        navigate(routePaths.login, true)
         setError(reason instanceof Error ? reason.message : 'Discord login could not be completed. Please try again.')
-        window.history.replaceState({}, '', '/login')
-        setPath('/login')
       })
       return
     }
@@ -304,9 +256,11 @@ function App() {
       : errorDescription || (returnedError
         ? `Discord returned “${returnedError}”. Check the app’s OAuth settings.`
         : 'The Discord callback arrived without an authorization code or state.')
-    window.history.replaceState({}, '', '/login')
-    queueMicrotask(() => { setError(callbackMessage); setPath('/login') })
-  }, [path])
+    queueMicrotask(() => {
+      navigate(routePaths.login, true)
+      setError(callbackMessage)
+    })
+  }, [page, navigate])
 
   useEffect(() => {
     const oauthError = new URLSearchParams(window.location.search).get('error')
@@ -317,22 +271,19 @@ function App() {
       oauth_failed: 'Discord could not complete the login. Please try again.',
       oauth_unavailable: 'Discord login is not configured yet.',
     }
-    window.history.replaceState({}, '', '/login')
-    queueMicrotask(() => { setError(messages[oauthError] || 'Login failed. Please try again.'); setPath('/login') })
-  }, [path])
+    queueMicrotask(() => {
+      navigate(routePaths.login, true)
+      setError(messages[oauthError] || 'Login failed. Please try again.')
+    })
+  }, [page, navigate])
 
   useEffect(() => {
     if (isPublicDocument) return
-    if (!token) {
-      setValidatedToken('')
-      setSessionCheckError('')
-      return
-    }
+    if (!token) return
     if (validatedToken === token) {
       return
     }
     let active = true
-    setSessionCheckError('')
     api<{ user: User }>('/me', token)
       .then(profile => {
         if (active) {
@@ -413,7 +364,7 @@ function App() {
     setSessionCheckError('')
     setUser(null)
     setServers([])
-    navigate('/login')
+    navigate(routePaths.login)
   }
 
   const save = async () => {
@@ -462,13 +413,13 @@ function App() {
 
   const openServer = (selectedServer: Server) => {
     setServer(selectedServer)
-    navigate(`/servers/${selectedServer.id}`)
+    navigate(routePaths.server(selectedServer.id))
   }
 
-  const openGroup = (group: SettingGroup) => navigate(`/servers/${serverId}/${group}`)
+  const openGroup = (group: SettingGroup) => navigate(routePaths.serverSettings(serverId, group))
   const settingsProps = {
     server, config, loading, saving, error, saveError, notice,
-    onBack: () => navigate(`/servers/${serverId}`), onDismissError: () => setError(''),
+    onBack: () => navigate(routePaths.server(serverId)), onDismissError: () => setError(''),
     onConfigChange: setValue, onSave: save,
   }
 
@@ -480,12 +431,12 @@ function App() {
     user={user}
     active={page}
     showHeader
-    onHome={() => navigate(token ? '/home' : '/login')}
+    onHome={() => navigate(token ? routePaths.home : routePaths.login)}
     onLogout={logout}
-    onTriviaLibrary={() => navigate('/trivia/library/questions')}
-    onSuperadminStatus={() => navigate('/superadmin/status')}
-    onSuperadminLogs={() => navigate('/superadmin/logs')}
-    onSuperadminTrivia={() => navigate('/superadmin/trivia/review')}
+    onTriviaLibrary={() => navigate(routePaths.triviaQuestions)}
+    onSuperadminStatus={() => navigate(routePaths.superadminStatus)}
+    onSuperadminLogs={() => navigate(routePaths.superadminLogs)}
+    onSuperadminTrivia={() => navigate(routePaths.superadminTriviaReview)}
   >
     {!isVerifyingSession && <>
     {page === 'login' && <LoginPage error={!token ? error : ''}/>}
@@ -504,7 +455,7 @@ function App() {
     />}
     {page === 'server' && (loading
       ? <div className="loading-state"><span className="spinner"/> Loading server settings…</div>
-      : <ServerOverviewPage server={server} error={error} onDismissError={() => setError('')} onBack={() => navigate('/home')} onOpenGroup={openGroup}/>)}
+      : <ServerOverviewPage server={server} error={error} onDismissError={() => setError('')} onBack={() => navigate(routePaths.home)} onOpenGroup={openGroup}/>)}
     {page === 'autoban' && <AutoModerationPage {...settingsProps}/>}
     {page === 'memes' && <MemeSettingsPage {...settingsProps} subredditText={subredditText} onSubredditTextChange={value => { setSubredditText(value); setNotice(''); setSaveError('') }}/>}
     {page === 'channels' && <ChannelRulesPage {...settingsProps} channels={channels}/>}
@@ -517,7 +468,7 @@ function App() {
     {page === 'superadmin-trivia' && (user?.is_superadmin ? <SuperadminTriviaPage token={token}/> : <div className="loading-state"><span className="spinner"/> Verifying superadmin access…</div>)}
     </>}
     {isVerifyingSession && (sessionCheckError
-      ? <div className="session-check-state"><ErrorAlert message={sessionCheckError} className="page-alert"/><button type="button" className="back-button" onClick={() => setSessionCheckAttempt(attempt => attempt + 1)}>Retry session check</button></div>
+      ? <div className="session-check-state"><ErrorAlert message={sessionCheckError} className="page-alert"/><button type="button" className="back-button" onClick={() => { setSessionCheckError(''); setSessionCheckAttempt(attempt => attempt + 1) }}>Retry session check</button></div>
       : <div className="loading-state"><span className="spinner"/> Verifying your session…</div>)}
   </DashboardTemplate>
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { User } from '../types/dashboard'
 import { Icon } from './Icon'
 import { getDashboardPublicLinks, type DashboardPublicLinks } from '../lib/publicConfig'
+import { routePaths } from '../router'
 
 type Props = {
   user: User | null
@@ -56,7 +57,7 @@ export function DashboardTemplate({ user, active, children, onHome, onLogout, on
 
   return <div className="app-shell">
     {showHeader && <header className="topbar">
-      <a className="brand" href="/home" onClick={event => { event.preventDefault(); onHome() }}>
+      <a className="brand" href={routePaths.home} onClick={event => { event.preventDefault(); onHome() }}>
         <span className="brand-mark"><Icon name="discord" size={23}/></span>
         <span>guild<span className="brand-soft">desk</span><small>SERVER CONTROL CENTER</small></span>
       </a>
@@ -68,14 +69,14 @@ export function DashboardTemplate({ user, active, children, onHome, onLogout, on
             User Guide <span className="menu-caret"/>
           </button>
           {userGuideMenuOpen && <div className="user-guide-dropdown" role="menu">
-            <a href="/privacy-policy" role="menuitem" onClick={() => setUserGuideMenuOpen(false)}>Privacy Policy</a>
-            <a href="/terms-of-service" role="menuitem" onClick={() => setUserGuideMenuOpen(false)}>Terms of Service</a>
-            <a href="/user-commands" role="menuitem" onClick={() => setUserGuideMenuOpen(false)}>User Commands</a>
+            <a href={routePaths.privacyPolicy} role="menuitem" onClick={() => setUserGuideMenuOpen(false)}>Privacy Policy</a>
+            <a href={routePaths.termsOfService} role="menuitem" onClick={() => setUserGuideMenuOpen(false)}>Terms of Service</a>
+            <a href={routePaths.userCommands} role="menuitem" onClick={() => setUserGuideMenuOpen(false)}>User Commands</a>
             {publicLinks.bot_invite && <a href={publicLinks.bot_invite} target="_blank" rel="noreferrer" role="menuitem" onClick={() => setUserGuideMenuOpen(false)}>Invite bot</a>}
             {publicLinks.support_invite && <a href={publicLinks.support_invite} target="_blank" rel="noreferrer" role="menuitem" onClick={() => setUserGuideMenuOpen(false)}>Support server</a>}
           </div>}
         </div>
-        {!user && <a className={`nav-link ${active === 'login' ? 'active' : ''}`} href="/login">Login</a>}
+        {!user && <a className={`nav-link ${active === 'login' ? 'active' : ''}`} href={routePaths.login}>Login</a>}
         {user?.is_superadmin && <div className="superadmin-nav" ref={superadminMenuRef}>
           <button type="button" className={`nav-link superadmin-trigger ${active.startsWith('superadmin-') ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={superadminMenuOpen} onClick={() => { setUserGuideMenuOpen(false); setSuperadminMenuOpen(open => !open) }}>
             <Icon name="shield" size={17}/> Superadmin <span className="menu-caret"/>
