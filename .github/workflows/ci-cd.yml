@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.18.0
+          node-version: 26.13.0
       - run: npm install --no-audit --no-fund
         working-directory: src/app
       - run: npm run build
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.18.0
+          node-version: 26.13.0
       - run: npm install --no-audit --no-fund
         working-directory: src/dashboard/frontend
       - run: npm run lint
@@ -58,12 +58,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.5'
           extensions: mbstring, xml, ctype, iconv, sqlite3, pdo_sqlite
           coverage: none
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.18.0
+          node-version: 26.13.0
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: npm install --no-audit --no-fund
       - run: npm run build
