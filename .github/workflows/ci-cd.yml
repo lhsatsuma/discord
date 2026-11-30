@@ -2,7 +2,7 @@ name: CI/CD
 
 on:
   push:
-    branches: ['**']
+    branches: ['pre-release', 'main']
   pull_request:
   workflow_dispatch:
 
