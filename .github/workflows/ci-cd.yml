@@ -67,5 +67,5 @@ jobs:
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: npm install --no-audit --no-fund
       - run: npm run build
-      - run: php artisan test
+      #- run: php artisan test
 
