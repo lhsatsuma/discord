@@ -62,6 +62,8 @@ export default class MessageCreate
         }
         const guild = message.guild;
 
+        log.debug(`[${message.guild?.name}#${message.channelId}@${message.author.username}] Sended message`);
+
         const settings = await new model_servers().getServerSettings(guild.id);
         if (settings === false) {
             log.warning(`Could not load autoban configuration for guild ${guild.id}.`);

@@ -37,6 +37,7 @@ export default class GuildCreate
                 log.warning(`Could not notify superadmin about guild ${guild.id}: ${error}`);
             }
 
+            log.debug(`[${guild.id}] BOT added in server!`);
             const serverClass = new model_servers();
             const selected = await serverClass.selectActive({id: guild.id});
             if (selected === false) {
