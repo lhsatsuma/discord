@@ -1,7 +1,7 @@
 import userCommands from '../content/User-Commands.md?raw'
 import { PageHeading } from '../components/PageHeading'
 import { routePaths } from '../router'
-import { renderMarkdown } from './MarkdownPage'
+import { renderMarkdown } from '../lib/renderMarkdown'
 
 export function UserCommandsPage() {
   return <div className="markdown-page">

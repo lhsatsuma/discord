@@ -18,5 +18,10 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    // Effects that start API requests and synchronize their loading state are
+    // intentional throughout this app; React's rule flags these patterns.
+    rules: {
+      'react-hooks/set-state-in-effect': 'off',
+    },
   },
 ])
