@@ -10,7 +10,7 @@ export const isLocaleCode = (value: string): value is LocaleCode =>
   localeOptions.some(locale => locale.value === value)
 
 export type SettingGroup = 'autoban' | 'memes' | 'channels' | 'voice' | 'welcome' | 'locale' | 'trivia'
-export type Page = 'login' | 'home' | 'server' | SettingGroup | 'trivia-content' | 'trivia-categories' | 'trivia-questions' | 'superadmin-status' | 'superadmin-logs' | 'superadmin-trivia' | 'privacy-policy' | 'terms-of-service' | 'user-commands' | 'callback'
+export type Page = 'login' | 'home' | 'server' | SettingGroup | 'trivia-content' | 'game-categories' | 'trivia-questions' | 'hangman-content' | 'superadmin-status' | 'superadmin-logs' | 'superadmin-trivia' | 'privacy-policy' | 'terms-of-service' | 'user-commands' | 'callback'
 export type TriviaCategory = { id: string; short_description: string; description: string; locale: LocaleCode; approved: boolean }
 
 export type Config = {
@@ -26,6 +26,7 @@ export type Config = {
   welcome_message: string
   admin_channels: string[]
   forbidden_channels: string[]
+  birthday_channels: string[]
   trivia_categories: string[]
   trivia_questions_per_day: number
 }
@@ -57,6 +58,7 @@ export const blankConfig: Config = {
   welcome_message: '',
   admin_channels: [],
   forbidden_channels: [],
+  birthday_channels: [],
   trivia_categories: [],
   trivia_questions_per_day: 3,
 }

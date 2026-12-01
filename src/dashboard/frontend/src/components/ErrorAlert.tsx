@@ -12,6 +12,9 @@ export function ErrorAlert({ message, onDismiss }: Props) {
     kind="error"
     title="Something went wrong"
     message={message}
-    onClose={() => { onDismiss ? onDismiss() : setDismissed(true) }}
+    onClose={() => {
+      if (onDismiss) onDismiss()
+      else setDismissed(true)
+    }}
   />
 }

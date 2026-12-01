@@ -35,6 +35,7 @@ export default class pickup_lines_add extends appSubCommandBase
                 .setDescription(lang.translate(this.parentName, `SUBCMD_${this.name.toUpperCase()}_OPTION_CONTENT`))
                 .setRequired(true)
                 .setMinLength(2)
+                .setMaxLength(256)
         )
 
         return this;
@@ -46,6 +47,7 @@ export default class pickup_lines_add extends appSubCommandBase
 
         let result = await model_pickup_lines.insert({
             locale: lang.locale,
+            server: interaction.guildId,
             content: content,
             created_by: interaction.user.id
         });

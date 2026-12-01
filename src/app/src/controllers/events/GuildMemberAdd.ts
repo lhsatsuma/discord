@@ -32,6 +32,7 @@ export default class GuildMemberAdd
     {
         this.main.on(Events.GuildMemberAdd, async (member) => {
             try {
+                log.debug(`[${member.guild.id}][${member.id}] New member entered!`);
                 await this.sendWelcomeMessage(member);
             } catch (error) {
                 log.warning(`Could not send welcome message for member ${member.id} in guild ${member.guild.id}: ${error}`);

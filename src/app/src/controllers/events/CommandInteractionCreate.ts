@@ -42,11 +42,23 @@ export default class InteractionCreate
                 });
                 return;
             }
-            const settings = await new model_servers().getServerSettings(interaction.guildId);
-            await lang.runWithLocale(
-                settings === false ? DEFAULT_LOCALE : settings.locale,
-                () => this.handleCommand(interaction)
-            );
+            try {
+                const settings = await new model_servers().getServerSettings(interaction.guildId);
+                await lang.runWithLocale(
+                    settings === false ? DEFAULT_LOCALE : settings.locale,
+                    () => this.handleCommand(interaction)
+                );
+            } catch (error) {
+                log.warning(`Could not dispatch interaction ${interaction.id}: ${error}`);
+                if (!interaction.replied && !interaction.deferred) {
+                    await interaction.reply({
+                        content: lang.translate('globals', 'CMD_ERROR'),
+                        flags: [MessageFlags.Ephemeral]
+                    }).catch((replyError: unknown) => {
+                        log.warning(`Could not reply to failed interaction ${interaction.id}: ${replyError}`);
+                    });
+                }
+            }
         });
     }
 

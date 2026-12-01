@@ -98,6 +98,47 @@ export default class model_servers extends model_base
     active?: boolean;
     name?: string;
 
+    async syncJoinedGuilds(guilds: Array<{id: string; name: string}>): Promise<boolean>
+    {
+        try {
+            const guildIds = guilds.map(guild => guild.id);
+            await this.query(
+                `UPDATE ${this.table}
+                 SET active = false, updated_at = CURRENT_TIMESTAMP
+                 WHERE active = true AND NOT (id = ANY($1::text[]))`,
+                [guildIds]
+            );
+            for (const guild of guilds) {
+                await this.query(
+                    `INSERT INTO ${this.table} (id, name, active, created_by, created_at, updated_at)
+                     VALUES ($1, $2, true, 'SYSTEM', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                     ON CONFLICT (id) DO UPDATE
+                     SET name = EXCLUDED.name, active = true, updated_at = CURRENT_TIMESTAMP`,
+                    [guild.id, guild.name]
+                );
+            }
+            return true;
+        } catch (error) {
+            log.warning(`Could not synchronize bot guild membership: ${error}`);
+            return false;
+        }
+    }
+
+    async setServerActive(serverId: string, active: boolean): Promise<boolean>
+    {
+        try {
+            await this.query(
+                `UPDATE ${this.table} SET active = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+                [serverId, active]
+            );
+            await this.invalidateSettingsCache(serverId);
+            return true;
+        } catch (error) {
+            log.warning(`Could not update server ${serverId} active state: ${error}`);
+            return false;
+        }
+    }
+
     async selectActive(fields: { id: string }): Promise<this | null | false>
     {
         try{

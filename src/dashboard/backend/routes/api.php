@@ -2,24 +2,31 @@
 
 use App\Http\Controllers\AdminConfigController;
 use App\Http\Controllers\DashboardAuthController;
+use App\Http\Controllers\HangmanContentController;
 use App\Http\Controllers\SuperadminController;
 use App\Http\Controllers\TriviaContentController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/auth/discord', [DashboardAuthController::class, 'redirect']);
-Route::post('/auth/exchange', [DashboardAuthController::class, 'exchangeCode']);
+Route::get('/auth/discord', [DashboardAuthController::class, 'redirect'])->middleware('throttle:10,1');
+Route::post('/auth/exchange', [DashboardAuthController::class, 'exchangeCode'])->middleware('throttle:5,1');
 Route::post('/auth/callback-failure', [DashboardAuthController::class, 'callbackFailure'])->middleware('throttle:10,1');
 Route::get('/public-config', [DashboardAuthController::class, 'publicConfig']);
-Route::middleware('dashboard.jwt')->group(function (): void {
+Route::middleware(['dashboard.jwt', 'throttle:120,1'])->group(function (): void {
     Route::get('/me', [DashboardAuthController::class, 'me']);
     Route::post('/logout', [DashboardAuthController::class, 'logout']);
     Route::get('/trivia/library', [TriviaContentController::class, 'library']);
     Route::get('/trivia/library/categories', [TriviaContentController::class, 'libraryCategories']);
+    Route::get('/games/library/categories', [TriviaContentController::class, 'libraryCategories']);
     Route::get('/trivia/library/questions', [TriviaContentController::class, 'library']);
     Route::get('/trivia/submission-categories', [TriviaContentController::class, 'submissionCategories']);
-    Route::post('/trivia/categories', [TriviaContentController::class, 'storeLibraryCategory']);
-    Route::post('/trivia/questions', [TriviaContentController::class, 'storeLibraryQuestion']);
-    Route::post('/trivia/questions/import', [TriviaContentController::class, 'importLibraryQuestions']);
+    Route::get('/games/submission-categories', [TriviaContentController::class, 'submissionCategories']);
+    Route::post('/trivia/categories', [TriviaContentController::class, 'storeLibraryCategory'])->middleware('throttle:10,1');
+    Route::post('/games/categories', [TriviaContentController::class, 'storeLibraryCategory'])->middleware('throttle:10,1');
+    Route::post('/trivia/questions', [TriviaContentController::class, 'storeLibraryQuestion'])->middleware('throttle:10,1');
+    Route::post('/trivia/questions/import', [TriviaContentController::class, 'importLibraryQuestions'])->middleware('throttle:3,1');
+    Route::get('/hangman/library/words', [HangmanContentController::class, 'libraryWords']);
+    Route::post('/hangman/words', [HangmanContentController::class, 'storeWord'])->middleware('throttle:10,1');
+    Route::post('/hangman/words/import', [HangmanContentController::class, 'importWords'])->middleware('throttle:3,1');
     Route::get('/servers', [AdminConfigController::class, 'servers']);
     Route::get('/servers/{serverId}/config', [AdminConfigController::class, 'show']);
     Route::put('/servers/{serverId}/config', [AdminConfigController::class, 'update']);
@@ -31,8 +38,13 @@ Route::middleware('dashboard.jwt')->group(function (): void {
     Route::get('/superadmin/status', [SuperadminController::class, 'status']);
     Route::get('/superadmin/logs/{process}', [SuperadminController::class, 'logs'])->where('process', 'app|scheduler');
     Route::get('/superadmin/trivia/review', [SuperadminController::class, 'triviaReview']);
+    Route::get('/superadmin/games/review', [SuperadminController::class, 'triviaReview']);
     Route::post('/superadmin/trivia/categories/{categoryId}/approve', [SuperadminController::class, 'approveTriviaCategory']);
     Route::delete('/superadmin/trivia/categories/{categoryId}', [SuperadminController::class, 'rejectTriviaCategory']);
+    Route::post('/superadmin/games/categories/{categoryId}/approve', [SuperadminController::class, 'approveTriviaCategory']);
+    Route::delete('/superadmin/games/categories/{categoryId}', [SuperadminController::class, 'rejectTriviaCategory']);
     Route::post('/superadmin/trivia/questions/{questionId}/approve', [SuperadminController::class, 'approveTriviaQuestion']);
     Route::delete('/superadmin/trivia/questions/{questionId}', [SuperadminController::class, 'rejectTriviaQuestion']);
+    Route::post('/superadmin/hangman/words/{wordId}/approve', [SuperadminController::class, 'approveHangmanWord']);
+    Route::delete('/superadmin/hangman/words/{wordId}', [SuperadminController::class, 'rejectHangmanWord']);
 });

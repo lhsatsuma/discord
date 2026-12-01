@@ -22,11 +22,14 @@ declare global{
 globalThis.entryMode = 'scheduler';
 globalThis.startTimeApp = new Date();
 const {default: entryPointApp} = await import('#src/entryPointScheduler.ts');
+const {default: log} = await import('#includes/log.ts');
+process.on('unhandledRejection', (reason) => {
+    log.fatal(`Unhandled promise rejection: ${reason instanceof Error ? reason.stack ?? reason.message : String(reason)}`);
+});
 const main = new entryPointApp();
 try{
     await main.init();
 }catch(e){
-    const {default: log} = await import('#includes/log.ts');
     log.err(`Error initializing scheduler: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
     await log.flush();
     process.exit(1);

@@ -14,7 +14,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { ChatInputCommandInteraction, Collection, SlashCommandSubcommandBuilder } from 'discord.js';
+import { ChatInputCommandInteraction, Collection, MessageFlags, SlashCommandSubcommandBuilder } from 'discord.js';
 import lang from '#includes/lang.ts';
 import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 import model_memes from '#models/memes.ts';
@@ -36,9 +36,17 @@ export default class memes_list extends appSubCommandBase
     async execute(interaction: ChatInputCommandInteraction)
     {
         let memes_found = await model_memes.listAll({server: interaction.guild?.id});
-        if(memes_found == false){
-            interaction.reply({
-                content: lang.translate('system', 'DB_ERROR')
+        if(memes_found === false){
+            await interaction.reply({
+                content: lang.translate('globals', 'DB_ERROR'),
+                flags: [MessageFlags.Ephemeral]
+            });
+            return true;
+        }
+        if (!memes_found.length) {
+            await interaction.reply({
+                content: lang.translate(this.parentName, 'NO_RECORDS'),
+                flags: [MessageFlags.Ephemeral]
             });
             return true;
         }

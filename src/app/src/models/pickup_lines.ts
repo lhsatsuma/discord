@@ -58,17 +58,23 @@ const pickupLineFields = {
 } as const satisfies Record<string, fieldInterface>;
 
 type pickupLineFieldName = keyof typeof pickupLineFields;
-type pickupLineLocaleFilter = Pick<Record<pickupLineFieldName, string>, 'locale'>;
+type pickupLineFilter = Pick<Record<pickupLineFieldName, string | undefined>, 'locale' | 'server'>;
 
 class model_pickup_lines extends model_base
 {
     table = 'pickup_lines';
     fields = pickupLineFields;
 
-    async getRandom(fields: pickupLineLocaleFilter)
+    async getRandom(fields: pickupLineFilter)
     {
         try{
-            const res = await this.select('content', [], `locale = ${this.bind(fields.locale)}`, "RANDOM()", 1);
+            const res = await this.select(
+                'content',
+                [],
+                `(server = ${this.bind(fields.server)} OR (server IS NULL AND created_by = 'SYSTEM')) AND locale = ${this.bind(fields.locale)}`,
+                "RANDOM()",
+                1
+            );
             return res.rows[0];
         }catch(e){
             log.warning('Error on database');

@@ -48,6 +48,13 @@ export default class entryPointApp extends entryPoint
             return false;
         }
 
+        const synchronizedGuilds = await new model_servers().syncJoinedGuilds(
+            this.guilds.cache.map(guild => ({id: guild.id, name: guild.name}))
+        );
+        if (!synchronizedGuilds) {
+            log.warning('Guild membership reconciliation failed during startup.');
+        }
+
         log.debug(lang.translate('system', 'START_LOADING_COMMANDS'));
         const loadedCommands = await this.loadCommands();
         if (!loadedCommands) {
@@ -168,6 +175,12 @@ export default class entryPointApp extends entryPoint
                 this.guildCommandRegistrationQueue.delete(guildId);
             }
         }
+    }
+
+    unregisterGuildCommands(guildId: string): void
+    {
+        this.registeredGuildLocales.delete(guildId);
+        this.guildCommandRegistrationQueue.delete(guildId);
     }
 
     private async registerCommandsForGuildNow(guildId: string): Promise<void>

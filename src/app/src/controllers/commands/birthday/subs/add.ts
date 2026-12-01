@@ -29,19 +29,19 @@ export default class birthday_add extends appSubCommandBase
         this.builded = new SlashCommandSubcommandBuilder()
         .setName(lang.translate(this.parentName, `SUBCMD_${this.name.toUpperCase()}_NAME`))
         .setDescription(lang.translate(this.parentName, `SUBCMD_${this.name.toUpperCase()}_DESCRIPTION`))
-        .addUserOption(option =>
+            .addUserOption(option =>
                 option
                     .setName('user')
                     .setDescription(lang.translate('birthday', `SUBCMD_${this.name.toUpperCase()}_OPTION_USER`))
                     .setRequired(true)
             )
-            .addStringOption(option =>
+        .addStringOption(option =>
                 option.setName('birthdate')
                     .setDescription(lang.translate('birthday', `SUBCMD_${this.name.toUpperCase()}_OPTION_BIRTHDATE`))
                     .setRequired(true)
                     .setMinLength(5)
                     .setMaxLength(5)
-            )
+            );
         return this;
     }
 
@@ -50,7 +50,12 @@ export default class birthday_add extends appSubCommandBase
         const user = interaction.options.getUser('user');
         const birthdate = interaction.options.getString('birthdate');
 
-        if(!user || !birthdate){
+        const birthdayUser = user ?? interaction.user;
+        if (birthdayUser.id !== interaction.user.id && !await this.requireManageGuild(interaction)) {
+            return true;
+        }
+
+        if (!birthdate) {
             return false;
         }
 
@@ -74,7 +79,7 @@ export default class birthday_add extends appSubCommandBase
 
         let birthdayClass = new model_server_members();
         
-        const activeBirthday = await birthdayClass.selectActive({server: interaction.guild?.id, user_id: user.id});
+        const activeBirthday = await birthdayClass.selectActive({server: interaction.guild?.id, user_id: birthdayUser.id});
         if(activeBirthday === false){
             await interaction.reply({
                 content: lang.translate('globals', 'DB_ERROR'),
@@ -86,8 +91,8 @@ export default class birthday_add extends appSubCommandBase
         const birthdateFull = new Date(Date.UTC(2000, month - 1, day)).toUTCString();
         birthdayClass.birthdate = birthdateFull;
         birthdayClass.server = interaction.guild?.id;
-        birthdayClass.user_id = user.id;
-        birthdayClass.username = user.username;
+        birthdayClass.user_id = birthdayUser.id;
+        birthdayClass.username = birthdayUser.username;
         birthdayClass.created_by = interaction.user.id;
         
         if(!await birthdayClass.save()){

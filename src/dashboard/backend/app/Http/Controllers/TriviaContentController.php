@@ -167,8 +167,12 @@ class TriviaContentController extends Controller
         }
     }
 
-    public function storeLibraryCategory(Request $request): JsonResponse
+    public function storeLibraryCategory(Request $request, DashboardSuperadmin $dashboardSuperadmin): JsonResponse
     {
+        if (! $this->canSubmitGlobalLibrary($request, $dashboardSuperadmin)) {
+            return response()->json(['message' => 'Join or manage a configured server before submitting shared trivia content.'], 403);
+        }
+
         try {
             $data = $request->validate([
                 'locale' => ['required', 'in:en-US,pt-BR'],
@@ -226,6 +230,10 @@ class TriviaContentController extends Controller
 
     public function storeLibraryQuestion(Request $request, DashboardSuperadmin $dashboardSuperadmin): JsonResponse
     {
+        if (! $this->canSubmitGlobalLibrary($request, $dashboardSuperadmin)) {
+            return response()->json(['message' => 'Join or manage a configured server before submitting shared trivia content.'], 403);
+        }
+
         $question = $request->validate($this->questionRules());
         $userId = (string) $request->attributes->get('dashboard.session')['identity']['id'];
 
@@ -234,13 +242,17 @@ class TriviaContentController extends Controller
 
     public function importLibraryQuestions(Request $request, DashboardSuperadmin $dashboardSuperadmin): JsonResponse
     {
+        if (! $this->canSubmitGlobalLibrary($request, $dashboardSuperadmin)) {
+            return response()->json(['message' => 'Join or manage a configured server before submitting shared trivia content.'], 403);
+        }
+
         $data = $request->validate([
-            'questions' => ['required', 'array', 'min:1', 'max:200'],
+            'questions' => ['required', 'array', 'min:1', 'max:20'],
             'questions.*.category' => ['required', 'uuid'],
             'questions.*.difficulty' => ['required', 'in:easy,medium,hard'],
             'questions.*.question' => ['required', 'string', 'max:4096'],
             'questions.*.correct' => ['required', 'string', 'max:255'],
-            'questions.*.incorrects' => ['required', 'array', 'size:3'],
+            'questions.*.incorrects' => ['required', 'array', 'min:1', 'max:22'],
             'questions.*.incorrects.*' => ['required', 'string', 'max:255'],
             'questions.*.explanation' => ['nullable', 'string', 'max:1024'],
         ]);
@@ -327,12 +339,12 @@ class TriviaContentController extends Controller
         }
 
         $data = $request->validate([
-            'questions' => ['required', 'array', 'min:1', 'max:200'],
+            'questions' => ['required', 'array', 'min:1', 'max:20'],
             'questions.*.category' => ['required', 'uuid'],
             'questions.*.difficulty' => ['required', 'in:easy,medium,hard'],
             'questions.*.question' => ['required', 'string', 'max:4096'],
             'questions.*.correct' => ['required', 'string', 'max:255'],
-            'questions.*.incorrects' => ['required', 'array', 'size:3'],
+            'questions.*.incorrects' => ['required', 'array', 'min:1', 'max:22'],
             'questions.*.incorrects.*' => ['required', 'string', 'max:255'],
             'questions.*.explanation' => ['nullable', 'string', 'max:1024'],
         ]);
@@ -341,6 +353,14 @@ class TriviaContentController extends Controller
     }
 
     /** @return array<string, list<string>> */
+    private function canSubmitGlobalLibrary(Request $request, DashboardSuperadmin $dashboardSuperadmin): bool
+    {
+        $session = $request->attributes->get('dashboard.session', []);
+        $userId = (string) ($session['identity']['id'] ?? '');
+
+        return $dashboardSuperadmin->isUser($userId) || ! empty($session['guilds']);
+    }
+
     private function questionRules(): array
     {
         return [
@@ -348,7 +368,7 @@ class TriviaContentController extends Controller
             'difficulty' => ['required', 'in:easy,medium,hard'],
             'question' => ['required', 'string', 'max:4096'],
             'correct' => ['required', 'string', 'max:255'],
-            'incorrects' => ['required', 'array', 'size:3'],
+            'incorrects' => ['required', 'array', 'min:1', 'max:22'],
             'incorrects.*' => ['required', 'string', 'max:255'],
             'explanation' => ['nullable', 'string', 'max:1024'],
         ];
