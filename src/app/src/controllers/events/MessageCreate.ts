@@ -38,6 +38,7 @@ type MessageDeletionSweep = {
 export default class MessageCreate
 {
     main: entryPointApp;
+    private readonly activeAutoban = new Set<string>();
 
     constructor(main: entryPointApp)
     {
@@ -95,15 +96,33 @@ export default class MessageCreate
             }
         }
 
-        if (member.permissions.has(PermissionFlagsBits.Administrator)) {
+        if (member.permissions.has(PermissionFlagsBits.Administrator)
+            || member.permissions.has(PermissionFlagsBits.ManageMessages)
+            || member.permissions.has(PermissionFlagsBits.ModerateMembers)) {
             return;
         }
+
+        const lockKey = `${guild.id}:${member.id}`;
+        if (this.activeAutoban.has(lockKey)) return;
+        if (settings.autoban_punishment === 'ban' && !member.bannable) {
+            log.warning(`Cannot ban member ${member.id} for autoban: member is not bannable.`);
+            return;
+        }
+        if (settings.autoban_punishment === 'mute' && !member.moderatable) {
+            log.warning(`Cannot timeout member ${member.id} for autoban: member is not moderatable.`);
+            return;
+        }
+        this.activeAutoban.add(lockKey);
 
         let punishmentApplied = false;
         const punishmentReason = `Message sent in autoban channel ${message.channelId} (${message.id}).`;
         try {
             if (settings.autoban_punishment === 'ban') {
-                await guild.members.ban(member, {reason: punishmentReason});
+                const deleteMessageSeconds = Math.min(
+                    7 * 24 * 60 * 60,
+                    Math.max(0, settings.autoban_del_period * 60)
+                );
+                await guild.members.ban(member, {reason: punishmentReason, deleteMessageSeconds});
             } else {
                 await member.timeout(
                     settings.autoban_mute_days * 24 * 60 * 60 * 1000,
@@ -118,18 +137,37 @@ export default class MessageCreate
             );
         }
 
-        void this.runMessageDeletionSweep(
-            message,
-            guild,
-            member.id,
-            settings.admin_channels,
-            settings.autoban_del_period,
-            settings.autoban_punishment,
-            punishmentApplied
-        )
-            .catch((error: unknown) => {
-                log.warning(`Could not complete autoban cleanup workflow for message ${message.id}: ${error}`);
-            });
+        try {
+            if (!punishmentApplied) {
+                await this.sendAdminLog(message, settings.admin_channels, settings.autoban_punishment, false, null);
+                return;
+            }
+
+            if (settings.autoban_del_period === 0) {
+                await message.delete().catch((error: unknown) => {
+                    log.warning(`Could not delete autoban trigger message ${message.id}: ${error}`);
+                });
+            }
+
+            if (settings.autoban_punishment === 'ban') {
+                await this.sendAdminLog(message, settings.admin_channels, settings.autoban_punishment, true, null);
+                return;
+            }
+
+            await this.runMessageDeletionSweep(
+                message,
+                guild,
+                member.id,
+                settings.admin_channels,
+                settings.autoban_del_period,
+                settings.autoban_punishment,
+                true
+            );
+        } catch (error) {
+            log.warning(`Could not complete autoban cleanup workflow for message ${message.id}: ${error}`);
+        } finally {
+            this.activeAutoban.delete(lockKey);
+        }
     }
 
     private async runMessageDeletionSweep(
@@ -143,6 +181,8 @@ export default class MessageCreate
     ): Promise<void>
     {
         await this.sendAdminLog(message, adminChannels, punishment, punishmentApplied, null);
+
+        if (!punishmentApplied) return;
 
         try {
             const result = await this.deleteMemberMessages(guild, memberId, periodMinutes);

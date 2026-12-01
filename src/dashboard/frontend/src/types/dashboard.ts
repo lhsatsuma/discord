@@ -26,6 +26,7 @@ export type Config = {
   welcome_message: string
   admin_channels: string[]
   forbidden_channels: string[]
+  birthday_channels: string[]
   trivia_categories: string[]
   trivia_questions_per_day: number
 }
@@ -57,6 +58,7 @@ export const blankConfig: Config = {
   welcome_message: '',
   admin_channels: [],
   forbidden_channels: [],
+  birthday_channels: [],
   trivia_categories: [],
   trivia_questions_per_day: 3,
 }

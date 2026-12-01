@@ -10,7 +10,13 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('servers', function (Blueprint $table) {
+        $createIfMissing = static function (string $name, Closure $definition): void {
+            if (! Schema::hasTable($name)) {
+                Schema::create($name, $definition);
+            }
+        };
+
+        $createIfMissing('servers', function (Blueprint $table) {
             $table->string('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
 			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
@@ -28,7 +34,7 @@ return new class extends Migration
             $table->text('welcome_message')->nullable();
         });
 
-        Schema::create('admin_channels', function (Blueprint $table) {
+        $createIfMissing('admin_channels', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
 			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
@@ -39,7 +45,7 @@ return new class extends Migration
             $table->foreign('server', 'fk_admin_channels_server')->references('id')->on('servers');
         });
 
-        Schema::create('server_members', function (Blueprint $table) {
+        $createIfMissing('server_members', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
 			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
@@ -53,7 +59,7 @@ return new class extends Migration
             $table->foreign('server', 'fk_server_members_server')->references('id')->on('servers');
         });
 
-        Schema::create('channels_forbidden', function (Blueprint $table) {
+        $createIfMissing('channels_forbidden', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
 			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
@@ -64,7 +70,7 @@ return new class extends Migration
             $table->foreign('server', 'fk_channels_forbidden_server')->references('id')->on('servers');
         });
 
-        Schema::create('birthday_channels', function (Blueprint $table) {
+        $createIfMissing('birthday_channels', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
 			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
@@ -75,7 +81,7 @@ return new class extends Migration
             $table->foreign('server', 'fk_birthday_channels_server')->references('id')->on('servers');
         });
 
-        Schema::create('hangman', function (Blueprint $table) {
+        $createIfMissing('hangman', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
 			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
@@ -95,7 +101,7 @@ return new class extends Migration
                 ->references(['server', 'user_id'])->on('server_members');
         });
 
-        Schema::create('jankenpon', function (Blueprint $table) {
+        $createIfMissing('jankenpon', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
 			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
@@ -109,7 +115,7 @@ return new class extends Migration
             $table->foreign('server', 'fk_jankenpon_server')->references('id')->on('servers');
         });
 
-        Schema::create('jokes', function (Blueprint $table) {
+        $createIfMissing('jokes', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
 			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
@@ -121,7 +127,7 @@ return new class extends Migration
             $table->foreign('server', 'fk_jokes_server')->references('id')->on('servers');
         });
 
-        Schema::create('memes', function (Blueprint $table) {
+        $createIfMissing('memes', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
 			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
@@ -134,7 +140,7 @@ return new class extends Migration
             $table->foreign('server', 'fk_memes_server')->references('id')->on('servers');
         });
 
-        Schema::create('pickup_lines', function (Blueprint $table) {
+        $createIfMissing('pickup_lines', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
 			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
@@ -146,7 +152,7 @@ return new class extends Migration
             $table->foreign('server', 'fk_pickup_lines_server')->references('id')->on('servers');
         });
 
-        Schema::create('tic_tac_toe', function (Blueprint $table) {
+        $createIfMissing('tic_tac_toe', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
 			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
@@ -165,16 +171,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('tic_tac_toe');
-        Schema::dropIfExists('pickup_lines');
-        Schema::dropIfExists('memes');
-        Schema::dropIfExists('jokes');
-        Schema::dropIfExists('jankenpon');
-        Schema::dropIfExists('hangman');
-        Schema::dropIfExists('birthday_channels');
-        Schema::dropIfExists('channels_forbidden');
-        Schema::dropIfExists('server_members');
-        Schema::dropIfExists('admin_channels');
-        Schema::dropIfExists('servers');
+        // This baseline migration can adopt tables containing existing bot data.
+        // It intentionally does not drop those tables during rollback.
     }
 };

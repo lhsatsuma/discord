@@ -49,9 +49,28 @@ export default class modal_jokes_add extends appModalBase
     {
         let content = interaction.fields.getTextInputValue(`${this.name}_content`);
 
+        if (!interaction.guildId) {
+            await interaction.reply({
+                content: lang.translate('globals', 'CHANNEL_NOT_ALLOWED'),
+                flags: [MessageFlags.Ephemeral]
+            });
+            return false;
+        }
+
+        const candidateUrl = content.startsWith('http') ? validHttpsUrl(content) : null;
+        if (content.startsWith('http') && !candidateUrl) {
+            await interaction.reply({
+                content: 'Use a complete HTTPS URL or enter joke text.',
+                flags: [MessageFlags.Ephemeral]
+            });
+            return false;
+        }
+        const imageUrl = candidateUrl ? directImageUrl(candidateUrl) : null;
+
         let jokeClass = new model_jokes();
         let result = await jokeClass.insert({
             locale: lang.locale,
+            server: interaction.guildId,
             content: content,
             created_by: interaction.user.id
         });
@@ -68,19 +87,37 @@ export default class modal_jokes_add extends appModalBase
             content: lang.translate(this.parentName, `SUBCMD_${this.name.toUpperCase()}_SUCCESS`),
         };
         
-        if(content.toString().search('https://') !== -1 || content.toString().search('http://') !== -1){
+        if(imageUrl){
             //It's image
 
             replyData.embeds = [new EmbedBuilder()
             .setColor(Colors.Blue)
-            .setImage(content.toString())];
+            .setImage(imageUrl)];
         }else{
             //It's a text
             replyData.content += "\n\n"+content.replace(/\\n/g, '\n');
         }
 
-        await interaction.reply(replyData);
+        await interaction.reply({...replyData, allowedMentions: {parse: []}});
         
         return true;
     }
+}
+
+function validHttpsUrl(value: string): string | null
+{
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:' && url.hostname ? url.toString() : null;
+    } catch {
+        return null;
+    }
+}
+
+function directImageUrl(value: string): string | null
+{
+    const url = new URL(value);
+    const isDiscordMedia = ['cdn.discordapp.com', 'media.discordapp.net'].includes(url.hostname);
+    const hasImageExtension = /\.(?:png|jpe?g|gif|webp|avif)$/i.test(url.pathname);
+    return isDiscordMedia || hasImageExtension ? url.toString() : null;
 }

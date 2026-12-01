@@ -189,29 +189,16 @@ function App() {
 
     const hash = new URLSearchParams(window.location.hash.slice(1))
     const query = new URLSearchParams(window.location.search)
-    const receivedToken = hash.get('token')
     const authorizationCode = query.get('code') || hash.get('code')
     const authorizationState = query.get('state') || hash.get('state')
     const returnedError = query.get('error') || hash.get('error')
     const errorDescription = query.get('error_description') || hash.get('error_description')
 
-    if (receivedToken) {
-      storeAuthValue(TOKEN_KEY, receivedToken)
-      removeAuthValue(PROFILE_KEY)
-      queueMicrotask(() => {
-        navigate(routePaths.home, true)
-        setUser(null)
-        setValidatedToken('')
-        setSessionCheckError('')
-        setToken(receivedToken)
-      })
-      return
-    }
-
     if (authorizationCode && authorizationState) {
       queueMicrotask(() => navigate(routePaths.authCallback, true))
       fetch('/api/auth/exchange', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: authorizationCode, state: authorizationState }),
       }).then(async response => {
@@ -253,9 +240,9 @@ function App() {
     }).catch(reason => console.error('Could not send the OAuth callback diagnostic to Laravel.', reason))
     const callbackMessage = returnedError === 'access_denied'
       ? 'You cancelled Discord authorization.'
-      : errorDescription || (returnedError
-        ? `Discord returned “${returnedError}”. Check the app’s OAuth settings.`
-        : 'The Discord callback arrived without an authorization code or state.')
+      : returnedError
+        ? 'Discord could not complete the login. Please check the OAuth configuration and try again.'
+        : 'The Discord callback arrived without an authorization code or state.'
     queueMicrotask(() => {
       navigate(routePaths.login, true)
       setError(callbackMessage)
@@ -378,11 +365,12 @@ function App() {
       const availableChannelIds = new Set(channels.map(channel => channel.id))
       const adminChannels = config.admin_channels.filter(id => availableChannelIds.has(id))
       const forbiddenChannels = config.forbidden_channels.filter(id => availableChannelIds.has(id))
+      const birthdayChannels = config.birthday_channels.filter(id => availableChannelIds.has(id))
       await api(`/servers/${serverId}/config`, token, {
         method: 'PUT',
-        body: JSON.stringify({ ...config, subreddits_memes: subreddits, admin_channels: adminChannels, forbidden_channels: forbiddenChannels }),
+        body: JSON.stringify({ ...config, subreddits_memes: subreddits, admin_channels: adminChannels, forbidden_channels: forbiddenChannels, birthday_channels: birthdayChannels }),
       })
-      setConfig(current => ({ ...current, admin_channels: adminChannels, forbidden_channels: forbiddenChannels }))
+      setConfig(current => ({ ...current, admin_channels: adminChannels, forbidden_channels: forbiddenChannels, birthday_channels: birthdayChannels }))
       setNotice('Your server settings have been saved.')
     } catch (reason) {
       console.warn('Could not save server settings.', reason)

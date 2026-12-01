@@ -6,20 +6,20 @@ use App\Http\Controllers\SuperadminController;
 use App\Http\Controllers\TriviaContentController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/auth/discord', [DashboardAuthController::class, 'redirect']);
-Route::post('/auth/exchange', [DashboardAuthController::class, 'exchangeCode']);
+Route::get('/auth/discord', [DashboardAuthController::class, 'redirect'])->middleware('throttle:10,1');
+Route::post('/auth/exchange', [DashboardAuthController::class, 'exchangeCode'])->middleware('throttle:5,1');
 Route::post('/auth/callback-failure', [DashboardAuthController::class, 'callbackFailure'])->middleware('throttle:10,1');
 Route::get('/public-config', [DashboardAuthController::class, 'publicConfig']);
-Route::middleware('dashboard.jwt')->group(function (): void {
+Route::middleware(['dashboard.jwt', 'throttle:120,1'])->group(function (): void {
     Route::get('/me', [DashboardAuthController::class, 'me']);
     Route::post('/logout', [DashboardAuthController::class, 'logout']);
     Route::get('/trivia/library', [TriviaContentController::class, 'library']);
     Route::get('/trivia/library/categories', [TriviaContentController::class, 'libraryCategories']);
     Route::get('/trivia/library/questions', [TriviaContentController::class, 'library']);
     Route::get('/trivia/submission-categories', [TriviaContentController::class, 'submissionCategories']);
-    Route::post('/trivia/categories', [TriviaContentController::class, 'storeLibraryCategory']);
-    Route::post('/trivia/questions', [TriviaContentController::class, 'storeLibraryQuestion']);
-    Route::post('/trivia/questions/import', [TriviaContentController::class, 'importLibraryQuestions']);
+    Route::post('/trivia/categories', [TriviaContentController::class, 'storeLibraryCategory'])->middleware('throttle:10,1');
+    Route::post('/trivia/questions', [TriviaContentController::class, 'storeLibraryQuestion'])->middleware('throttle:10,1');
+    Route::post('/trivia/questions/import', [TriviaContentController::class, 'importLibraryQuestions'])->middleware('throttle:3,1');
     Route::get('/servers', [AdminConfigController::class, 'servers']);
     Route::get('/servers/{serverId}/config', [AdminConfigController::class, 'show']);
     Route::put('/servers/{serverId}/config', [AdminConfigController::class, 'update']);

@@ -50,7 +50,11 @@ export default class birthday_remove extends appSubCommandBase
             return true;
         }
 
-        const userId = interaction.options.getUser('user')?.id ?? interaction.user.id;
+        const selectedUser = interaction.options.getUser('user');
+        if (selectedUser && selectedUser.id !== interaction.user.id && !await this.requireManageGuild(interaction)) {
+            return true;
+        }
+        const userId = selectedUser?.id ?? interaction.user.id;
         const birthday = new model_server_members();
         const registeredBirthday = await birthday.selectActive({
             server: serverId,

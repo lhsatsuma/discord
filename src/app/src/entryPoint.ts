@@ -161,6 +161,7 @@ export default class entryPoint extends Client
 		}
 
 		this.heartbeatInterval = setInterval(async () => {
+            try {
 			if(config.DISCORD_BOT_HEARTBEAT > 0 && this.super_admin_channel){
 
 				//Reset heartbeat to a new message.
@@ -193,6 +194,9 @@ export default class entryPoint extends Client
                 };
 				this.msgHeartbeat.message = await this.super_admin_channel.send({ embeds: [exampleEmbed] });
 			}
+            } catch (error) {
+                log.warning(`Could not send heartbeat message: ${error}`);
+            }
 		}, config.DISCORD_BOT_HEARTBEAT * 1000);
 	}
 }

@@ -167,8 +167,12 @@ class TriviaContentController extends Controller
         }
     }
 
-    public function storeLibraryCategory(Request $request): JsonResponse
+    public function storeLibraryCategory(Request $request, DashboardSuperadmin $dashboardSuperadmin): JsonResponse
     {
+        if (! $this->canSubmitGlobalLibrary($request, $dashboardSuperadmin)) {
+            return response()->json(['message' => 'Join or manage a configured server before submitting shared trivia content.'], 403);
+        }
+
         try {
             $data = $request->validate([
                 'locale' => ['required', 'in:en-US,pt-BR'],
@@ -226,6 +230,10 @@ class TriviaContentController extends Controller
 
     public function storeLibraryQuestion(Request $request, DashboardSuperadmin $dashboardSuperadmin): JsonResponse
     {
+        if (! $this->canSubmitGlobalLibrary($request, $dashboardSuperadmin)) {
+            return response()->json(['message' => 'Join or manage a configured server before submitting shared trivia content.'], 403);
+        }
+
         $question = $request->validate($this->questionRules());
         $userId = (string) $request->attributes->get('dashboard.session')['identity']['id'];
 
@@ -234,8 +242,12 @@ class TriviaContentController extends Controller
 
     public function importLibraryQuestions(Request $request, DashboardSuperadmin $dashboardSuperadmin): JsonResponse
     {
+        if (! $this->canSubmitGlobalLibrary($request, $dashboardSuperadmin)) {
+            return response()->json(['message' => 'Join or manage a configured server before submitting shared trivia content.'], 403);
+        }
+
         $data = $request->validate([
-            'questions' => ['required', 'array', 'min:1', 'max:200'],
+            'questions' => ['required', 'array', 'min:1', 'max:20'],
             'questions.*.category' => ['required', 'uuid'],
             'questions.*.difficulty' => ['required', 'in:easy,medium,hard'],
             'questions.*.question' => ['required', 'string', 'max:4096'],
@@ -327,7 +339,7 @@ class TriviaContentController extends Controller
         }
 
         $data = $request->validate([
-            'questions' => ['required', 'array', 'min:1', 'max:200'],
+            'questions' => ['required', 'array', 'min:1', 'max:20'],
             'questions.*.category' => ['required', 'uuid'],
             'questions.*.difficulty' => ['required', 'in:easy,medium,hard'],
             'questions.*.question' => ['required', 'string', 'max:4096'],
@@ -341,6 +353,14 @@ class TriviaContentController extends Controller
     }
 
     /** @return array<string, list<string>> */
+    private function canSubmitGlobalLibrary(Request $request, DashboardSuperadmin $dashboardSuperadmin): bool
+    {
+        $session = $request->attributes->get('dashboard.session', []);
+        $userId = (string) ($session['identity']['id'] ?? '');
+
+        return $dashboardSuperadmin->isUser($userId) || ! empty($session['guilds']);
+    }
+
     private function questionRules(): array
     {
         return [

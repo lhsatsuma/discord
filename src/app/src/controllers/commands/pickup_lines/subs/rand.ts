@@ -39,7 +39,7 @@ export default class pickup_lines_rand extends appSubCommandBase
 
     async execute(interaction: ChatInputCommandInteraction)
     {
-        let pickup_lines = await model_pickup_lines.getRandom({locale: lang.locale});
+        let pickup_lines = await model_pickup_lines.getRandom({locale: lang.locale, server: interaction.guildId ?? undefined});
         
         if(pickup_lines == false){
             await interaction.reply({
@@ -66,18 +66,40 @@ export default class pickup_lines_rand extends appSubCommandBase
             textRet += lang.translate(this.parentName, 'SUBCMD_RAND_SEND_USER', [interaction.user.id, user.id]);
         }
 
-        if(pickup_lines.content.toString().search('https://') !== -1 || pickup_lines.content.toString().search('http://') !== -1){
+        const imageUrl = directImageUrl(pickup_lines.content);
+        if(imageUrl){
             //It's image
-            embedMsg.setImage(pickup_lines.content.toString());
+            embedMsg.setImage(imageUrl);
         }else{
             //It's a text
-            embedMsg.setTitle(pickup_lines.content.toString());
+            embedMsg.setTitle(pickup_lines.content.toString().slice(0, 256));
         }
 
         await interaction.reply({
             content: textRet,
-            embeds: [embedMsg]
+            embeds: [embedMsg],
+            allowedMentions: { parse: [], users: user ? [user.id] : [] }
         });
         return true;
     }
+}
+
+function validHttpsUrl(value: string): string | null
+{
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:' && url.hostname ? url.toString() : null;
+    } catch {
+        return null;
+    }
+}
+
+function directImageUrl(value: string): string | null
+{
+    const validatedUrl = validHttpsUrl(value);
+    if (!validatedUrl) return null;
+    const url = new URL(validatedUrl);
+    const isDiscordMedia = ['cdn.discordapp.com', 'media.discordapp.net'].includes(url.hostname);
+    const hasImageExtension = /\.(?:png|jpe?g|gif|webp|avif)$/i.test(url.pathname);
+    return isDiscordMedia || hasImageExtension ? url.toString() : null;
 }

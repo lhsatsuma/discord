@@ -335,7 +335,7 @@
 .callback-spinner { border-color:#3b355c; border-top-color:#a99aff; }
 
 .channel-rules-grid { overflow:hidden; border:1px solid #30343f; border-radius:8px; }
-.channel-rules-header,.channel-rule-row { display:grid; grid-template-columns:minmax(160px,1fr) 145px 145px; align-items:center; }
+.channel-rules-header,.channel-rule-row { display:grid; grid-template-columns:minmax(160px,1fr) repeat(3, minmax(88px, 120px)); align-items:center; }
 .channel-rules-header { min-height:42px; background:#171920; border-bottom:1px solid #30343f; }
 .channel-rules-header span { padding:0 12px; color:#a0a5b4; font-size:11px; font-weight:700; }
 .channel-rules-header span:not(:first-child) { text-align:center; }
@@ -466,7 +466,7 @@
 .confirmation-actions button:disabled { opacity:.65; cursor:wait; }
 
 @media (max-width: 640px) {
-  .channel-rules-header,.channel-rule-row { grid-template-columns:minmax(100px,1fr) 94px 94px; }
+  .channel-rules-header,.channel-rule-row { grid-template-columns:minmax(80px,1fr) repeat(3, 76px); }
   .channel-rules-header span { padding:0 6px; font-size:10px; }
   .channel-rule-name { padding:0 8px; font-size:12px; }
   .trivia-category-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }

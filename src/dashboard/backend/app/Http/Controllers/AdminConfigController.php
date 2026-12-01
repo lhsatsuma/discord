@@ -6,6 +6,7 @@ use App\Lib\DiscordApi;
 use App\Lib\DiscordRateLimitException;
 use App\Lib\DiscordUnauthorizedException;
 use App\Models\AdminChannel;
+use App\Models\BirthdayChannel;
 use App\Models\ForbiddenChannel;
 use App\Models\Server;
 use App\Models\ServerConfig;
@@ -97,6 +98,7 @@ class AdminConfigController extends Controller
                     'trivia_questions_per_day' => (int) ($configValue('trivia_questions_per_day') ?? self::DEFAULT_TRIVIA_QUESTIONS_PER_DAY),
                     'admin_channels' => AdminChannel::channelIdsForServer($serverId),
                     'forbidden_channels' => ForbiddenChannel::channelIdsForServer($serverId),
+                    'birthday_channels' => BirthdayChannel::channelIdsForServer($serverId),
                 ],
                 'trivia_categories' => TriviaCategory::catalog()->map(static fn (TriviaCategory $category): array => [
                     'id' => (string) $category->id,
@@ -143,6 +145,8 @@ class AdminConfigController extends Controller
                 'admin_channels.*' => ['required', 'string', 'regex:/^[0-9]{17,20}$/', 'distinct'],
                 'forbidden_channels' => ['sometimes', 'array', 'max:500'],
                 'forbidden_channels.*' => ['required', 'string', 'regex:/^[0-9]{17,20}$/', 'distinct'],
+                'birthday_channels' => ['sometimes', 'array', 'max:500'],
+                'birthday_channels.*' => ['required', 'string', 'regex:/^[0-9]{17,20}$/', 'distinct'],
             ]);
             $availableTriviaCategoryIds = TriviaCategory::idsForLocale($data['locale']);
             if (array_diff($data['trivia_categories'], $availableTriviaCategoryIds) !== []) {
@@ -173,7 +177,7 @@ class AdminConfigController extends Controller
                 throw ValidationException::withMessages(['welcome_channel_id' => 'Choose a text channel from this server.']);
             }
 
-            foreach (['admin_channels', 'forbidden_channels'] as $field) {
+            foreach (['admin_channels', 'forbidden_channels', 'birthday_channels'] as $field) {
                 if (array_key_exists($field, $data) && collect($data[$field])->diff($availableChannelIds)->isNotEmpty()) {
                     throw ValidationException::withMessages([$field => 'Choose text channels from this server.']);
                 }
@@ -207,6 +211,9 @@ class AdminConfigController extends Controller
                     }
                     if (array_key_exists('forbidden_channels', $data)) {
                         ForbiddenChannel::syncForServer($serverId, $data['forbidden_channels'], $userId);
+                    }
+                    if (array_key_exists('birthday_channels', $data)) {
+                        BirthdayChannel::syncForServer($serverId, $data['birthday_channels'], $userId);
                     }
                 }
 

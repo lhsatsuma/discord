@@ -13,6 +13,7 @@ import config from '#includes/config.ts';
 import database_pg from '#includes/database/database_pg.ts';
 import log from '#includes/log.ts';
 import model_base from '#models/base.ts';
+import {TRIVIA_QUESTION_TIMER_SECONDS} from '#includes/triviaConfig.ts';
 
 export interface triviaAlternativeRecord
 {
@@ -26,7 +27,7 @@ export interface triviaQuestionRecord
     progress_id: string;
     question_id: string;
     question: string;
-    explanation: string;
+    explanation: string | null;
     category: string;
     difficulty: number;
     alternatives: triviaAlternativeRecord[];
@@ -123,7 +124,7 @@ export default class model_trivia_members extends model_base
                     COUNT(*) FILTER (
                         WHERE answer IS NULL
                           AND answered = false
-                          AND created_at >= CURRENT_TIMESTAMP - INTERVAL '35 seconds'
+                          AND created_at >= CURRENT_TIMESTAMP - INTERVAL '${TRIVIA_QUESTION_TIMER_SECONDS} seconds'
                     )::int AS active_count
                  FROM ${this.table}
                  WHERE server = $1 AND user_id = $2`,
@@ -197,7 +198,7 @@ export default class model_trivia_members extends model_base
             const selected = questionResult.rows[0] as {
                 id: string;
                 question: string;
-                explanation: string;
+                explanation: string | null;
                 category: string;
                 category_name: string;
                 difficulty: number;
@@ -291,6 +292,26 @@ export default class model_trivia_members extends model_base
             };
         } catch (error) {
             log.warning(`Error saving trivia answer for ${fields.server}/${fields.userId}: ${error}`);
+            return false;
+        }
+    }
+
+    async expireQuestion(fields: {progressId: string; server: string; userId: string}): Promise<boolean | false>
+    {
+        try {
+            const result = await this.query(
+                `UPDATE ${this.table}
+                 SET answered = true,
+                     correct_answer = false,
+                     points = 0,
+                     updated_at = CURRENT_TIMESTAMP
+                 WHERE id = $1 AND server = $2 AND user_id = $3
+                   AND answer IS NULL AND answered = false`,
+                [fields.progressId, fields.server, fields.userId]
+            );
+            return result.rowCount === 1;
+        } catch (error) {
+            log.warning(`Error expiring trivia question for ${fields.server}/${fields.userId}: ${error}`);
             return false;
         }
     }

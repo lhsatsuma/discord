@@ -92,7 +92,6 @@ export default class model_base
 			fields = await this.beforeInsert(fields);
 
             await database_pg.query(`INSERT INTO ${this.table} (${Object.keys(fields).join(', ')}) VALUES (${Object.values(fields).map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(fields));
-			Object.assign(this, fields);
             return fields;
         }catch(e){
             log.warning('Error on database: '+e);
