@@ -57,6 +57,18 @@ function PaginationControls({ pagination, disabled, onPageChange }: { pagination
   </nav>
 }
 
+const PAGE_SIZE = 20
+const emptyPagination: Pagination = { current_page: 1, last_page: 1, per_page: PAGE_SIZE, total: 0 }
+
+function PaginationControls({ pagination, disabled, onPageChange }: { pagination: Pagination; disabled: boolean; onPageChange: (page: number) => void }) {
+  if (pagination.total <= pagination.per_page) return null
+  return <nav className="trivia-review-pagination" aria-label="Submission pages">
+    <button type="button" className="back-button" disabled={disabled || pagination.current_page <= 1} onClick={() => onPageChange(pagination.current_page - 1)}>Previous</button>
+    <span>Page {pagination.current_page} of {pagination.last_page} · {pagination.total} total</span>
+    <button type="button" className="back-button" disabled={disabled || pagination.current_page >= pagination.last_page} onClick={() => onPageChange(pagination.current_page + 1)}>Next</button>
+  </nav>
+}
+
 export function SuperadminTriviaPage({ token }: Props) {
   const [queue, setQueue] = useState<ReviewQueue>({
     categories: [], questions: [], words: [],
@@ -232,6 +244,15 @@ export function SuperadminTriviaPage({ token }: Props) {
       busy={busy !== ''}
       onConfirm={() => { void runBulkAction() }}
       onCancel={() => setConfirmBulk(null)}
+    />}
+    {confirmRejectAll && <ConfirmationModal
+      title="Reject all questions on this page?"
+      message={`This will permanently delete the ${queue.questions.length} questions currently shown on this page, including their alternatives. This action cannot be undone.`}
+      confirmLabel="Reject page questions"
+      busyLabel="Rejecting questions…"
+      busy={busy === 'all-reject-questions'}
+      onConfirm={() => { void rejectAllQuestions() }}
+      onCancel={() => setConfirmRejectAll(false)}
     />}
   </div>
 }
