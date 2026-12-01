@@ -95,10 +95,10 @@ class TwitchWebhookController extends Controller
                 if (! is_array($ids) || ! in_array($event['broadcaster_user_id'], $ids, true)) continue;
                 $channelConfig = ServerConfig::query()->where('server_id', $config->server_id)->where('config_code', 'twitch_channel_id')->first();
                 $channelId = (string) ($channelConfig?->value ?? $channelConfig?->long_value ?? '');
-                if (preg_match('/^[0-9]{17,20}$/', $channelId)) $targets[$channelId] = true;
+                if (preg_match('/^[0-9]{17,20}$/', $channelId)) $targets['id:'.$channelId] = $channelId;
             }
             $subscriberCount = 0;
-            foreach (array_keys($targets) as $channelId) {
+            foreach (array_values($targets) as $channelId) {
                 $subscriberCount += (int) $redis->publish(
                     'discord-bot:twitch-stream-online',
                     json_encode($eventData + ['channel_id' => $channelId], JSON_THROW_ON_ERROR),
