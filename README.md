@@ -29,6 +29,16 @@ npm ci
 npm run build
 ```
 
+## Twitch live alerts
+
+Configure these variables in the dashboard backend environment to register `stream.online` EventSub subscriptions when admins save broadcaster settings:
+
+- `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` from the Twitch application
+- `TWITCH_EVENTSUB_SECRET`, an ASCII secret between 10 and 100 characters
+- `TWITCH_EVENTSUB_CALLBACK`, the public HTTPS callback URL, normally `https://your-dashboard.example/api/webhooks/twitch`
+
+The callback must be reachable by Twitch over HTTPS. Server administrators configure Twitch channel links, such as `https://www.twitch.tv/bigbangdbike`, a Discord destination channel, a custom announcement message, and an optional role mention under the server's **Twitch live alerts** settings. The dashboard looks up the Twitch user ID automatically. Message templates support `{broadcaster}` and `{url}` placeholders. The Discord bot needs the `Manage Roles` permission to populate and validate the role list.
+
 Run `npm run app` and `npm run scheduler` from `src/app/` as separate long-running processes. Install the Laravel and React dependencies and build the dashboard from `src/dashboard/backend/` and `src/dashboard/frontend/` respectively.
 
 ## Documentation

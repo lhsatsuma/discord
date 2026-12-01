@@ -14,6 +14,13 @@ return [
         'bot_invite_url' => env('DISCORD_BOT_INVITE_URL', ''),
         'support_invite_url' => env('DISCORD_SUPPORT_INVITE_URL', ''),
     ],
+    'twitch' => [
+        'eventsub_secret' => env('TWITCH_EVENTSUB_SECRET', ''),
+        'client_id' => env('TWITCH_CLIENT_ID', ''),
+        'client_secret' => env('TWITCH_CLIENT_SECRET', ''),
+        'eventsub_callback' => env('TWITCH_EVENTSUB_CALLBACK', ''),
+        'ca_bundle' => env('TWITCH_CA_BUNDLE', env('DISCORD_CA_BUNDLE')),
+    ],
     'bot_app_path' => env('BOT_APP_PATH', dirname(base_path(), 2).DIRECTORY_SEPARATOR.'app'),
     'bot_log_dir' => env('BOT_LOG_DIR', 'logs'),
 

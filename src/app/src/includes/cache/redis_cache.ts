@@ -255,6 +255,7 @@ class redis_cache
         if (!subscriber.isReady) return;
         for (const [channel, listener] of this.subscriptions) {
             await subscriber.subscribe(channel, listener);
+            log.info(`Subscribed to Redis channel: ${channel}`);
         }
     }
 
