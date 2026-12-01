@@ -2,7 +2,7 @@ name: CI/CD
 
 on:
   push:
-    branches: ['pre-release', 'main']
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
@@ -22,7 +22,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 26.13.0
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: src/app
+      - run: npm audit --audit-level=high
+        working-directory: src/app
+      - run: npm test
         working-directory: src/app
       - run: npm run build
         working-directory: src/app
@@ -35,7 +39,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 26.13.0
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: src/dashboard/frontend
+      - run: npm audit --audit-level=high
         working-directory: src/dashboard/frontend
       - run: npm run lint
         working-directory: src/dashboard/frontend
@@ -65,7 +71,9 @@ jobs:
         with:
           node-version: 26.13.0
       - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: composer audit --locked --abandoned=report
       - run: npm install --no-audit --no-fund
+      - run: npm audit --audit-level=high
       - run: npm run build
       #- run: php artisan test
 

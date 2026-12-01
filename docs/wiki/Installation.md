@@ -44,6 +44,7 @@ APP_ENV=production
 APP_DEBUG=false
 APP_URL=https://api.example.com
 FRONTEND_ORIGIN=https://dashboard.example.com
+TRUSTED_PROXIES=127.0.0.1,::1
 
 DISCORD_CLIENT_ID=your_discord_application_client_id
 DISCORD_CLIENT_SECRET=your_discord_application_client_secret
@@ -117,6 +118,12 @@ server {
     ssl_certificate     /path/to/fullchain.pem;
     ssl_certificate_key /path/to/privkey.pem;
 
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; form-action 'self' https://discord.com; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: https://cdn.discordapp.com https://media.discordapp.net; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self' data:" always;
+
     # Optional loopback listener for the frontend Nginx proxy.
     listen 127.0.0.1:8081;
 
@@ -150,6 +157,12 @@ server {
     ssl_certificate     /path/to/fullchain.pem;
     ssl_certificate_key /path/to/privkey.pem;
 
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; form-action 'self' https://discord.com; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: https://cdn.discordapp.com https://media.discordapp.net; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self' data:" always;
+
     location ^~ /api/ {
         proxy_pass http://127.0.0.1:8081;
         proxy_set_header Host api.example.com;
@@ -172,6 +185,8 @@ systemctl reload nginx
 ```
 
 Check that the API responds through the frontend origin at `https://dashboard.example.com/api/...` and that the Discord callback returns to `https://dashboard.example.com/auth/callback`.
+
+`TRUSTED_PROXIES` must list the IP addresses of the proxies that connect directly to PHP-FPM. Keep the loopback defaults for the Nginx example above; if a container or load balancer is in front of Laravel, set the exact private proxy addresses instead. This lets Laravel apply IP-based throttles to the original client address.
 
 ## Install the Discord bot and scheduler
 
