@@ -22,6 +22,7 @@ import log from '#includes/log.ts';
 import config from '#includes/config.ts';
 import redisCache from '#includes/cache/redis_cache.ts';
 import model_servers from '#models/server.ts';
+import announceTwitchLive from '#controllers/redisActions/announceTwitchLive.ts';
 
 export default class entryPointApp extends entryPoint
 {
@@ -121,6 +122,12 @@ export default class entryPointApp extends entryPoint
             this.commandDefinitionsByLocale.set(locale.value, definitions);
         }
 
+        await redisCache.subscribe('discord-bot:twitch-stream-online', (message) => {
+            void announceTwitchLive(this, message).catch((error: unknown) => {
+                log.warning(`Could not announce Twitch stream: ${error}`);
+            });
+        });
+
         if (config.DISCORD_BOT_SEND_COMMANDS_API) {
             log.debug(lang.translate('system', 'START_SENDING_COMMANDS_API'));
             this.commandRest = new REST().setToken(config.DISCORD_BOT_TOKEN);
@@ -130,7 +137,6 @@ export default class entryPointApp extends entryPoint
                         log.warning(`Could not refresh slash commands for guild ${serverId}: ${error}`);
                     });
                 });
-
                 for (const guild of this.guilds.cache.values()) {
                     await this.registerCommandsForGuild(guild.id);
                 }

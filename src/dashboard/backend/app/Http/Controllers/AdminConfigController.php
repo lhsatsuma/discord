@@ -13,6 +13,7 @@ use App\Models\ServerConfig;
 use App\Models\TriviaCategory;
 use App\Models\TriviaMember;
 use App\Services\DashboardGuilds;
+use App\Services\TwitchEventSub;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +41,7 @@ class AdminConfigController extends Controller
         return response()->json(['servers' => $guilds]);
     }
 
-    public function show(Request $request, string $serverId, DiscordApi $discordApi, DashboardGuilds $dashboardGuilds): JsonResponse
+    public function show(Request $request, string $serverId, DiscordApi $discordApi, DashboardGuilds $dashboardGuilds, TwitchEventSub $twitchEventSub): JsonResponse
     {
         [$guilds, $error] = $this->verifiedGuilds($request, $dashboardGuilds);
         if ($error) return $error;
@@ -59,11 +60,24 @@ class AdminConfigController extends Controller
                     'autoban_del_period', 'autoban_punishment', 'autoban_mute_days',
                     'send_voice_update', 'welcome_message_active', 'welcome_channel_id', 'welcome_message',
                     'locale', 'trivia_categories', 'trivia_questions_per_day',
+                    'twitch_broadcasters', 'twitch_channel_id',
+                    'twitch_broadcaster_channels',
+                    'twitch_notification_message', 'twitch_mention_role_id',
                 ]);
             $configValue = static function (string $code) use ($serverConfig): ?string {
                 $config = $serverConfig->get($code);
                 return $config?->long_value ?? $config?->value;
             };
+            $twitchChannels = json_decode($configValue('twitch_broadcaster_channels') ?? 'null', true);
+            if (! is_array($twitchChannels)) {
+                $legacyIds = json_decode($configValue('twitch_broadcasters') ?? '[]', true);
+                try {
+                    $twitchChannels = is_array($legacyIds) ? $twitchEventSub->channelUrlsForBroadcasterIds(array_values(array_filter($legacyIds, 'is_string'))) : [];
+                } catch (Throwable $error) {
+                    Log::warning('Could not resolve legacy Twitch broadcaster IDs for dashboard display.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
+                    $twitchChannels = [];
+                }
+            }
             $locale = $configValue('locale');
             $locale = in_array($locale, self::SUPPORTED_LOCALES, true) ? $locale : self::DEFAULT_LOCALE;
             $availableTriviaCategoryIds = TriviaCategory::idsForLocale($locale);
@@ -80,6 +94,14 @@ class AdminConfigController extends Controller
                 }
             }
             $channels = $discordApi->botGuildChannels($serverId);
+            $roleOptionsError = null;
+            try {
+                $roles = $discordApi->botGuildRoles($serverId);
+            } catch (Throwable $error) {
+                Log::warning('Could not load server roles for Twitch alert settings.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
+                $roles = [];
+                $roleOptionsError = 'Could not load roles. Make sure the bot has the Manage Roles permission.';
+            }
 
             return response()->json([
                 'server' => $guild,
@@ -99,6 +121,10 @@ class AdminConfigController extends Controller
                     'admin_channels' => AdminChannel::channelIdsForServer($serverId),
                     'forbidden_channels' => ForbiddenChannel::channelIdsForServer($serverId),
                     'birthday_channels' => BirthdayChannel::channelIdsForServer($serverId),
+                    'twitch_broadcasters' => $twitchChannels,
+                    'twitch_channel_id' => $configValue('twitch_channel_id'),
+                    'twitch_notification_message' => $configValue('twitch_notification_message') ?? '',
+                    'twitch_mention_role_id' => $configValue('twitch_mention_role_id'),
                 ],
                 'trivia_categories' => TriviaCategory::catalog()->map(static fn (TriviaCategory $category): array => [
                     'id' => (string) $category->id,
@@ -110,6 +136,13 @@ class AdminConfigController extends Controller
                 'channels' => array_values(array_map(static fn (array $channel): array => [
                     'id' => (string) $channel['id'], 'name' => (string) $channel['name'],
                 ], array_filter($channels, static fn ($channel): bool => is_array($channel) && ($channel['type'] ?? null) === 0))),
+                'roles' => array_values(array_map(static fn (array $role): array => [
+                    'id' => (string) $role['id'], 'name' => (string) $role['name'],
+                ], array_filter($roles, static fn ($role): bool => is_array($role)
+                    && isset($role['id'], $role['name'])
+                    && (string) $role['id'] !== $serverId
+                    && ! ($role['managed'] ?? false)))),
+                'role_options_error' => $roleOptionsError,
             ]);
         } catch (Throwable $error) {
             Log::error('Could not load server configuration.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
@@ -117,7 +150,7 @@ class AdminConfigController extends Controller
         }
     }
 
-    public function update(Request $request, string $serverId, DiscordApi $discordApi, DashboardGuilds $dashboardGuilds): JsonResponse
+    public function update(Request $request, string $serverId, DiscordApi $discordApi, DashboardGuilds $dashboardGuilds, TwitchEventSub $twitchEventSub): JsonResponse
     {
         [$guilds, $error] = $this->verifiedGuilds($request, $dashboardGuilds);
         if ($error) return $error;
@@ -141,6 +174,11 @@ class AdminConfigController extends Controller
                 'trivia_categories' => ['required', 'array', 'min:1', 'max:100'],
                 'trivia_categories.*' => ['required', 'string', 'uuid', 'distinct'],
                 'trivia_questions_per_day' => ['required', 'integer', 'between:1,20'],
+                'twitch_broadcasters' => ['sometimes', 'array', 'max:100'],
+                'twitch_broadcasters.*' => ['required', 'string', 'regex:~^(?:https?://)?(?:www\\.)?twitch\\.tv/[A-Za-z0-9_]{1,25}/?$~i', 'distinct'],
+                'twitch_channel_id' => ['nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
+                'twitch_notification_message' => ['nullable', 'string', 'max:1800'],
+                'twitch_mention_role_id' => ['nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
                 'admin_channels' => ['sometimes', 'array', 'max:500'],
                 'admin_channels.*' => ['required', 'string', 'regex:/^[0-9]{17,20}$/', 'distinct'],
                 'forbidden_channels' => ['sometimes', 'array', 'max:500'],
@@ -148,6 +186,13 @@ class AdminConfigController extends Controller
                 'birthday_channels' => ['sometimes', 'array', 'max:500'],
                 'birthday_channels.*' => ['required', 'string', 'regex:/^[0-9]{17,20}$/', 'distinct'],
             ]);
+            try {
+                $resolvedBroadcasters = $twitchEventSub->resolveBroadcasterChannels($data['twitch_broadcasters'] ?? []);
+                $broadcasterChannels = array_keys($resolvedBroadcasters);
+                $broadcasterIds = array_values($resolvedBroadcasters);
+            } catch (Throwable $error) {
+                throw ValidationException::withMessages(['twitch_broadcasters' => $error->getMessage()]);
+            }
             $availableTriviaCategoryIds = TriviaCategory::idsForLocale($data['locale']);
             if (array_diff($data['trivia_categories'], $availableTriviaCategoryIds) !== []) {
                 throw ValidationException::withMessages([
@@ -182,10 +227,25 @@ class AdminConfigController extends Controller
                     throw ValidationException::withMessages([$field => 'Choose text channels from this server.']);
                 }
             }
+            if (! empty($data['twitch_channel_id']) && ! $availableChannelIds->contains((string) $data['twitch_channel_id'])) {
+                throw ValidationException::withMessages(['twitch_channel_id' => 'Choose a text channel from this server.']);
+            }
+            if (! empty($data['twitch_mention_role_id'])) {
+                try {
+                    $availableRoleIds = collect($discordApi->botGuildRoles($serverId))
+                        ->filter(static fn ($role): bool => is_array($role) && ! ($role['managed'] ?? false))
+                        ->pluck('id')->map(static fn ($id): string => (string) $id);
+                } catch (Throwable $error) {
+                    throw ValidationException::withMessages(['twitch_mention_role_id' => 'Could not verify server roles. Make sure the bot has the Manage Roles permission.']);
+                }
+                if (! $availableRoleIds->contains((string) $data['twitch_mention_role_id'])) {
+                    throw ValidationException::withMessages(['twitch_mention_role_id' => 'Choose a role from this server.']);
+                }
+            }
 
             $identity = $request->attributes->get('dashboard.session')['identity'];
             $userId = (string) $identity['id'];
-            $updated = DB::transaction(function () use ($serverId, $data, $subreddits, $message, $userId): int {
+            $updated = DB::transaction(function () use ($serverId, $data, $subreddits, $message, $userId, $broadcasterChannels, $broadcasterIds): int {
                 $updated = Server::updateActiveBy($serverId, $userId);
 
                 if ($updated > 0) {
@@ -203,6 +263,11 @@ class AdminConfigController extends Controller
                         'welcome_message' => ['text', $message !== '' ? $message : null],
                         'trivia_categories' => ['text', json_encode(array_values($data['trivia_categories']), JSON_THROW_ON_ERROR)],
                         'trivia_questions_per_day' => ['integer', (string) $data['trivia_questions_per_day']],
+                        'twitch_broadcasters' => ['text', json_encode($broadcasterIds, JSON_THROW_ON_ERROR)],
+                        'twitch_broadcaster_channels' => ['text', json_encode($broadcasterChannels, JSON_THROW_ON_ERROR)],
+                        'twitch_channel_id' => ['string', $data['twitch_channel_id'] ?? null],
+                        'twitch_notification_message' => ['text', (string) ($data['twitch_notification_message'] ?? '')],
+                        'twitch_mention_role_id' => ['string', $data['twitch_mention_role_id'] ?? null],
                     ];
                     ServerConfig::upsertForServer($serverId, $configValues, $userId);
 
@@ -221,10 +286,23 @@ class AdminConfigController extends Controller
             });
             if (! $updated) return response()->json(['message' => 'Could not save configuration for this server.'], 404);
 
+            $twitchSyncError = null;
+            try {
+                $broadcasterIds = [];
+                foreach (ServerConfig::query()->where('config_code', 'twitch_broadcasters')->get() as $broadcasterConfig) {
+                    $ids = json_decode((string) ($broadcasterConfig->long_value ?? $broadcasterConfig->value ?? '[]'), true);
+                    if (is_array($ids)) $broadcasterIds = array_merge($broadcasterIds, array_filter($ids, 'is_string'));
+                }
+                app(TwitchEventSub::class)->syncStreamOnlineSubscriptions(array_values(array_unique($broadcasterIds)));
+            } catch (Throwable $error) {
+                $twitchSyncError = $error->getMessage();
+                Log::error('Could not synchronize Twitch EventSub subscriptions.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
+            }
+
             $key = 'discord-bot:server-settings:v5:'.$botId.':'.$serverId;
             Redis::connection('bot_cache')->del($key);
             Redis::connection('bot_cache')->publish('discord-bot:server-locale-updated', $serverId);
-            return response()->json(['ok' => true]);
+            return response()->json(['ok' => true, 'twitch_sync_error' => $twitchSyncError]);
         } catch (ValidationException $error) {
             throw $error;
         } catch (Throwable $error) {
