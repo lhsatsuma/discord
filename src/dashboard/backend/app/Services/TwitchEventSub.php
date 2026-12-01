@@ -76,7 +76,11 @@ class TwitchEventSub
                     $broadcasterId = (string) ($condition['broadcaster_user_id'] ?? '');
                     $subscriptionId = $subscription['id'] ?? null;
                     if ($broadcasterId !== '' && is_string($subscriptionId)) {
-                        $existing['id:'.$broadcasterId] = ['broadcaster_id' => $broadcasterId, 'subscription_id' => $subscriptionId];
+                        $existing['id:'.$broadcasterId] = [
+                            'broadcaster_id' => $broadcasterId,
+                            'subscription_id' => $subscriptionId,
+                            'status' => (string) ($subscription['status'] ?? ''),
+                        ];
                     }
                 }
             }
@@ -91,9 +95,10 @@ class TwitchEventSub
         }
         $desired = array_fill_keys(array_map(static fn (string $id): string => 'id:'.$id, $desiredIds), true);
         foreach ($existing as $key => $subscription) {
-            if (! isset($desired[$key])) {
+            if (! isset($desired[$key]) || ! in_array($subscription['status'], ['enabled', 'webhook_callback_verification_pending'], true)) {
                 $subscriptionId = urlencode($subscription['subscription_id']);
                 $this->http()->withHeaders($headers)->delete('https://api.twitch.tv/helix/eventsub/subscriptions?id='.$subscriptionId)->throw();
+                unset($existing[$key]);
             }
         }
         foreach ($desiredIds as $broadcasterId) {

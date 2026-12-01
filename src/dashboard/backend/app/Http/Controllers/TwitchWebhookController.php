@@ -16,6 +16,13 @@ class TwitchWebhookController extends Controller
     {
         $rawBody = $request->getContent();
         $messageId = (string) $request->header('Twitch-Eventsub-Message-Id', '');
+        $messageType = (string) $request->header('Twitch-Eventsub-Message-Type', '');
+        Log::info('Twitch EventSub webhook request received.', [
+            'message_id' => $messageId ?: null,
+            'message_type' => $messageType ?: null,
+            'content_length' => strlen($rawBody),
+            'remote_address' => $request->ip(),
+        ]);
         $timestamp = (string) $request->header('Twitch-Eventsub-Message-Timestamp', '');
         $signature = (string) $request->header('Twitch-Eventsub-Message-Signature', '');
         $secret = (string) config('services.twitch.eventsub_secret', '');
@@ -37,10 +44,13 @@ class TwitchWebhookController extends Controller
             return response()->json(['message' => 'Invalid JSON.'], 400);
         }
 
-        $messageType = (string) $request->header('Twitch-Eventsub-Message-Type', '');
         if ($messageType === 'webhook_callback_verification' && is_string($payload['challenge'] ?? null)) {
-            Log::info('Twitch EventSub callback verified.', ['message_id' => $messageId]);
-            return response($payload['challenge'], 200, ['Content-Type' => 'text/plain; charset=utf-8']);
+            $challenge = $payload['challenge'];
+            Log::info('Responding to Twitch EventSub callback verification.', ['message_id' => $messageId]);
+            return response($challenge, 200, [
+                'Content-Type' => 'text/plain; charset=utf-8',
+                'Content-Length' => (string) strlen($challenge),
+            ]);
         }
 
         if ($messageType === 'revocation') {
