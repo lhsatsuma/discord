@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['id', 'created_at', 'updated_at', 'created_by', 'approved', 'locale', 'short_description', 'description'])]
 class TriviaCategory extends Model
 {
-    protected $table = 'trivia_categorys';
+    protected $table = 'games_categorys';
 
     protected $keyType = 'string';
 
@@ -20,11 +20,11 @@ class TriviaCategory extends Model
     public static function catalog(): Collection
     {
         return static::query()
-            ->select('trivia_categorys.id', 'trivia_categorys.short_description', 'trivia_categorys.description', 'trivia_categorys.locale')
-            ->where('trivia_categorys.approved', true)
+            ->select('games_categorys.id', 'games_categorys.short_description', 'games_categorys.description', 'games_categorys.locale')
+            ->where('games_categorys.approved', true)
             ->whereHas('questions', static fn ($questions) => $questions->where('approved', true))
-            ->orderBy('trivia_categorys.locale')
-            ->orderBy('trivia_categorys.description')
+            ->orderBy('games_categorys.locale')
+            ->orderBy('games_categorys.description')
             ->get();
     }
 

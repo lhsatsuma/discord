@@ -18,7 +18,7 @@ export interface triviaCategoryRecord
 
 export default class model_trivia_categories extends model_base
 {
-    table = 'trivia_categorys';
+    table = 'games_categorys';
 
     async listForServer(locale: string, categoryIds: string[]): Promise<triviaCategoryRecord[] | false>
     {

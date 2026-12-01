@@ -170,6 +170,6 @@ class TriviaSeederCategorys extends Seeder
      */
     public function run(): void
     {
-        DB::table('trivia_categorys')->insertOrIgnore(self::CATEGORYS);
+        DB::table('games_categorys')->insertOrIgnore(self::CATEGORYS);
     }
 }
