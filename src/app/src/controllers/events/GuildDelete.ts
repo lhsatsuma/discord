@@ -5,7 +5,12 @@ import type entryPointApp from '#src/entryPointApp.ts';
 
 export default class GuildDelete
 {
-    constructor(private readonly main: entryPointApp) {}
+    private readonly main: entryPointApp;
+
+    constructor(main: entryPointApp)
+    {
+        this.main = main;
+    }
 
     init(): void
     {
