@@ -8,6 +8,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 use App\Models\ServerConfig;
+use App\Services\TwitchEventSub;
 use RuntimeException;
 use JsonException;
 
