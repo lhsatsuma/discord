@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
 class TwitchEventSub
@@ -126,6 +127,81 @@ class TwitchEventSub
     {
         return Http::timeout(10)->withOptions([
             'verify' => config('services.twitch.ca_bundle') ?: true,
-        ]);
+        ])->withMiddleware(static function (callable $handler): callable {
+            return static function ($request, array $options) use ($handler) {
+                $method = $request->getMethod();
+                $url = (string) $request->getUri();
+                $requestBody = (string) $request->getBody();
+                if ($request->getBody()->isSeekable()) $request->getBody()->rewind();
+                Log::info('Twitch API request.', [
+                    'method' => $method,
+                    'url' => $url,
+                    'headers' => self::redactHeaders($request->getHeaders()),
+                    'body' => self::redactBody($requestBody, $request->getHeaderLine('Content-Type')),
+                ]);
+
+                return $handler($request, $options)->then(
+                    static function ($response) use ($method, $url) {
+                        $responseBody = (string) $response->getBody();
+                        if ($response->getBody()->isSeekable()) $response->getBody()->rewind();
+                        Log::info('Twitch API response.', [
+                            'method' => $method,
+                            'url' => $url,
+                            'status' => $response->getStatusCode(),
+                            'headers' => self::redactHeaders($response->getHeaders()),
+                            'body' => self::redactBody($responseBody, $response->getHeaderLine('Content-Type')),
+                        ]);
+                        return $response;
+                    },
+                    static function ($error) use ($method, $url) {
+                        Log::error('Twitch API request failed without a response.', [
+                            'method' => $method,
+                            'url' => $url,
+                            'error' => $error->getMessage(),
+                        ]);
+                        throw $error;
+                    },
+                );
+            };
+        });
+    }
+
+    /** @param array<string, list<string>> $headers @return array<string, mixed> */
+    private static function redactHeaders(array $headers): array
+    {
+        $redacted = [];
+        foreach ($headers as $name => $values) {
+            $redacted[$name] = in_array(strtolower($name), ['authorization', 'client-id', 'set-cookie'], true)
+                ? '[REDACTED]'
+                : $values;
+        }
+        return $redacted;
+    }
+
+    private static function redactBody(string $body, string $contentType): mixed
+    {
+        if ($body === '') return null;
+        if (str_contains(strtolower($contentType), 'json')) {
+            $decoded = json_decode($body, true);
+            return json_last_error() === JSON_ERROR_NONE ? self::redactValues($decoded) : '[unparseable JSON body]';
+        }
+        if (str_contains(strtolower($contentType), 'application/x-www-form-urlencoded')) {
+            parse_str($body, $decoded);
+            return self::redactValues($decoded);
+        }
+        return $body;
+    }
+
+    private static function redactValues(mixed $value): mixed
+    {
+        if (! is_array($value)) return $value;
+        $redacted = [];
+        foreach ($value as $key => $item) {
+            $normalizedKey = strtolower((string) $key);
+            $redacted[$key] = in_array($normalizedKey, ['client_secret', 'secret', 'access_token', 'refresh_token', 'authorization'], true)
+                ? '[REDACTED]'
+                : self::redactValues($item);
+        }
+        return $redacted;
     }
 }
