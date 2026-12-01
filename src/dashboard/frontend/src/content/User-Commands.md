@@ -19,6 +19,9 @@ Birthday announcements are sent daily at 08:00 in the bot's configured time zone
 | `/jankenpon play` | Play rock-paper-scissors against the bot. |
 | `/jankenpon status` | See your wins, losses, and draws in this server. |
 | `/jankenpon reset` | Reset your Jankenpon statistics in this server. |
+| `/tictactoe play` | Challenge a server member or play against the bot at easy, medium, or hard difficulty. |
+
+Tic-tac-toe matches use an interactive 3×3 board. Easy chooses randomly. Medium blocks an immediate player win when available; otherwise it chooses randomly. Hard takes an immediate bot win first, blocks an immediate player win next, and otherwise chooses randomly.
 
 ## Trivia
 
