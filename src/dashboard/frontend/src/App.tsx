@@ -368,12 +368,16 @@ function App() {
       const adminChannels = config.admin_channels.filter(id => availableChannelIds.has(id))
       const forbiddenChannels = config.forbidden_channels.filter(id => availableChannelIds.has(id))
       const birthdayChannels = config.birthday_channels.filter(id => availableChannelIds.has(id))
-      await api(`/servers/${serverId}/config`, token, {
+      const saveResult = await api<{ ok: boolean; twitch_sync_error?: string | null }>(`/servers/${serverId}/config`, token, {
         method: 'PUT',
         body: JSON.stringify({ ...config, subreddits_memes: subreddits, admin_channels: adminChannels, forbidden_channels: forbiddenChannels, birthday_channels: birthdayChannels }),
       })
       setConfig(current => ({ ...current, admin_channels: adminChannels, forbidden_channels: forbiddenChannels, birthday_channels: birthdayChannels }))
-      setNotice('Your server settings have been saved.')
+      setNotice(page === 'twitch' && saveResult.twitch_sync_error
+        ? `Settings saved, but Twitch subscriptions could not be activated: ${saveResult.twitch_sync_error}`
+        : page === 'twitch'
+          ? 'Twitch channels saved and EventSub subscriptions synchronized.'
+          : 'Your server settings have been saved.')
     } catch (reason) {
       console.warn('Could not save server settings.', reason)
       const message = reason instanceof Error ? reason.message : 'Could not save settings.'

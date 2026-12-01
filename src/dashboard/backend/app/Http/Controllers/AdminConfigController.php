@@ -252,6 +252,7 @@ class AdminConfigController extends Controller
             });
             if (! $updated) return response()->json(['message' => 'Could not save configuration for this server.'], 404);
 
+            $twitchSyncError = null;
             try {
                 $broadcasterIds = [];
                 foreach (ServerConfig::query()->where('config_code', 'twitch_broadcasters')->get() as $broadcasterConfig) {
@@ -260,13 +261,14 @@ class AdminConfigController extends Controller
                 }
                 app(TwitchEventSub::class)->syncStreamOnlineSubscriptions(array_values(array_unique($broadcasterIds)));
             } catch (Throwable $error) {
+                $twitchSyncError = $error->getMessage();
                 Log::error('Could not synchronize Twitch EventSub subscriptions.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
             }
 
             $key = 'discord-bot:server-settings:v5:'.$botId.':'.$serverId;
             Redis::connection('bot_cache')->del($key);
             Redis::connection('bot_cache')->publish('discord-bot:server-locale-updated', $serverId);
-            return response()->json(['ok' => true]);
+            return response()->json(['ok' => true, 'twitch_sync_error' => $twitchSyncError]);
         } catch (ValidationException $error) {
             throw $error;
         } catch (Throwable $error) {
