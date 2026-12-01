@@ -94,6 +94,14 @@ class AdminConfigController extends Controller
                 }
             }
             $channels = $discordApi->botGuildChannels($serverId);
+            $roleOptionsError = null;
+            try {
+                $roles = $discordApi->botGuildRoles($serverId);
+            } catch (Throwable $error) {
+                Log::warning('Could not load server roles for Twitch alert settings.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
+                $roles = [];
+                $roleOptionsError = 'Could not load roles. Make sure the bot has the Manage Roles permission.';
+            }
 
             return response()->json([
                 'server' => $guild,
@@ -128,6 +136,13 @@ class AdminConfigController extends Controller
                 'channels' => array_values(array_map(static fn (array $channel): array => [
                     'id' => (string) $channel['id'], 'name' => (string) $channel['name'],
                 ], array_filter($channels, static fn ($channel): bool => is_array($channel) && ($channel['type'] ?? null) === 0))),
+                'roles' => array_values(array_map(static fn (array $role): array => [
+                    'id' => (string) $role['id'], 'name' => (string) $role['name'],
+                ], array_filter($roles, static fn ($role): bool => is_array($role)
+                    && isset($role['id'], $role['name'])
+                    && (string) $role['id'] !== $serverId
+                    && ! ($role['managed'] ?? false)))),
+                'role_options_error' => $roleOptionsError,
             ]);
         } catch (Throwable $error) {
             Log::error('Could not load server configuration.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
@@ -214,6 +229,18 @@ class AdminConfigController extends Controller
             }
             if (! empty($data['twitch_channel_id']) && ! $availableChannelIds->contains((string) $data['twitch_channel_id'])) {
                 throw ValidationException::withMessages(['twitch_channel_id' => 'Choose a text channel from this server.']);
+            }
+            if (! empty($data['twitch_mention_role_id'])) {
+                try {
+                    $availableRoleIds = collect($discordApi->botGuildRoles($serverId))
+                        ->filter(static fn ($role): bool => is_array($role) && ! ($role['managed'] ?? false))
+                        ->pluck('id')->map(static fn ($id): string => (string) $id);
+                } catch (Throwable $error) {
+                    throw ValidationException::withMessages(['twitch_mention_role_id' => 'Could not verify server roles. Make sure the bot has the Manage Roles permission.']);
+                }
+                if (! $availableRoleIds->contains((string) $data['twitch_mention_role_id'])) {
+                    throw ValidationException::withMessages(['twitch_mention_role_id' => 'Choose a role from this server.']);
+                }
             }
 
             $identity = $request->attributes->get('dashboard.session')['identity'];

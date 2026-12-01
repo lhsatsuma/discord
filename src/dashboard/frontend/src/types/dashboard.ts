@@ -1,6 +1,7 @@
 export type User = { id: string; username: string; avatar: string | null; is_superadmin: boolean }
 export type Server = { id: string; name: string; icon: string | null }
 export type Channel = { id: string; name: string }
+export type ServerRole = { id: string; name: string }
 export const localeOptions = [
   { value: 'en-US', label: 'English (United States)' },
   { value: 'pt-BR', label: 'Português (Brasil)' },

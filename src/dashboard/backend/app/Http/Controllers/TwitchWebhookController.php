@@ -13,7 +13,7 @@ use JsonException;
 
 class TwitchWebhookController extends Controller
 {
-    public function handle(Request $request): Response|JsonResponse
+    public function handle(Request $request, TwitchEventSub $twitchEventSub): Response|JsonResponse
     {
         $rawBody = $request->getContent();
         $messageId = (string) $request->header('Twitch-Eventsub-Message-Id', '');
@@ -70,13 +70,25 @@ class TwitchWebhookController extends Controller
         }
 
         $event = $payload['event'];
+        $streamDetails = null;
+        try {
+            $streamDetails = $twitchEventSub->liveStreamDetails($event['broadcaster_user_id']);
+        } catch (\Throwable $error) {
+            Log::warning('Could not fetch Twitch stream details for the live announcement.', [
+                'message_id' => $messageId,
+                'broadcaster_user_id' => $event['broadcaster_user_id'],
+                'message' => $error->getMessage(),
+            ]);
+        }
         $eventData = [
             'message_id' => $messageId,
             'broadcaster_user_id' => $event['broadcaster_user_id'],
             'broadcaster_user_name' => (string) ($event['broadcaster_user_name'] ?? $event['broadcaster_user_login'] ?? 'Twitch broadcaster'),
             'broadcaster_user_login' => (string) ($event['broadcaster_user_login'] ?? ''),
-            'title' => (string) ($event['title'] ?? ''),
-            'category_name' => (string) ($event['category_name'] ?? ''),
+            'title' => (string) ($streamDetails['title'] ?? $event['title'] ?? ''),
+            'category_name' => (string) ($streamDetails['game_name'] ?? $event['category_name'] ?? ''),
+            'thumbnail_url' => (string) ($streamDetails['thumbnail_url'] ?? ''),
+            'stream_id' => (string) ($streamDetails['stream_id'] ?? $event['id'] ?? ''),
             'started_at' => (string) ($event['started_at'] ?? ''),
         ];
 

@@ -134,6 +134,24 @@ class DiscordApi
         });
     }
 
+    /** @return list<array<string, mixed>> */
+    public function botGuildRoles(string $guildId): array
+    {
+        $token = (string) config('services.discord.bot_token');
+        if ($token === '') throw new UnexpectedValueException('Discord bot token is not configured.');
+
+        $response = $this->loggedRequest('GET', "/guilds/{$guildId}/roles", 'bot', fn (): Response =>
+            $this->client()
+                ->withHeaders(['Authorization' => 'Bot '.$token])
+                ->get("/guilds/{$guildId}/roles"),
+            ['bot_id' => (string) config('services.discord.bot_id'), 'guild_id' => $guildId]
+        )->throw()->json();
+        if (! is_array($response) || ! array_is_list($response)) {
+            throw new UnexpectedValueException('Discord returned an invalid role list.');
+        }
+        return $response;
+    }
+
     /**
      * Log request metadata and response status without logging credentials or
      * request/response bodies (which can contain OAuth secrets and tokens).

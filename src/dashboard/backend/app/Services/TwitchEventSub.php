@@ -52,6 +52,24 @@ class TwitchEventSub
         return $urls;
     }
 
+    /** @return array{title: string, game_name: string, thumbnail_url: string, stream_id: string}|null */
+    public function liveStreamDetails(string $broadcasterId): ?array
+    {
+        if (! preg_match('/^[0-9]{1,20}$/', $broadcasterId)) return null;
+        $headers = $this->appHeaders(3);
+        $response = $this->http(3)->withHeaders($headers)
+            ->get('https://api.twitch.tv/helix/streams?user_id='.rawurlencode($broadcasterId))
+            ->throw()->json();
+        $stream = $response['data'][0] ?? null;
+        if (! is_array($stream) || (string) ($stream['user_id'] ?? '') !== $broadcasterId) return null;
+        return [
+            'title' => (string) ($stream['title'] ?? ''),
+            'game_name' => (string) ($stream['game_name'] ?? ''),
+            'thumbnail_url' => (string) ($stream['thumbnail_url'] ?? ''),
+            'stream_id' => (string) ($stream['id'] ?? ''),
+        ];
+    }
+
     /** @param list<string> $broadcasterIds */
     public function syncStreamOnlineSubscriptions(array $broadcasterIds): void
     {
@@ -113,12 +131,12 @@ class TwitchEventSub
     }
 
     /** @return array<string, string> */
-    private function appHeaders(): array
+    private function appHeaders(int $timeoutSeconds = 10): array
     {
         $clientId = (string) config('services.twitch.client_id', '');
         $clientSecret = (string) config('services.twitch.client_secret', '');
         if ($clientId === '' || $clientSecret === '') throw new RuntimeException('Twitch application credentials are not configured.');
-        $tokenResponse = $this->http()->asForm()->post('https://id.twitch.tv/oauth2/token', [
+        $tokenResponse = $this->http($timeoutSeconds)->asForm()->post('https://id.twitch.tv/oauth2/token', [
             'client_id' => $clientId,
             'client_secret' => $clientSecret,
             'grant_type' => 'client_credentials',
@@ -128,9 +146,9 @@ class TwitchEventSub
         return ['Client-Id' => $clientId, 'Authorization' => 'Bearer '.$token];
     }
 
-    private function http(): PendingRequest
+    private function http(int $timeoutSeconds = 10): PendingRequest
     {
-        return Http::timeout(10)->withOptions([
+        return Http::timeout($timeoutSeconds)->withOptions([
             'verify' => config('services.twitch.ca_bundle') ?: true,
         ])->withMiddleware(static function (callable $handler): callable {
             return static function ($request, array $options) use ($handler) {

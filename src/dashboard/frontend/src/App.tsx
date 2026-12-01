@@ -23,7 +23,7 @@ import { VoiceUpdatesPage } from './pages/settings/VoiceUpdatesPage'
 import { WelcomeMessagePage } from './pages/settings/WelcomeMessagePage'
 import { TriviaSettingsPage } from './pages/settings/TriviaSettingsPage'
 import { TwitchSettingsPage } from './pages/settings/TwitchSettingsPage'
-import { blankConfig, type Channel, type Config, type Server, type SettingGroup, type TriviaCategory, type User } from './types/dashboard'
+import { blankConfig, type Channel, type Config, type Server, type ServerRole, type SettingGroup, type TriviaCategory, type User } from './types/dashboard'
 import { resolveRoute, routePaths, useDashboardRouter } from './router'
 
 const TOKEN_KEY = 'guilddesk.jwt'
@@ -82,6 +82,8 @@ function App() {
   const [config, setConfig] = useState<Config>(blankConfig)
   const [subredditText, setSubredditText] = useState('')
   const [channels, setChannels] = useState<Channel[]>([])
+  const [roles, setRoles] = useState<ServerRole[]>([])
+  const [roleOptionsError, setRoleOptionsError] = useState('')
   const [triviaCategories, setTriviaCategories] = useState<TriviaCategory[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -319,13 +321,15 @@ function App() {
     if (loadedConfigServerId.current === serverId) return
     let active = true
     queueMicrotask(() => { if (active) setLoading(true) })
-    api<{ server: Server; config: Config; channels: Channel[]; trivia_categories: TriviaCategory[] }>(`/servers/${serverId}/config`, token)
+    api<{ server: Server; config: Config; channels: Channel[]; roles: ServerRole[]; role_options_error: string | null; trivia_categories: TriviaCategory[] }>(`/servers/${serverId}/config`, token)
       .then(result => {
         if (active) {
           setServer(result.server)
           setConfig(result.config)
           setSubredditText(result.config.subreddits_memes.join(', '))
           setChannels(result.channels)
+          setRoles(result.roles)
+          setRoleOptionsError(result.role_options_error || '')
           setTriviaCategories(result.trivia_categories)
           loadedConfigServerId.current = serverId
         }
@@ -460,7 +464,7 @@ function App() {
     {page === 'welcome' && <WelcomeMessagePage {...settingsProps} channels={channels}/>}
     {page === 'locale' && <LocaleSettingsPage {...settingsProps}/>}
     {page === 'trivia' && <TriviaSettingsPage {...settingsProps} categories={triviaCategories} onResetAnswers={resetTriviaAnswers}/>}
-    {page === 'twitch' && <TwitchSettingsPage {...settingsProps} channels={channels}/>}
+    {page === 'twitch' && <TwitchSettingsPage {...settingsProps} channels={channels} roles={roles} roleOptionsError={roleOptionsError}/>}
     {page === 'superadmin-status' && (user?.is_superadmin ? <SuperadminStatusPage token={token}/> : <div className="loading-state"><span className="spinner"/> Verifying superadmin access…</div>)}
     {page === 'superadmin-logs' && (user?.is_superadmin ? <SuperadminLogsPage token={token}/> : <div className="loading-state"><span className="spinner"/> Verifying superadmin access…</div>)}
     {page === 'superadmin-trivia' && (user?.is_superadmin ? <SuperadminTriviaPage token={token}/> : <div className="loading-state"><span className="spinner"/> Verifying superadmin access…</div>)}
