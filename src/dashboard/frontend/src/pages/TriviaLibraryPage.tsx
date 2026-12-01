@@ -3,7 +3,6 @@ import { ErrorAlert } from '../components/ErrorAlert'
 import { PageHeading } from '../components/PageHeading'
 import { CopyToClipboardButton } from '../components/CopyToClipboardButton'
 import { api } from '../lib/api'
-import { routePaths } from '../router'
 import { TriviaContentPage } from './TriviaContentPage'
 
 type LibraryCategory = {
@@ -39,12 +38,11 @@ type Props = {
   token: string
   section: 'categories' | 'questions'
   isSuperadmin: boolean
-  onNavigate: (path: string) => void
 }
 
 const difficultyLabels: Record<number, string> = { 1: 'Easy', 2: 'Medium', 3: 'Hard', 4: 'Super hard', 5: 'Extreme' }
 
-export function TriviaLibraryPage({ token, section, isSuperadmin, onNavigate }: Props) {
+export function TriviaLibraryPage({ token, section, isSuperadmin }: Props) {
   const [view, setView] = useState<'browse' | 'create'>('browse')
   const [locale, setLocale] = useState('')
   const [category, setCategory] = useState('')
@@ -65,7 +63,7 @@ export function TriviaLibraryPage({ token, section, isSuperadmin, onNavigate }: 
       if (locale) params.set('locale', locale)
       setLoading(true)
       setError('')
-      api<CategoriesResponse>(`/trivia/library/categories${params.size ? `?${params.toString()}` : ''}`, token)
+      api<CategoriesResponse>(`/games/library/categories${params.size ? `?${params.toString()}` : ''}`, token)
         .then(data => { if (active) setCategories(data.categories) })
         .catch(reason => {
           if (!active) return
@@ -107,20 +105,16 @@ export function TriviaLibraryPage({ token, section, isSuperadmin, onNavigate }: 
     const query = search.trim().toLocaleLowerCase()
     return !query || item.description.toLocaleLowerCase().includes(query) || item.short_description.toLocaleLowerCase().includes(query)
   })
-  const title = section === 'categories' ? 'Trivia Categories' : 'Trivia Questions'
+  const title = section === 'categories' ? 'Game Categories' : 'Trivia Questions'
 
   return <div className="trivia-library-page">
     {view === 'browse' ? <>
       <PageHeading
-        eyebrow="TRIVIA CONTENT"
+        eyebrow="GAME CONTENT"
         title={<>{title}<span className="heading-period">.</span></>}
-        description={section === 'categories' ? 'Browse the category catalog by language.' : 'Browse questions and open a question to view its answer details.'}
-        action={<button type="button" className="save-button" onClick={() => setView('create')}>Create trivia content</button>}
+        description={section === 'categories' ? 'Browse shared categories used by Trivia and Hangman.' : 'Browse Trivia questions and open a question to view its answer details.'}
+        action={<button type="button" className="save-button" onClick={() => setView('create')}>{section === 'categories' ? 'Create game category' : 'Create Trivia question'}</button>}
       />
-      <nav className="trivia-library-tabs" aria-label="Trivia library sections">
-        <button type="button" className={section === 'categories' ? 'active' : ''} onClick={() => onNavigate(routePaths.triviaCategories)}>Categories</button>
-        <button type="button" className={section === 'questions' ? 'active' : ''} onClick={() => onNavigate(routePaths.triviaQuestions)}>Questions</button>
-      </nav>
       <ErrorAlert message={error} className="page-alert"/>
 
       {section === 'categories' ? <>
@@ -128,7 +122,7 @@ export function TriviaLibraryPage({ token, section, isSuperadmin, onNavigate }: 
           <label className="field"><span>Language</span><select value={locale} onChange={event => setLocaleFilter(event.target.value)}><option value="">All languages</option><option value="en-US">English (United States)</option><option value="pt-BR">Português (Brasil)</option></select></label>
           <label className="field"><span>Search categories</span><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by name or short name"/></label>
         </section>
-        <div className="section-topline"><span className="section-title">Categories</span><span className="section-hint">{loading ? 'Loading…' : `${filteredCategories.length} categories`}</span></div>
+        <div className="section-topline"><span className="section-title">Game Categories</span><span className="section-hint">{loading ? 'Loading…' : `${filteredCategories.length} categories`}</span></div>
         {loading && categories.length === 0 ? <div className="loading-state"><span className="spinner"/> Loading categories…</div>
           : filteredCategories.length > 0 ? <div className="trivia-library-category-list">{filteredCategories.map(item => <article className="trivia-library-category-row" key={item.id}>
             <div className="trivia-library-category-main"><span className="trivia-library-category-locale">{item.locale}</span><h2>{item.description}</h2><span className="trivia-library-category-short">{item.short_description}</span></div>
@@ -156,6 +150,6 @@ export function TriviaLibraryPage({ token, section, isSuperadmin, onNavigate }: 
           {questionsResult && questionsResult.last_page > 1 && <div className="trivia-library-pagination"><button type="button" className="back-button" disabled={page <= 1 || loading} onClick={() => setPage(current => current - 1)}>Previous</button><span>Page {questionsResult.current_page} of {questionsResult.last_page}</span><button type="button" className="back-button" disabled={page >= questionsResult.last_page || loading} onClick={() => setPage(current => current + 1)}>Next</button></div>}
         </section>
       </>}
-    </> : <TriviaContentPage token={token} onBack={() => { setView('browse'); setRefreshKey(current => current + 1) }}/>}
+    </> : <TriviaContentPage token={token} mode={section === 'categories' ? 'categories' : 'trivia'} onBack={() => { setView('browse'); setRefreshKey(current => current + 1) }}/>}
   </div>
 }

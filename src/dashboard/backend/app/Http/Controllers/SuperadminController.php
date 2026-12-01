@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\TriviaAlternative;
 use App\Models\TriviaCategory;
 use App\Models\TriviaQuestion;
+use App\Models\HangmanHint;
+use App\Models\HangmanWord;
 use App\Services\DashboardSuperadmin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -91,6 +93,7 @@ class SuperadminController extends Controller
             $perPage = min(max($request->integer('per_page', 20), 1), 50);
             $categoryPageNumber = max($request->integer('category_page', 1), 1);
             $questionPageNumber = max($request->integer('question_page', 1), 1);
+            $wordPageNumber = max($request->integer('word_page', 1), 1);
 
             $categories = TriviaCategory::query()
                 ->where('approved', false)
@@ -107,6 +110,13 @@ class SuperadminController extends Controller
                 ->orderBy('created_at')
                 ->orderBy('id')
                 ->paginate($perPage, ['id', 'created_by', 'created_at', 'category', 'question', 'difficulty', 'explanation'], 'question_page', $questionPageNumber);
+
+            $words = HangmanWord::query()
+                ->where('approved', false)
+                ->with(['gameCategory:id,locale,description,approved', 'hints:id,word,position,hint'])
+                ->orderBy('created_at')
+                ->orderBy('id')
+                ->paginate($perPage, ['id', 'created_by', 'created_at', 'category', 'difficulty', 'word'], 'word_page', $wordPageNumber);
 
             return response()->json([
                 'categories' => $categories->items(),
@@ -141,6 +151,30 @@ class SuperadminController extends Controller
                     'last_page' => $questions->lastPage(),
                     'per_page' => $questions->perPage(),
                     'total' => $questions->total(),
+                ],
+                'words' => $words->getCollection()
+                    ->map(static fn (HangmanWord $word): array => [
+                        'id' => (string) $word->id,
+                        'created_by' => (string) $word->created_by,
+                        'created_at' => $word->created_at,
+                        'word' => (string) $word->word,
+                        'difficulty' => (int) $word->difficulty,
+                        'category' => $word->gameCategory ? [
+                            'id' => (string) $word->gameCategory->id,
+                            'locale' => (string) $word->gameCategory->locale,
+                            'description' => (string) $word->gameCategory->description,
+                            'approved' => (bool) $word->gameCategory->approved,
+                        ] : null,
+                        'hints' => $word->hints->map(static fn (HangmanHint $hint): array => [
+                            'position' => (int) $hint->position,
+                            'hint' => (string) $hint->hint,
+                        ])->all(),
+                    ])->values()->all(),
+                'words_pagination' => [
+                    'current_page' => $words->currentPage(),
+                    'last_page' => $words->lastPage(),
+                    'per_page' => $words->perPage(),
+                    'total' => $words->total(),
                 ],
             ]);
         } catch (Throwable $error) {
@@ -178,11 +212,17 @@ class SuperadminController extends Controller
             if (TriviaQuestion::query()->where('category', $categoryId)->where('approved', true)->exists()) {
                 return response()->json(['message' => 'A category with an approved question cannot be rejected.'], 409);
             }
+            if (HangmanWord::query()->where('category', $categoryId)->where('approved', true)->exists()) {
+                return response()->json(['message' => 'A category with an approved Hangman word cannot be rejected.'], 409);
+            }
 
             DB::transaction(function () use ($category): void {
                 $questionIds = TriviaQuestion::query()->where('category', $category->id)->pluck('id');
                 TriviaAlternative::query()->whereIn('question', $questionIds)->delete();
                 TriviaQuestion::query()->whereIn('id', $questionIds)->delete();
+                $wordIds = HangmanWord::query()->where('category', $category->id)->pluck('id');
+                HangmanHint::query()->whereIn('word', $wordIds)->delete();
+                HangmanWord::query()->whereIn('id', $wordIds)->delete();
                 $category->delete();
             });
 
@@ -206,8 +246,8 @@ class SuperadminController extends Controller
             if (! $question->triviaCategory?->approved) {
                 return response()->json(['message' => 'Approve the question category before approving this question.'], 409);
             }
-            if ($question->alternatives->count() !== 4 || $question->alternatives->where('correct_answer', true)->count() !== 1) {
-                return response()->json(['message' => 'This question must have exactly four alternatives and one correct answer.'], 409);
+            if ($question->alternatives->count() < 2 || $question->alternatives->count() > 23 || $question->alternatives->where('correct_answer', true)->count() !== 1) {
+                return response()->json(['message' => 'This question must have between two and 23 alternatives and one correct answer.'], 409);
             }
 
             $question->approved = true;
@@ -244,6 +284,58 @@ class SuperadminController extends Controller
         } catch (Throwable $error) {
             Log::error('Could not reject trivia question.', ['question_id' => $questionId, 'message' => $error->getMessage()]);
             return response()->json(['message' => 'Could not reject trivia question.'], 500);
+        }
+    }
+
+    public function approveHangmanWord(Request $request, string $wordId): JsonResponse
+    {
+        if ($response = $this->authorizeSuperadmin($request)) return $response;
+
+        try {
+            $word = HangmanWord::query()->with(['gameCategory', 'hints'])->findOrFail($wordId);
+            if (! $word->gameCategory?->approved) {
+                return response()->json(['message' => 'Approve the game category before approving this Hangman word.'], 409);
+            }
+            $hintCount = $word->hints->count();
+            $expectedPositions = range(1, $hintCount);
+            if ($hintCount < 1 || $hintCount > 4 || $word->hints->pluck('position')->unique()->sort()->values()->all() !== $expectedPositions) {
+                return response()->json(['message' => 'A Hangman word must have between one and four ordered hints.'], 409);
+            }
+
+            $word->approved = true;
+            $word->save();
+            Log::info('Superadmin approved Hangman word.', [
+                'word_id' => $wordId,
+                'discord_user_id' => (string) $request->attributes->get('dashboard.session')['identity']['id'],
+            ]);
+            return response()->json(['ok' => true]);
+        } catch (Throwable $error) {
+            Log::error('Could not approve Hangman word.', ['word_id' => $wordId, 'message' => $error->getMessage()]);
+            return response()->json(['message' => 'Could not approve Hangman word.'], 500);
+        }
+    }
+
+    public function rejectHangmanWord(Request $request, string $wordId): JsonResponse
+    {
+        if ($response = $this->authorizeSuperadmin($request)) return $response;
+
+        try {
+            $word = HangmanWord::query()->findOrFail($wordId);
+            if ($word->approved) return response()->json(['message' => 'Approved Hangman words cannot be rejected from the pending queue.'], 409);
+
+            DB::transaction(function () use ($word): void {
+                HangmanHint::query()->where('word', $word->id)->delete();
+                $word->delete();
+            });
+
+            Log::info('Superadmin rejected Hangman word.', [
+                'word_id' => $wordId,
+                'discord_user_id' => (string) $request->attributes->get('dashboard.session')['identity']['id'],
+            ]);
+            return response()->json(['ok' => true]);
+        } catch (Throwable $error) {
+            Log::error('Could not reject Hangman word.', ['word_id' => $wordId, 'message' => $error->getMessage()]);
+            return response()->json(['message' => 'Could not reject Hangman word.'], 500);
         }
     }
 

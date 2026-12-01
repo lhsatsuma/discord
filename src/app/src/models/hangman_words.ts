@@ -43,7 +43,7 @@ export default class model_hangman_words extends model_base
                  FROM hangman_words AS word
                  INNER JOIN games_categorys AS category ON category.id = word.category
                  INNER JOIN hangman_hints AS hint ON hint.word = word.id
-                 WHERE category.locale = $1 AND word.difficulty = $2
+                 WHERE category.locale = $1 AND word.difficulty = $2 AND word.approved = true
                  GROUP BY word.id
                  ORDER BY random()
                  LIMIT 1`,

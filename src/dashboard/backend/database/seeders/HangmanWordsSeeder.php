@@ -40,6 +40,7 @@ class HangmanWordsSeeder extends Seeder
                 'difficulty' => $entry['difficulty'],
                 'word' => $entry['word'],
                 'max_trys' => 6,
+                'approved' => true,
             ]);
 
             $wordId = DB::table('hangman_words')

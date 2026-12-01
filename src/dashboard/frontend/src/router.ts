@@ -8,8 +8,9 @@ export const routePaths = {
   privacyPolicy: '/privacy-policy',
   termsOfService: '/terms-of-service',
   userCommands: '/user-commands',
-  triviaCategories: '/trivia/library/categories',
+  gameCategories: '/games/categories',
   triviaQuestions: '/trivia/library/questions',
+  hangmanContent: '/games/hangman',
   superadminStatus: '/superadmin/status',
   superadminLogs: '/superadmin/logs',
   superadminTriviaReview: '/superadmin/trivia/review',
@@ -24,8 +25,9 @@ const staticRoutes: Record<string, Page> = {
   [routePaths.privacyPolicy]: 'privacy-policy',
   [routePaths.termsOfService]: 'terms-of-service',
   [routePaths.userCommands]: 'user-commands',
-  [routePaths.triviaCategories]: 'trivia-categories',
+  [routePaths.gameCategories]: 'game-categories',
   [routePaths.triviaQuestions]: 'trivia-questions',
+  [routePaths.hangmanContent]: 'hangman-content',
   [routePaths.superadminStatus]: 'superadmin-status',
   [routePaths.superadminLogs]: 'superadmin-logs',
   [routePaths.superadminTriviaReview]: 'superadmin-trivia',
@@ -44,6 +46,7 @@ export type NavigateOptions = { replace?: boolean }
 
 export function normalizePathname(pathname: string): string {
   const path = pathname.replace(/\/+$/, '') || '/'
+  if (path === '/trivia/library/categories') return routePaths.gameCategories
   const legacyTriviaContent = path.match(/^\/servers\/(\d+)\/trivia\/content$/)
   if (legacyTriviaContent) return routePaths.triviaQuestions
   if (path === '/trivia/library') return routePaths.triviaQuestions

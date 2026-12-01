@@ -21,6 +21,7 @@ return new class extends Migration
             $table->integer('difficulty')->comment('1 - easy, 2 - medium, 3 - hard');
             $table->string('word');
             $table->integer('max_trys')->default(6);
+            $table->boolean('approved')->default(false);
             $table->foreign('category')->references('id')->on('games_categorys');
             $table->unique(['category', 'difficulty', 'word'], 'hangman_words_category_difficulty_word_unique');
         });
