@@ -74,21 +74,29 @@ class TwitchEventSub
                 if (($subscription['type'] ?? null) === 'stream.online' && ($subscription['transport']['callback'] ?? null) === $callback) {
                     $broadcasterId = (string) ($condition['broadcaster_user_id'] ?? '');
                     $subscriptionId = $subscription['id'] ?? null;
-                    if ($broadcasterId !== '' && is_string($subscriptionId)) $existing[$broadcasterId] = $subscriptionId;
+                    if ($broadcasterId !== '' && is_string($subscriptionId)) {
+                        $existing['id:'.$broadcasterId] = ['broadcaster_id' => $broadcasterId, 'subscription_id' => $subscriptionId];
+                    }
                 }
             }
             $cursor = $response['pagination']['cursor'] ?? null;
         } while (is_string($cursor) && $cursor !== '');
 
-        $desired = array_fill_keys(array_values(array_unique($broadcasterIds)), true);
-        foreach (array_keys($existing) as $broadcasterId) {
-            if (! isset($desired[$broadcasterId])) {
-                $subscriptionId = urlencode($existing[$broadcasterId]);
+        $desiredIds = array_values(array_unique(array_map('strval', $broadcasterIds)));
+        foreach ($desiredIds as $broadcasterId) {
+            if (! preg_match('/^[0-9]{1,20}$/', $broadcasterId)) {
+                throw new RuntimeException('Twitch returned an invalid broadcaster user ID.');
+            }
+        }
+        $desired = array_fill_keys(array_map(static fn (string $id): string => 'id:'.$id, $desiredIds), true);
+        foreach ($existing as $key => $subscription) {
+            if (! isset($desired[$key])) {
+                $subscriptionId = urlencode($subscription['subscription_id']);
                 $this->http()->withHeaders($headers)->delete('https://api.twitch.tv/helix/eventsub/subscriptions?id='.$subscriptionId)->throw();
             }
         }
-        foreach (array_keys($desired) as $broadcasterId) {
-            if (isset($existing[$broadcasterId])) continue;
+        foreach ($desiredIds as $broadcasterId) {
+            if (isset($existing['id:'.$broadcasterId])) continue;
             $this->http()->withHeaders($headers)->post('https://api.twitch.tv/helix/eventsub/subscriptions', [
                 'type' => 'stream.online',
                 'version' => '1',
