@@ -162,7 +162,7 @@ export default class entryPointApp extends entryPoint
 
     private async announceTwitchLive(message: string): Promise<void>
     {
-        let event: {message_id?: unknown; channel_id?: unknown; broadcaster_user_id?: unknown; broadcaster_user_name?: unknown; broadcaster_user_login?: unknown; title?: unknown; category_name?: unknown; started_at?: unknown};
+        let event: {message_id?: unknown; channel_id?: unknown; broadcaster_user_id?: unknown; broadcaster_user_name?: unknown; broadcaster_user_login?: unknown; title?: unknown; category_name?: unknown; started_at?: unknown; notification_message?: unknown; mention_role_id?: unknown};
         try {
             event = JSON.parse(message);
         } catch {
@@ -192,7 +192,21 @@ export default class entryPointApp extends entryPoint
             .setURL(twitchUrl);
         if (typeof event.category_name === 'string' && event.category_name) embed.setDescription(`Playing **${event.category_name.slice(0, 200)}**`);
         if (typeof event.started_at === 'string' && event.started_at) embed.setTimestamp(new Date(event.started_at));
-        await channel.send({embeds: [embed], allowedMentions: {parse: []}});
+        const roleId = typeof event.mention_role_id === 'string' && /^\d{17,20}$/.test(event.mention_role_id)
+            ? event.mention_role_id
+            : '';
+        const roleMention = roleId ? `<@&${roleId}>` : '';
+        const configuredMessage = typeof event.notification_message === 'string'
+            ? event.notification_message
+                .replaceAll('{broadcaster}', name)
+                .replaceAll('{url}', twitchUrl)
+                .trim()
+            : '';
+        const content = [roleMention, configuredMessage || `${name} is live on Twitch! ${twitchUrl}`]
+            .filter(Boolean)
+            .join('\n')
+            .slice(0, 2000);
+        await channel.send({content, embeds: [embed], allowedMentions: {parse: [], roles: roleId ? [roleId] : []}});
         log.info(`Announced Twitch stream for broadcaster ${broadcasterId} in channel ${channelId}.`);
     }
 

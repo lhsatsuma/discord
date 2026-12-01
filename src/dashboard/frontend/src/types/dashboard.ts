@@ -31,6 +31,8 @@ export type Config = {
   trivia_questions_per_day: number
   twitch_broadcasters: string[]
   twitch_channel_id: string | null
+  twitch_notification_message: string
+  twitch_mention_role_id: string | null
 }
 
 export type ServerSettingsPageProps = {
@@ -65,4 +67,6 @@ export const blankConfig: Config = {
   trivia_questions_per_day: 3,
   twitch_broadcasters: [],
   twitch_channel_id: null,
+  twitch_notification_message: '',
+  twitch_mention_role_id: null,
 }

@@ -37,7 +37,7 @@ Configure these variables in the dashboard backend environment to register `stre
 - `TWITCH_EVENTSUB_SECRET`, an ASCII secret between 10 and 100 characters
 - `TWITCH_EVENTSUB_CALLBACK`, the public HTTPS callback URL, normally `https://your-dashboard.example/api/webhooks/twitch`
 
-The callback must be reachable by Twitch over HTTPS. Server administrators configure Twitch channel links, such as `https://www.twitch.tv/bigbangdbike`, and a Discord destination channel under the server's **Twitch live alerts** settings. The dashboard looks up the Twitch user ID automatically.
+The callback must be reachable by Twitch over HTTPS. Server administrators configure Twitch channel links, such as `https://www.twitch.tv/bigbangdbike`, a Discord destination channel, a custom announcement message, and an optional role mention under the server's **Twitch live alerts** settings. The dashboard looks up the Twitch user ID automatically. Message templates support `{broadcaster}` and `{url}` placeholders.
 
 Run `npm run app` and `npm run scheduler` from `src/app/` as separate long-running processes. Install the Laravel and React dependencies and build the dashboard from `src/dashboard/backend/` and `src/dashboard/frontend/` respectively.
 

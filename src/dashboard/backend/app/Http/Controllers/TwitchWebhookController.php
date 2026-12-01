@@ -95,13 +95,20 @@ class TwitchWebhookController extends Controller
                 if (! is_array($ids) || ! in_array($event['broadcaster_user_id'], $ids, true)) continue;
                 $channelConfig = ServerConfig::query()->where('server_id', $config->server_id)->where('config_code', 'twitch_channel_id')->first();
                 $channelId = (string) ($channelConfig?->value ?? $channelConfig?->long_value ?? '');
-                if (preg_match('/^[0-9]{17,20}$/', $channelId)) $targets['id:'.$channelId] = $channelId;
+                if (! preg_match('/^[0-9]{17,20}$/', $channelId)) continue;
+                $messageConfig = ServerConfig::query()->where('server_id', $config->server_id)->where('config_code', 'twitch_notification_message')->first();
+                $roleConfig = ServerConfig::query()->where('server_id', $config->server_id)->where('config_code', 'twitch_mention_role_id')->first();
+                $targets['server:'.$config->server_id] = [
+                    'channel_id' => $channelId,
+                    'notification_message' => (string) ($messageConfig?->long_value ?? $messageConfig?->value ?? ''),
+                    'mention_role_id' => (string) ($roleConfig?->value ?? $roleConfig?->long_value ?? ''),
+                ];
             }
             $subscriberCount = 0;
-            foreach (array_values($targets) as $channelId) {
+            foreach (array_values($targets) as $target) {
                 $subscriberCount += (int) $redis->publish(
                     'discord-bot:twitch-stream-online',
-                    json_encode($eventData + ['channel_id' => $channelId], JSON_THROW_ON_ERROR),
+                    json_encode($eventData + $target, JSON_THROW_ON_ERROR),
                 );
             }
             Log::info('Twitch stream.online event routing completed.', [

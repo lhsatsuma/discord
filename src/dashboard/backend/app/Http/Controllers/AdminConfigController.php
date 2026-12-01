@@ -62,6 +62,7 @@ class AdminConfigController extends Controller
                     'locale', 'trivia_categories', 'trivia_questions_per_day',
                     'twitch_broadcasters', 'twitch_channel_id',
                     'twitch_broadcaster_channels',
+                    'twitch_notification_message', 'twitch_mention_role_id',
                 ]);
             $configValue = static function (string $code) use ($serverConfig): ?string {
                 $config = $serverConfig->get($code);
@@ -114,6 +115,8 @@ class AdminConfigController extends Controller
                     'birthday_channels' => BirthdayChannel::channelIdsForServer($serverId),
                     'twitch_broadcasters' => $twitchChannels,
                     'twitch_channel_id' => $configValue('twitch_channel_id'),
+                    'twitch_notification_message' => $configValue('twitch_notification_message') ?? '',
+                    'twitch_mention_role_id' => $configValue('twitch_mention_role_id'),
                 ],
                 'trivia_categories' => TriviaCategory::catalog()->map(static fn (TriviaCategory $category): array => [
                     'id' => (string) $category->id,
@@ -159,6 +162,8 @@ class AdminConfigController extends Controller
                 'twitch_broadcasters' => ['sometimes', 'array', 'max:100'],
                 'twitch_broadcasters.*' => ['required', 'string', 'regex:~^(?:https?://)?(?:www\\.)?twitch\\.tv/[A-Za-z0-9_]{1,25}/?$~i', 'distinct'],
                 'twitch_channel_id' => ['nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
+                'twitch_notification_message' => ['nullable', 'string', 'max:1800'],
+                'twitch_mention_role_id' => ['nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
                 'admin_channels' => ['sometimes', 'array', 'max:500'],
                 'admin_channels.*' => ['required', 'string', 'regex:/^[0-9]{17,20}$/', 'distinct'],
                 'forbidden_channels' => ['sometimes', 'array', 'max:500'],
@@ -234,6 +239,8 @@ class AdminConfigController extends Controller
                         'twitch_broadcasters' => ['text', json_encode($broadcasterIds, JSON_THROW_ON_ERROR)],
                         'twitch_broadcaster_channels' => ['text', json_encode($broadcasterChannels, JSON_THROW_ON_ERROR)],
                         'twitch_channel_id' => ['string', $data['twitch_channel_id'] ?? null],
+                        'twitch_notification_message' => ['text', (string) ($data['twitch_notification_message'] ?? '')],
+                        'twitch_mention_role_id' => ['string', $data['twitch_mention_role_id'] ?? null],
                     ];
                     ServerConfig::upsertForServer($serverId, $configValues, $userId);
 
