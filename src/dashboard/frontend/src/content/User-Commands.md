@@ -32,6 +32,14 @@ Each question has a 60-second timer that starts as soon as the question is sent.
 
 The server administrator chooses the question categories and a daily limit of 1 to 20 questions per player in the dashboard. Questions are random. If the selected difficulty has no unanswered questions but other difficulties still do, the bot lists the available difficulties. Previously completed questions can repeat only after the player has answered or timed out on every question in the enabled categories across all difficulties.
 
+## Hangman
+
+| Command | What it does |
+|---|---|
+| `/hangman play` | Start a solo game or challenge a member. Choose easy, medium, or hard; the `against` member is optional. |
+
+Players take turns guessing letters or the entire word in a duel. The game ends when the word is solved, six wrong guesses are made, or the game is inactive for ten minutes. Players can reveal up to four hints. A hint or wrong guess adds a penalty to that player's score; only the player who solves the word earns points. Solving earns difficulty × 100 points plus an accuracy bonus. The final message shows the word and all hints. The command is translated to `/forca jogar` in Portuguese.
+
 ## Jokes, memes, and pickup lines
 
 | Commands | What they do |

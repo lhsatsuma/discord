@@ -16,5 +16,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(BotRecordsSeeder::class);
         $this->call(TriviaSeederCategorys::class);
+        $this->call(HangmanWordsSeeder::class);
+        $this->call(HangmanWordsSeeder::class);
     }
 }
