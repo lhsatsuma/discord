@@ -7,7 +7,8 @@ export const routePaths = {
   authCallback: '/auth/callback',
   privacyPolicy: '/privacy-policy',
   termsOfService: '/terms-of-service',
-  userCommands: '/user-commands',
+  userGuide: '/user-guide',
+  administratorGuide: '/administrator-guide',
   gameCategories: '/games/categories',
   triviaQuestions: '/trivia/library/questions',
   hangmanContent: '/games/hangman',
@@ -24,7 +25,8 @@ const staticRoutes: Record<string, Page> = {
   [routePaths.authCallback]: 'callback',
   [routePaths.privacyPolicy]: 'privacy-policy',
   [routePaths.termsOfService]: 'terms-of-service',
-  [routePaths.userCommands]: 'user-commands',
+  [routePaths.userGuide]: 'user-guide',
+  [routePaths.administratorGuide]: 'administrator-guide',
   [routePaths.gameCategories]: 'game-categories',
   [routePaths.triviaQuestions]: 'trivia-questions',
   [routePaths.hangmanContent]: 'hangman-content',
@@ -46,6 +48,7 @@ export type NavigateOptions = { replace?: boolean }
 
 export function normalizePathname(pathname: string): string {
   const path = pathname.replace(/\/+$/, '') || '/'
+  if (path === '/user-commands') return routePaths.userGuide
   if (path === '/trivia/library/categories') return routePaths.gameCategories
   const legacyTriviaContent = path.match(/^\/servers\/(\d+)\/trivia\/content$/)
   if (legacyTriviaContent) return routePaths.triviaQuestions
@@ -78,7 +81,7 @@ export function resolveRoute(pathname: string): DashboardRoute {
     page,
     serverId: serverRoute?.[1] || '',
     isServerRoute: serverRoute !== null,
-    isPublicDocument: page === 'privacy-policy' || page === 'terms-of-service' || page === 'user-commands',
+    isPublicDocument: page === 'privacy-policy' || page === 'terms-of-service' || page === 'user-guide' || page === 'administrator-guide',
     isSuperadminRoute: page === 'superadmin-status' || page === 'superadmin-logs' || page === 'superadmin-trivia',
   }
 }
