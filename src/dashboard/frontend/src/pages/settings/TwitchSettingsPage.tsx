@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Channel, ServerSettingsPageProps } from '../../types/dashboard'
 import { Icon } from '../../components/Icon'
 import { SaveBar } from '../../components/SaveBar'
@@ -8,6 +8,16 @@ type Props = ServerSettingsPageProps & { channels: Channel[] }
 
 export function TwitchSettingsPage({ server, config, channels, loading, saving, error, saveError, notice, onBack, onDismissError, onConfigChange, onSave }: Props) {
   const [broadcasters, setBroadcasters] = useState(config.twitch_broadcasters.join('\n'))
+  const initializedServer = useRef('')
+  useEffect(() => {
+    if (loading) {
+      initializedServer.current = ''
+      return
+    }
+    if (!server || initializedServer.current === server.id) return
+    initializedServer.current = server.id
+    setBroadcasters(config.twitch_broadcasters.join('\n'))
+  }, [loading, server, config.twitch_broadcasters])
   const updateBroadcasters = (value: string) => {
     setBroadcasters(value)
     const channels = [...new Set(value.split(/[\r\n,]+/).map(item => item.trim()).filter(Boolean))]
