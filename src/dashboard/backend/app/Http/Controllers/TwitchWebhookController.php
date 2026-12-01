@@ -8,6 +8,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 use App\Models\ServerConfig;
+use RuntimeException;
 use JsonException;
 
 class TwitchWebhookController extends Controller
@@ -96,14 +97,28 @@ class TwitchWebhookController extends Controller
                 $channelId = (string) ($channelConfig?->value ?? $channelConfig?->long_value ?? '');
                 if (preg_match('/^[0-9]{17,20}$/', $channelId)) $targets[$channelId] = true;
             }
+            $subscriberCount = 0;
             foreach (array_keys($targets) as $channelId) {
-                $redis->publish('discord-bot:twitch-stream-online', json_encode($eventData + ['channel_id' => $channelId], JSON_THROW_ON_ERROR));
+                $subscriberCount += (int) $redis->publish(
+                    'discord-bot:twitch-stream-online',
+                    json_encode($eventData + ['channel_id' => $channelId], JSON_THROW_ON_ERROR),
+                );
             }
-            Log::info('Twitch stream.online event forwarded to BotApp.', [
+            Log::info('Twitch stream.online event routing completed.', [
                 'message_id' => $messageId,
                 'broadcaster_user_id' => $event['broadcaster_user_id'],
                 'target_count' => count($targets),
+                'redis_subscriber_count' => $subscriberCount,
             ]);
+            if ($targets !== [] && $subscriberCount < 1) {
+                throw new RuntimeException('No BotApp process is subscribed to discord-bot:twitch-stream-online.');
+            }
+            if ($targets === []) {
+                Log::warning('Twitch stream.online event has no configured Discord destination.', [
+                    'message_id' => $messageId,
+                    'broadcaster_user_id' => $event['broadcaster_user_id'],
+                ]);
+            }
             return response()->noContent();
         } catch (\Throwable $error) {
             if (isset($redis, $dedupeKey)) $redis->del($dedupeKey);

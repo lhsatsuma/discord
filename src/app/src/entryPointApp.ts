@@ -162,7 +162,7 @@ export default class entryPointApp extends entryPoint
 
     private async announceTwitchLive(message: string): Promise<void>
     {
-        let event: {channel_id?: unknown; broadcaster_user_id?: unknown; broadcaster_user_name?: unknown; broadcaster_user_login?: unknown; title?: unknown; category_name?: unknown; started_at?: unknown};
+        let event: {message_id?: unknown; channel_id?: unknown; broadcaster_user_id?: unknown; broadcaster_user_name?: unknown; broadcaster_user_login?: unknown; title?: unknown; category_name?: unknown; started_at?: unknown};
         try {
             event = JSON.parse(message);
         } catch {
@@ -175,6 +175,7 @@ export default class entryPointApp extends entryPoint
             log.warning(`Ignored Twitch live event with invalid routing data for broadcaster ${broadcasterId || 'unknown'}.`);
             return;
         }
+        log.info(`Received Twitch stream.online event ${String(event.message_id ?? 'unknown')} from Redis for broadcaster ${broadcasterId} and channel ${channelId}.`);
         const channel = await this.channels.fetch(channelId);
         if (!channel || !channel.isTextBased() || !('send' in channel) || typeof channel.send !== 'function') {
             log.warning(`Twitch live destination channel ${channelId} is unavailable or not text based.`);
