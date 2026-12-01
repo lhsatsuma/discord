@@ -38,7 +38,7 @@ export default class birthday_lsit extends appSubCommandBase
         
         let birthdays = await birthdayClass.getMembersBirthdays({server: interaction.guild?.id});
 
-        if(birthdays == false){
+        if(birthdays === false){
             await interaction.reply({
                 content: lang.translate('globals', 'DB_ERROR'),
                 flags: [MessageFlags.Ephemeral]

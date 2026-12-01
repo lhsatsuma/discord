@@ -57,16 +57,23 @@ const jokeFields = {
 } as const satisfies Record<string, fieldInterface>;
 
 type jokeFieldName = keyof typeof jokeFields;
+type jokeFilter = Pick<Record<jokeFieldName, string | undefined>, 'locale' | 'server'>;
 
 export default class model_jokes extends model_base
 {
     table = 'jokes';
     fields = jokeFields;
 
-    async getRandom(fields: Pick<Record<jokeFieldName, string>, 'locale'>)
+    async getRandom(fields: jokeFilter)
     {
         try{
-            const res = await this.select('content', [], `locale = ${this.bind(fields.locale)}`, "RANDOM()", 1);
+            const res = await this.select(
+                'content',
+                [],
+                `(server = ${this.bind(fields.server)} OR (server IS NULL AND created_by = 'SYSTEM')) AND locale = ${this.bind(fields.locale)}`,
+                "RANDOM()",
+                1
+            );
             return res.rows[0];
         }catch(e){
             return false;

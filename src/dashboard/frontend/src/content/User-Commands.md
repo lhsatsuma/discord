@@ -6,11 +6,11 @@ These commands are available in servers where the bot is installed. Some feature
 
 | Command | What it does |
 |---|---|
-| `/birthday add` | Save your birthday. Use `MM/DD` in English or `DD/MM` in Portuguese. |
+| `/birthday add` | Save your birthday, or register another member with Manage Server permission. Use `MM/DD` in English or `DD/MM` in Portuguese. |
 | `/birthday list` | Show birthdays saved for this server. |
 | `/birthday remove` | Remove a saved birthday. |
 
-Birthday announcements are sent daily at 08:00 in the bot's configured time zone. Server owners choose the announcement channels in the dashboard.
+Birthday announcements are sent daily at 08:00 in the bot's configured time zone. Server managers can choose announcement channels in Dashboard → Channel Rules. `/birthday list_channels` shows the configured channels.
 
 ## Games
 
@@ -28,17 +28,17 @@ Birthday announcements are sent daily at 08:00 in the bot's configured time zone
 | `/trivia play` | Answer a random question at the difficulty you choose. |
 | `/trivia rank` | Show the server's top 10 players by total points. |
 
-Each question has a 60-second timer that starts as soon as the question is sent. Maximum points equal the difficulty multiplied by 100. A correct answer earns at least half that maximum, with a speed bonus that scales across the 50 seconds after the 10-second minimum scoring time. A fast answer can earn the full maximum. The answer result shows points earned and the maximum possible points. Incorrect answers earn zero points, and the correct answer is not revealed after a wrong guess.
+Each question has a 60-second timer that starts as soon as the question is sent. Maximum points equal the difficulty multiplied by 100. A correct answer earns at least half that maximum, with a speed bonus that scales across the 55 seconds after the 5-second minimum scoring time. A fast answer can earn the full maximum. The answer result shows points earned and the maximum possible points. Incorrect answers earn zero points, and the correct answer is shown after a wrong guess or timeout. Timed-out questions count as completed and do not award points.
 
-The server administrator chooses the question categories and a daily limit of 1 to 20 questions per player in the dashboard. Questions are random. If the selected difficulty has no unanswered questions but other difficulties still do, the bot lists the available difficulties. Previously answered questions can repeat only after the player has answered every question in the enabled categories across all difficulties.
+The server administrator chooses the question categories and a daily limit of 1 to 20 questions per player in the dashboard. Questions are random. If the selected difficulty has no unanswered questions but other difficulties still do, the bot lists the available difficulties. Previously completed questions can repeat only after the player has answered or timed out on every question in the enabled categories across all difficulties.
 
 ## Jokes, memes, and pickup lines
 
 | Commands | What they do |
 |---|---|
-| `/jokes random`, `/jokes add` | Show a saved joke or submit one. |
+| `/jokes random`, `/jokes add` | Show a joke saved for this server or submit one for this server. |
 | `/memes random`, `/memes add`, `/memes list`, `/memes get` | View, submit, list, or search server memes. Reddit fetching requires server settings and credentials from the system owner. |
-| `/pickup-lines random`, `/pickup-lines add` | Show or submit a pickup line. |
+| `/pickup-lines random`, `/pickup-lines add` | Show a pickup line saved for this server or submit one for this server. |
 
 ## Administrator-only command
 

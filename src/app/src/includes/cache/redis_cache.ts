@@ -23,7 +23,7 @@ const createRedisClient = (url: string, password: string) => createClient({
     ...(password ? {password} : {}),
     socket: {
         connectTimeout: 1000,
-        reconnectStrategy: (retries) => retries >= 1 ? new Error('Redis connection failed') : 250
+        reconnectStrategy: (retries) => Math.min(250 * 2 ** retries, 10_000)
     }
 });
 
@@ -36,6 +36,9 @@ class redis_cache
 {
     private client?: RedisClient;
     private subscriber?: RedisClient;
+    private subscriberConnection?: Promise<void>;
+    private subscriberRetry?: NodeJS.Timeout;
+    private readonly subscriptions = new Map<string, (message: string) => void>();
     private connection?: Promise<RedisClient | undefined>;
     private readonly localCache = new Map<string, LocalCacheEntry>();
     private readonly pending = new Map<string, Promise<unknown>>();
@@ -203,23 +206,69 @@ class redis_cache
 
     async subscribe(channel: string, listener: (message: string) => void): Promise<void>
     {
+        this.subscriptions.set(channel, listener);
+        await this.ensureSubscriber();
+    }
+
+    private async ensureSubscriber(): Promise<void>
+    {
         if (this.subscriber?.isReady) {
-            await this.subscriber.subscribe(channel, listener);
+            await this.restoreSubscriptions(this.subscriber);
             return;
         }
+        if (this.subscriberConnection) return this.subscriberConnection;
 
-        const client = await this.getClient();
-        if (!client?.isReady) {
-            throw new Error('Redis is unavailable; cannot subscribe to server locale updates.');
-        }
+        const connection = (async () => {
+            const publisher = await this.getClient();
+            if (!publisher?.isReady) {
+                this.scheduleSubscriberRetry();
+                return;
+            }
 
-        const subscriber = client.duplicate();
-        subscriber.on('error', (error) => {
-            log.warning(`Redis subscription error: ${error}`);
+            const subscriber = publisher.duplicate();
+            subscriber.on('error', (error) => {
+                log.warning(`Redis subscription error: ${error}`);
+            });
+            subscriber.on('ready', () => {
+                void this.restoreSubscriptions(subscriber).catch((error: unknown) => {
+                    log.warning(`Could not restore Redis subscriptions: ${error}`);
+                });
+            });
+            this.subscriber = subscriber;
+            try {
+                await subscriber.connect();
+                await this.restoreSubscriptions(subscriber);
+            } catch (error) {
+                log.warning(`Could not connect Redis subscriber: ${error}`);
+                if (this.subscriber === subscriber) this.subscriber = undefined;
+                this.scheduleSubscriberRetry();
+            }
+        })().finally(() => {
+            if (this.subscriberConnection === connection) this.subscriberConnection = undefined;
         });
-        await subscriber.connect();
-        await subscriber.subscribe(channel, listener);
-        this.subscriber = subscriber;
+        this.subscriberConnection = connection;
+        return connection;
+    }
+
+    private async restoreSubscriptions(subscriber: RedisClient): Promise<void>
+    {
+        if (!subscriber.isReady) return;
+        for (const [channel, listener] of this.subscriptions) {
+            await subscriber.subscribe(channel, listener);
+        }
+    }
+
+    private scheduleSubscriberRetry(): void
+    {
+        if (this.subscriberRetry) return;
+        this.subscriberRetry = setTimeout(() => {
+            this.subscriberRetry = undefined;
+            void this.ensureSubscriber().catch((error: unknown) => {
+                log.warning(`Could not reconnect Redis subscriber: ${error}`);
+                this.scheduleSubscriberRetry();
+            });
+        }, 5000);
+        this.subscriberRetry.unref();
     }
 
     private rememberLocally(key: string, value: unknown, ttlSeconds: number): void

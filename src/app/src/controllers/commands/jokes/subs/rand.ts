@@ -36,7 +36,7 @@ export default class jokes_rand extends appSubCommandBase
     async execute(interaction: ChatInputCommandInteraction)
     {
         let jokeClass = new model_jokes();
-        let jokes = await jokeClass.getRandom({locale: lang.locale});
+        let jokes = await jokeClass.getRandom({locale: lang.locale, server: interaction.guildId ?? undefined});
         
         if(jokes == false){
             await interaction.reply({
@@ -56,18 +56,39 @@ export default class jokes_rand extends appSubCommandBase
 
         let replyData: Record<string, any> = {};
 
-        if(jokes.content.toString().search('https://') !== -1 || jokes.content.toString().search('http://') !== -1){
+        const imageUrl = directImageUrl(jokes.content);
+        if(imageUrl){
             //It's image
 
             replyData.embeds = [new EmbedBuilder()
             .setColor(Colors.Blue)
-            .setImage(jokes.content.toString())];
+            .setImage(imageUrl)];
         }else{
             //It's a text
             replyData.content = jokes.content.replace(/\\n/g, '\n');
         }
 
-        await interaction.reply(replyData);
+        await interaction.reply({...replyData, allowedMentions: { parse: [] }});
         return true;
     }
+}
+
+function validHttpsUrl(value: string): string | null
+{
+    try {
+        const url = new URL(value);
+        return url.protocol === 'https:' && url.hostname ? url.toString() : null;
+    } catch {
+        return null;
+    }
+}
+
+function directImageUrl(value: string): string | null
+{
+    const validatedUrl = validHttpsUrl(value);
+    if (!validatedUrl) return null;
+    const url = new URL(validatedUrl);
+    const isDiscordMedia = ['cdn.discordapp.com', 'media.discordapp.net'].includes(url.hostname);
+    const hasImageExtension = /\.(?:png|jpe?g|gif|webp|avif)$/i.test(url.pathname);
+    return isDiscordMedia || hasImageExtension ? url.toString() : null;
 }

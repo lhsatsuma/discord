@@ -15,7 +15,7 @@
  */
 
 import lang from '#includes/lang.ts';
-import type { ChatInputCommandInteraction } from 'discord.js';
+import { MessageFlags, PermissionFlagsBits, type ChatInputCommandInteraction } from 'discord.js';
 import { Pagination, type Options } from 'pagination.djs';
 import type entryPointApp from '../../entryPointApp.ts';
 import type appSubCommandInterface from '../../interfaces/appSubCommandInterface.ts';
@@ -51,6 +51,19 @@ export default class appSubCommandBase implements appSubCommandInterface
     async execute(_interaction: any): Promise<any>
     {
         return true;
+    }
+
+    async requireManageGuild(interaction: ChatInputCommandInteraction): Promise<boolean>
+    {
+        if (interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+            return true;
+        }
+
+        await interaction.reply({
+            content: 'You need the Manage Server permission to use this action.',
+            flags: [MessageFlags.Ephemeral]
+        });
+        return false;
     }
 
     buildPagination(interaction: ChatInputCommandInteraction, options: Partial<Options>)

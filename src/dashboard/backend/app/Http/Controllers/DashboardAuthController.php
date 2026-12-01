@@ -41,16 +41,30 @@ class DashboardAuthController extends Controller
         $state = Str::random(48);
         Cache::put('dashboard:oauth-state:'.$state, true, now()->addMinutes(5));
 
-        return Redirect::away($discordApi->authorizationUrl($state));
+        return Redirect::away($discordApi->authorizationUrl($state))->withCookie(cookie(
+            'dashboard_oauth_state',
+            $state,
+            5,
+            '/api/auth/exchange',
+            null,
+            request()->isSecure(),
+            true,
+            false,
+            'lax'
+        ));
     }
 
     public function exchangeCode(Request $request, DashboardJwt $jwt, DiscordApi $discordApi, DashboardGuilds $dashboardGuilds, DashboardSuperadmin $dashboardSuperadmin): JsonResponse
     {
         try {
-            $data = $request->validate(['code' => ['required', 'string'], 'state' => ['required', 'string']]);
-            [$identity, $token] = $this->exchange($data['code'], $data['state'], $jwt, $discordApi, $dashboardGuilds, $dashboardSuperadmin);
+            $data = $request->validate([
+                'code' => ['required', 'string', 'max:2048'],
+                'state' => ['required', 'string', 'max:128'],
+            ]);
+            [$identity, $token] = $this->exchange($request, $data['code'], $data['state'], $jwt, $discordApi, $dashboardGuilds, $dashboardSuperadmin);
 
-            return response()->json(['token' => $token, 'user' => $identity]);
+            return response()->json(['token' => $token, 'user' => $identity])
+                ->withCookie(cookie()->forget('dashboard_oauth_state', '/api/auth/exchange'));
         } catch (ValidationException $error) {
             throw $error;
         } catch (Throwable $error) {
@@ -103,8 +117,12 @@ class DashboardAuthController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    private function exchange(string $code, string $state, DashboardJwt $jwt, DiscordApi $discordApi, DashboardGuilds $dashboardGuilds, DashboardSuperadmin $dashboardSuperadmin): array
+    private function exchange(Request $request, string $code, string $state, DashboardJwt $jwt, DiscordApi $discordApi, DashboardGuilds $dashboardGuilds, DashboardSuperadmin $dashboardSuperadmin): array
     {
+        $cookieState = (string) $request->cookie('dashboard_oauth_state', '');
+        if ($cookieState === '' || ! hash_equals($cookieState, $state)) {
+            throw new \UnexpectedValueException('Discord OAuth state was not bound to this browser.');
+        }
         if ($state === '' || ! Cache::pull('dashboard:oauth-state:'.$state)) {
             throw new \UnexpectedValueException('Discord OAuth state was invalid or expired.');
         }

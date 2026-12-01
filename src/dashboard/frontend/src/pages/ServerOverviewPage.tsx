@@ -7,7 +7,7 @@ const groups: { id: SettingGroup; title: string; description: string; icon: 'shi
   { id: 'locale', title: 'Bot language', description: 'Choose the language used for messages in this server.', icon: 'spark' },
   { id: 'autoban', title: 'Auto moderation', description: 'Set the autoban punishment, message cleanup, and timeout duration.', icon: 'shield' },
   { id: 'memes', title: 'Meme settings', description: 'Adjust meme odds and choose subreddit sources.', icon: 'spark' },
-  { id: 'channels', title: 'Channel Rules', description: 'Choose admin notification channels and autoban exclusions.', icon: 'lock' },
+  { id: 'channels', title: 'Channel Rules', description: 'Choose admin notification channels and autoban trap channels.', icon: 'lock' },
   { id: 'voice', title: 'Voice updates', description: 'Choose whether the bot posts member voice activity updates.', icon: 'voice' },
   { id: 'welcome', title: 'Welcome message', description: 'Configure the greeting and destination for new members.', icon: 'hello' },
   { id: 'trivia', title: 'Trivia', description: 'Choose trivia categories and the daily question count.', icon: 'spark' },
