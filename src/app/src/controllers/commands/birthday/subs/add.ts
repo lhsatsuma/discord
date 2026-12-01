@@ -29,19 +29,19 @@ export default class birthday_add extends appSubCommandBase
         this.builded = new SlashCommandSubcommandBuilder()
         .setName(lang.translate(this.parentName, `SUBCMD_${this.name.toUpperCase()}_NAME`))
         .setDescription(lang.translate(this.parentName, `SUBCMD_${this.name.toUpperCase()}_DESCRIPTION`))
-        .addUserOption(option =>
+            .addUserOption(option =>
                 option
                     .setName('user')
                     .setDescription(lang.translate('birthday', `SUBCMD_${this.name.toUpperCase()}_OPTION_USER`))
-                    .setRequired(false)
+                    .setRequired(true)
             )
-            .addStringOption(option =>
+        .addStringOption(option =>
                 option.setName('birthdate')
                     .setDescription(lang.translate('birthday', `SUBCMD_${this.name.toUpperCase()}_OPTION_BIRTHDATE`))
                     .setRequired(true)
                     .setMinLength(5)
                     .setMaxLength(5)
-            )
+            );
         return this;
     }
 
