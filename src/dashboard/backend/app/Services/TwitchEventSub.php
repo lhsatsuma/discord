@@ -1,0 +1,123 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\Http;
+use Illuminate\Http\Client\PendingRequest;
+use RuntimeException;
+
+class TwitchEventSub
+{
+    /** @param list<string> $channels @return array<string, string> normalized channel URL => Twitch user ID */
+    public function resolveBroadcasterChannels(array $channels): array
+    {
+        $logins = [];
+        foreach ($channels as $channel) {
+            if (! preg_match('~^(?:https?://)?(?:www\.)?twitch\.tv/([A-Za-z0-9_]{1,25})/?$~i', trim($channel), $matches)) {
+                throw new RuntimeException('Enter a Twitch channel URL such as https://www.twitch.tv/bigbangdbike.');
+            }
+            $login = strtolower($matches[1]);
+            $logins[$login] = 'https://www.twitch.tv/'.$login;
+        }
+        if ($logins === []) return [];
+
+        $headers = $this->appHeaders();
+        $query = implode('&', array_map(static fn (string $login): string => 'login='.rawurlencode($login), array_keys($logins)));
+        $response = $this->http()->withHeaders($headers)->get('https://api.twitch.tv/helix/users?'.$query)->throw()->json();
+        $resolved = [];
+        foreach (($response['data'] ?? []) as $user) {
+            if (is_string($user['login'] ?? null) && is_string($user['id'] ?? null)) {
+                $resolved[strtolower($user['login'])] = $user['id'];
+            }
+        }
+        $result = [];
+        foreach ($logins as $login => $url) {
+            if (! isset($resolved[$login])) throw new RuntimeException('Twitch channel not found: '.$url);
+            $result[$url] = $resolved[$login];
+        }
+        return $result;
+    }
+
+    /** @param list<string> $broadcasterIds @return list<string> */
+    public function channelUrlsForBroadcasterIds(array $broadcasterIds): array
+    {
+        if ($broadcasterIds === []) return [];
+        $query = implode('&', array_map(static fn (string $id): string => 'id='.rawurlencode($id), array_values(array_unique($broadcasterIds))));
+        $response = $this->http()->withHeaders($this->appHeaders())->get('https://api.twitch.tv/helix/users?'.$query)->throw()->json();
+        $urls = [];
+        foreach (($response['data'] ?? []) as $user) {
+            if (is_string($user['login'] ?? null)) $urls[] = 'https://www.twitch.tv/'.strtolower($user['login']);
+        }
+        return $urls;
+    }
+
+    /** @param list<string> $broadcasterIds */
+    public function syncStreamOnlineSubscriptions(array $broadcasterIds): void
+    {
+        $clientId = (string) config('services.twitch.client_id', '');
+        $clientSecret = (string) config('services.twitch.client_secret', '');
+        $callback = (string) config('services.twitch.eventsub_callback', '');
+        $secret = (string) config('services.twitch.eventsub_secret', '');
+        if ($clientId === '' || $clientSecret === '' || ! str_starts_with($callback, 'https://') || strlen($secret) < 10 || strlen($secret) > 100) {
+            throw new RuntimeException('Twitch EventSub credentials, HTTPS callback, or signing secret are not configured.');
+        }
+
+        $headers = $this->appHeaders();
+        $existing = [];
+        $cursor = null;
+        do {
+            $query = ['type' => 'stream.online', 'first' => 100];
+            if ($cursor) $query['after'] = $cursor;
+            $response = $this->http()->withHeaders($headers)->get('https://api.twitch.tv/helix/eventsub/subscriptions', $query)->throw()->json();
+            foreach (($response['data'] ?? []) as $subscription) {
+                $condition = $subscription['condition'] ?? [];
+                if (($subscription['type'] ?? null) === 'stream.online' && ($subscription['transport']['callback'] ?? null) === $callback) {
+                    $broadcasterId = (string) ($condition['broadcaster_user_id'] ?? '');
+                    $subscriptionId = $subscription['id'] ?? null;
+                    if ($broadcasterId !== '' && is_string($subscriptionId)) $existing[$broadcasterId] = $subscriptionId;
+                }
+            }
+            $cursor = $response['pagination']['cursor'] ?? null;
+        } while (is_string($cursor) && $cursor !== '');
+
+        $desired = array_fill_keys(array_values(array_unique($broadcasterIds)), true);
+        foreach (array_keys($existing) as $broadcasterId) {
+            if (! isset($desired[$broadcasterId])) {
+                $subscriptionId = urlencode($existing[$broadcasterId]);
+                $this->http()->withHeaders($headers)->delete('https://api.twitch.tv/helix/eventsub/subscriptions?id='.$subscriptionId)->throw();
+            }
+        }
+        foreach (array_keys($desired) as $broadcasterId) {
+            if (isset($existing[$broadcasterId])) continue;
+            $this->http()->withHeaders($headers)->post('https://api.twitch.tv/helix/eventsub/subscriptions', [
+                'type' => 'stream.online',
+                'version' => '1',
+                'condition' => ['broadcaster_user_id' => $broadcasterId],
+                'transport' => ['method' => 'webhook', 'callback' => $callback, 'secret' => $secret],
+            ])->throw();
+        }
+    }
+
+    /** @return array<string, string> */
+    private function appHeaders(): array
+    {
+        $clientId = (string) config('services.twitch.client_id', '');
+        $clientSecret = (string) config('services.twitch.client_secret', '');
+        if ($clientId === '' || $clientSecret === '') throw new RuntimeException('Twitch application credentials are not configured.');
+        $tokenResponse = $this->http()->asForm()->post('https://id.twitch.tv/oauth2/token', [
+            'client_id' => $clientId,
+            'client_secret' => $clientSecret,
+            'grant_type' => 'client_credentials',
+        ])->throw()->json();
+        $token = $tokenResponse['access_token'] ?? null;
+        if (! is_string($token) || $token === '') throw new RuntimeException('Twitch did not return an app access token.');
+        return ['Client-Id' => $clientId, 'Authorization' => 'Bearer '.$token];
+    }
+
+    private function http(): PendingRequest
+    {
+        return Http::timeout(10)->withOptions([
+            'verify' => config('services.twitch.ca_bundle') ?: true,
+        ]);
+    }
+}

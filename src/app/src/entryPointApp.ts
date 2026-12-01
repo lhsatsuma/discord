@@ -15,7 +15,7 @@
  */
 
 import entryPoint from '#src/entryPoint.ts';
-import {Collection, Routes, REST, type SlashCommandBuilder} from 'discord.js';
+import {Collection, Routes, REST, EmbedBuilder, Colors, type SlashCommandBuilder} from 'discord.js';
 import fs from 'fs';
 import lang, { DEFAULT_LOCALE, type LocaleCode } from '#includes/lang.ts';
 import log from '#includes/log.ts';
@@ -121,6 +121,12 @@ export default class entryPointApp extends entryPoint
             this.commandDefinitionsByLocale.set(locale.value, definitions);
         }
 
+        await redisCache.subscribe('discord-bot:twitch-stream-online', (message) => {
+            void this.announceTwitchLive(message).catch((error: unknown) => {
+                log.warning(`Could not announce Twitch stream: ${error}`);
+            });
+        });
+
         if (config.DISCORD_BOT_SEND_COMMANDS_API) {
             log.debug(lang.translate('system', 'START_SENDING_COMMANDS_API'));
             this.commandRest = new REST().setToken(config.DISCORD_BOT_TOKEN);
@@ -130,7 +136,6 @@ export default class entryPointApp extends entryPoint
                         log.warning(`Could not refresh slash commands for guild ${serverId}: ${error}`);
                     });
                 });
-
                 for (const guild of this.guilds.cache.values()) {
                     await this.registerCommandsForGuild(guild.id);
                 }
@@ -153,6 +158,41 @@ export default class entryPointApp extends entryPoint
     {
         await new model_servers().invalidateSettingsCache(guildId);
         await this.registerCommandsForGuild(guildId);
+    }
+
+    private async announceTwitchLive(message: string): Promise<void>
+    {
+        let event: {channel_id?: unknown; broadcaster_user_id?: unknown; broadcaster_user_name?: unknown; broadcaster_user_login?: unknown; title?: unknown; category_name?: unknown; started_at?: unknown};
+        try {
+            event = JSON.parse(message);
+        } catch {
+            log.warning('Ignored invalid Twitch live event from Redis.');
+            return;
+        }
+        const channelId = typeof event.channel_id === 'string' ? event.channel_id : '';
+        const broadcasterId = typeof event.broadcaster_user_id === 'string' ? event.broadcaster_user_id : '';
+        if (!/^\d{17,20}$/.test(channelId) || !/^\d{1,20}$/.test(broadcasterId)) {
+            log.warning(`Ignored Twitch live event with invalid routing data for broadcaster ${broadcasterId || 'unknown'}.`);
+            return;
+        }
+        const channel = await this.channels.fetch(channelId);
+        if (!channel || !channel.isTextBased() || !('send' in channel) || typeof channel.send !== 'function') {
+            log.warning(`Twitch live destination channel ${channelId} is unavailable or not text based.`);
+            return;
+        }
+        const name = typeof event.broadcaster_user_name === 'string' ? event.broadcaster_user_name : 'A Twitch streamer';
+        const login = typeof event.broadcaster_user_login === 'string' ? event.broadcaster_user_login : '';
+        const twitchUrl = `https://www.twitch.tv/${encodeURIComponent(login || broadcasterId)}`;
+        const title = typeof event.title === 'string' && event.title ? event.title : `${name} is live on Twitch!`;
+        const embed = new EmbedBuilder()
+            .setColor(Colors.Purple)
+            .setAuthor({name: `${name} is live on Twitch!`})
+            .setTitle(title.slice(0, 256))
+            .setURL(twitchUrl);
+        if (typeof event.category_name === 'string' && event.category_name) embed.setDescription(`Playing **${event.category_name.slice(0, 200)}**`);
+        if (typeof event.started_at === 'string' && event.started_at) embed.setTimestamp(new Date(event.started_at));
+        await channel.send({embeds: [embed], allowedMentions: {parse: []}});
+        log.info(`Announced Twitch stream for broadcaster ${broadcasterId} in channel ${channelId}.`);
     }
 
     async registerCommandsForGuild(guildId: string): Promise<void>

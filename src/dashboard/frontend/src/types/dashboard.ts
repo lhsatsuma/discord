@@ -9,7 +9,7 @@ export type LocaleCode = typeof localeOptions[number]['value']
 export const isLocaleCode = (value: string): value is LocaleCode =>
   localeOptions.some(locale => locale.value === value)
 
-export type SettingGroup = 'autoban' | 'memes' | 'channels' | 'voice' | 'welcome' | 'locale' | 'trivia'
+export type SettingGroup = 'autoban' | 'memes' | 'channels' | 'voice' | 'welcome' | 'locale' | 'trivia' | 'twitch'
 export type Page = 'login' | 'home' | 'server' | SettingGroup | 'trivia-content' | 'game-categories' | 'trivia-questions' | 'hangman-content' | 'superadmin-status' | 'superadmin-logs' | 'superadmin-trivia' | 'privacy-policy' | 'terms-of-service' | 'user-commands' | 'callback'
 export type TriviaCategory = { id: string; short_description: string; description: string; locale: LocaleCode; approved: boolean }
 
@@ -29,6 +29,8 @@ export type Config = {
   birthday_channels: string[]
   trivia_categories: string[]
   trivia_questions_per_day: number
+  twitch_broadcasters: string[]
+  twitch_channel_id: string | null
 }
 
 export type ServerSettingsPageProps = {
@@ -61,4 +63,6 @@ export const blankConfig: Config = {
   birthday_channels: [],
   trivia_categories: [],
   trivia_questions_per_day: 3,
+  twitch_broadcasters: [],
+  twitch_channel_id: null,
 }
