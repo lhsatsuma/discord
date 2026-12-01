@@ -252,7 +252,7 @@ class TriviaContentController extends Controller
             'questions.*.difficulty' => ['required', 'in:easy,medium,hard'],
             'questions.*.question' => ['required', 'string', 'max:4096'],
             'questions.*.correct' => ['required', 'string', 'max:255'],
-            'questions.*.incorrects' => ['required', 'array', 'size:3'],
+            'questions.*.incorrects' => ['required', 'array', 'min:1', 'max:22'],
             'questions.*.incorrects.*' => ['required', 'string', 'max:255'],
             'questions.*.explanation' => ['nullable', 'string', 'max:1024'],
         ]);
@@ -344,7 +344,7 @@ class TriviaContentController extends Controller
             'questions.*.difficulty' => ['required', 'in:easy,medium,hard'],
             'questions.*.question' => ['required', 'string', 'max:4096'],
             'questions.*.correct' => ['required', 'string', 'max:255'],
-            'questions.*.incorrects' => ['required', 'array', 'size:3'],
+            'questions.*.incorrects' => ['required', 'array', 'min:1', 'max:22'],
             'questions.*.incorrects.*' => ['required', 'string', 'max:255'],
             'questions.*.explanation' => ['nullable', 'string', 'max:1024'],
         ]);
@@ -368,7 +368,7 @@ class TriviaContentController extends Controller
             'difficulty' => ['required', 'in:easy,medium,hard'],
             'question' => ['required', 'string', 'max:4096'],
             'correct' => ['required', 'string', 'max:255'],
-            'incorrects' => ['required', 'array', 'size:3'],
+            'incorrects' => ['required', 'array', 'min:1', 'max:22'],
             'incorrects.*' => ['required', 'string', 'max:255'],
             'explanation' => ['nullable', 'string', 'max:1024'],
         ];

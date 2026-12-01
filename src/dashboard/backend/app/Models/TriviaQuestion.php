@@ -27,7 +27,7 @@ class TriviaQuestion extends Model
 
     public function triviaCategory(): BelongsTo
     {
-        return $this->belongsTo(TriviaCategory::class, 'category', 'id');
+        return $this->belongsTo(GameCategory::class, 'category', 'id');
     }
 
     public function alternatives(): HasMany

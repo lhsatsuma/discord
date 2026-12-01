@@ -5,6 +5,7 @@ import { ErrorAlert } from './components/ErrorAlert'
 import { ApiError, api, SESSION_EXPIRED_EVENT } from './lib/api'
 import { CallbackPage } from './pages/CallbackPage'
 import { HomePage } from './pages/HomePage'
+import { HangmanWordsPage } from './pages/HangmanWordsPage'
 import { LoginPage } from './pages/LoginPage'
 import { MarkdownPage } from './pages/MarkdownPage'
 import { UserCommandsPage } from './pages/UserCommandsPage'
@@ -12,7 +13,7 @@ import { ServerOverviewPage } from './pages/ServerOverviewPage'
 import { SuperadminLogsPage } from './pages/SuperadminLogsPage'
 import { SuperadminStatusPage } from './pages/SuperadminStatusPage'
 import { SuperadminTriviaPage } from './pages/SuperadminTriviaPage'
-import { TriviaCategoriesPage } from './pages/TriviaCategoriesPage'
+import { GameCategoriesPage } from './pages/GameCategoriesPage'
 import { TriviaQuestionsPage } from './pages/TriviaQuestionsPage'
 import { LocaleSettingsPage } from './pages/settings/LocaleSettingsPage'
 import { AutoModerationPage } from './pages/settings/AutoModerationPage'
@@ -422,6 +423,8 @@ function App() {
     onHome={() => navigate(token ? routePaths.home : routePaths.login)}
     onLogout={logout}
     onTriviaLibrary={() => navigate(routePaths.triviaQuestions)}
+    onGameCategories={() => navigate(routePaths.gameCategories)}
+    onHangman={() => navigate(routePaths.hangmanContent)}
     onSuperadminStatus={() => navigate(routePaths.superadminStatus)}
     onSuperadminLogs={() => navigate(routePaths.superadminLogs)}
     onSuperadminTrivia={() => navigate(routePaths.superadminTriviaReview)}
@@ -431,8 +434,9 @@ function App() {
     {page === 'privacy-policy' && <MarkdownPage document="privacy-policy"/>}
     {page === 'terms-of-service' && <MarkdownPage document="terms-of-service"/>}
     {page === 'user-commands' && <UserCommandsPage/>}
-    {page === 'trivia-categories' && <TriviaCategoriesPage token={token} onNavigate={navigate}/>}
-    {page === 'trivia-questions' && <TriviaQuestionsPage token={token} isSuperadmin={Boolean(user?.is_superadmin)} onNavigate={navigate}/>}
+    {page === 'game-categories' && <GameCategoriesPage token={token} isSuperadmin={Boolean(user?.is_superadmin)}/>}
+    {page === 'trivia-questions' && <TriviaQuestionsPage token={token} isSuperadmin={Boolean(user?.is_superadmin)}/>}
+    {page === 'hangman-content' && <HangmanWordsPage token={token} isSuperadmin={Boolean(user?.is_superadmin)}/>}
     {page === 'home' && <HomePage
       user={user}
       servers={servers}

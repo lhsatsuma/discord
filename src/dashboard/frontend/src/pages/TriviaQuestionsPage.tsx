@@ -1,7 +1,7 @@
 import { TriviaLibraryPage } from './TriviaLibraryPage'
 
-type Props = { token: string; isSuperadmin: boolean; onNavigate: (path: string) => void }
+type Props = { token: string; isSuperadmin: boolean }
 
-export function TriviaQuestionsPage({ token, isSuperadmin, onNavigate }: Props) {
-  return <TriviaLibraryPage token={token} section="questions" isSuperadmin={isSuperadmin} onNavigate={onNavigate}/>
+export function TriviaQuestionsPage({ token, isSuperadmin }: Props) {
+  return <TriviaLibraryPage token={token} section="questions" isSuperadmin={isSuperadmin}/>
 }
