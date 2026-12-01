@@ -22,11 +22,10 @@
 .footer-status { display:flex; align-items:center; gap:7px; margin-left:36px; }
 .footer-status i,.save-bar>span i { width:6px; height:6px; border-radius:50%; background:#53b98a; box-shadow:0 0 0 3px #e2f5ec; }
 .footer-right { margin-left:auto; }
-.footer-legal,.login-legal-links { display:flex; align-items:center; gap:14px; }
+.footer-legal { display:flex; align-items:center; gap:14px; }
 .footer-legal { margin-left:24px; }
-.footer-legal a,.login-legal-links a { color:#969baa; text-decoration:none; }
-.footer-legal a:hover,.login-legal-links a:hover { color:#a99aff; text-decoration:underline; }
-.login-legal-links { justify-content:center; margin-top:17px; font-size:11px; }
+.footer-legal a { color:#969baa; text-decoration:none; }
+.footer-legal a:hover { color:#a99aff; text-decoration:underline; }
 .markdown-page { width:min(920px,100%); margin:0 auto; }
 .markdown-page .page-heading { margin-bottom:22px; }
 .markdown-back { display:flex; align-items:center; gap:7px; text-decoration:none; }
@@ -43,6 +42,15 @@
 .markdown-document a:hover,.markdown-document-links a:hover { color:#d1c9ff; }
 .markdown-document code { padding:2px 5px; border-radius:4px; color:#d4ccff; background:#27243b; font:12px ui-monospace,Consolas,monospace; }
 .markdown-document blockquote { margin:15px 0 20px; padding:12px 15px; border-left:3px solid #806ee4; border-radius:0 6px 6px 0; background:#211f30; color:#d1cced; }
+.user-guide-layout { display:grid; grid-template-columns:210px minmax(0,1fr); align-items:start; gap:20px; }
+.user-guide-sidebar { position:sticky; top:18px; display:grid; gap:5px; padding:14px; border:1px solid #30343f; border-radius:12px; background:#1b1e26; }
+.user-guide-sidebar-label { padding:4px 9px 8px; color:#969baa; font-size:10px; font-weight:700; letter-spacing:1.1px; }
+.user-guide-sidebar-link { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:42px; padding:9px; border-radius:7px; color:#cbd0dc; text-decoration:none; font-size:13px; }
+.user-guide-sidebar-link:hover,.user-guide-sidebar-link.selected { color:#c2b8ff; background:#29253f; }
+.user-guide-sidebar-link.selected { font-weight:700; }
+.user-guide-sidebar-link.unavailable { color:#747988; cursor:default; }
+.user-guide-sidebar-link small { color:#747988; font-size:10px; }
+.user-guide-document { min-width:0; }
 .markdown-document hr { height:1px; margin:24px 0; border:0; background:#30343f; }
 .markdown-document table { display:block; width:100%; margin:12px 0 18px; overflow-x:auto; border-collapse:collapse; font-size:13px; }
 .markdown-document th,.markdown-document td { padding:9px 11px; border:1px solid #383c48; text-align:left; vertical-align:top; }
@@ -168,10 +176,9 @@
   .topbar { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto auto; column-gap:12px; row-gap:7px; height:auto; min-height:65px; padding:9px 5vw 7px; }
   .brand { grid-column:1; grid-row:1; min-width:0; font-size:17px; }.brand small { white-space:nowrap; font-size:8px; letter-spacing:1px; }.brand-mark { width:34px;height:34px; }
   .top-nav { grid-column:1 / -1; grid-row:2; width:100%; height:auto; min-width:0; flex-wrap:wrap; justify-content:flex-start; gap:2px 7px; margin:0; overflow:visible; }
-  .top-nav>.nav-link,.user-guide-trigger,.superadmin-trigger { height:38px; min-height:38px; flex:none; gap:6px; padding:0 7px; font-size:12px; white-space:nowrap; }
-.user-guide-nav,.superadmin-nav,.games-nav { height:38px; }
+  .top-nav>.nav-link,.superadmin-trigger { height:38px; min-height:38px; flex:none; gap:6px; padding:0 7px; font-size:12px; white-space:nowrap; }
+.superadmin-nav,.games-nav { height:38px; }
   .profile-name { display:none; }.quiet-button { display:inline-flex; align-items:center; white-space:nowrap; font-size:11px; }.profile-area { grid-column:2; grid-row:1; gap:5px; margin-left:0; }
-  .user-guide-dropdown { top:calc(100% - 1px); left:0; right:auto; max-width:min(260px,90vw); }
   .superadmin-dropdown { top:calc(100% - 1px); left:0; right:auto; max-width:min(260px,90vw); }
   .page-content,.footer { width:90vw; }.page-content { padding:30px 0 45px; }.footer { min-height:60px; flex-wrap:wrap; gap:4px; padding:13px 0; }.footer-status { margin-left:10px; }.footer-right { display:none; }
   .login-layout { display:flex; flex-direction:column; align-items:stretch; gap:33px; padding:21px 0 52px; }.login-copy h1 { font-size:43px; }.login-description { font-size:13px; }.feature-list { gap:15px; margin-top:25px; }.login-card { padding:24px; }.login-stamp { left:0; bottom:13px; }
@@ -255,10 +262,6 @@
 .superadmin-dropdown { position:absolute; top:calc(100% - 1px); left:-10px; z-index:5; min-width:180px; padding:7px; border:1px solid #353946; border-radius:9px; background:#1b1e26; box-shadow:0 14px 34px #0006; }
 .superadmin-dropdown button { display:block; width:100%; padding:10px 11px; border:0; border-radius:6px; text-align:left; color:#cbd0dc; background:transparent; font:500 13px 'DM Sans',sans-serif; }
 .superadmin-dropdown button:hover,.superadmin-dropdown button.selected { color:#c2b8ff; background:#29253f; }
-.user-guide-nav { height:100%; position:relative; display:flex; align-items:center; }
-.user-guide-dropdown { position:absolute; top:calc(100% - 1px); left:-10px; z-index:5; min-width:190px; padding:7px; border:1px solid #353946; border-radius:9px; background:#1b1e26; box-shadow:0 14px 34px #0006; }
-.user-guide-dropdown a { display:block; padding:10px 11px; border-radius:6px; color:#cbd0dc; text-decoration:none; font:500 13px 'DM Sans',sans-serif; white-space:nowrap; }
-.user-guide-dropdown a:hover { color:#c2b8ff; background:#29253f; }
 .superadmin-status-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px; }
 .process-card { padding:22px; }
 .process-card-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding-bottom:17px; border-bottom:1px solid #2d303a; }
@@ -280,7 +283,6 @@
   .superadmin-status-grid { grid-template-columns:1fr; }
   .superadmin-trigger { gap:4px; }
   .superadmin-dropdown { left:0; right:auto; }
-  .user-guide-dropdown { left:0; right:auto; }
   .process-card { padding:16px; }
   .process-details { gap:14px; }
 }
@@ -504,7 +506,12 @@
   .trivia-review-toolbar { align-items:flex-end; flex-direction:column; gap:8px; }
   .trivia-review-meta { display:grid; grid-template-columns:1fr; }
   .footer { align-items:flex-start; }
-  .footer-legal { width:100%; order:3; margin:4px 0 0; }
+  .footer-legal { width:auto; gap:9px; margin:0 0 0 12px; font-size:11px; }
   .footer-status { margin-left:auto; }
   .markdown-document { padding:22px 18px; font-size:13px; }
+  .user-guide-layout { grid-template-columns:1fr; gap:12px; }
+  .user-guide-sidebar { position:static; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:8px; }
+  .user-guide-sidebar-label { display:none; }
+  .user-guide-sidebar-link { justify-content:center; min-height:40px; padding:7px 5px; text-align:center; font-size:11px; }
+  .user-guide-sidebar-link small { display:none; }
 }

@@ -8,7 +8,7 @@ import { HomePage } from './pages/HomePage'
 import { HangmanWordsPage } from './pages/HangmanWordsPage'
 import { LoginPage } from './pages/LoginPage'
 import { MarkdownPage } from './pages/MarkdownPage'
-import { UserCommandsPage } from './pages/UserCommandsPage'
+import { UserGuidePage } from './pages/UserGuidePage'
 import { ServerOverviewPage } from './pages/ServerOverviewPage'
 import { SuperadminLogsPage } from './pages/SuperadminLogsPage'
 import { SuperadminStatusPage } from './pages/SuperadminStatusPage'
@@ -430,6 +430,7 @@ function App() {
     active={page}
     showHeader
     onHome={() => navigate(token ? routePaths.home : routePaths.login)}
+    onUserGuide={() => navigate(routePaths.userGuide)}
     onLogout={logout}
     onTriviaLibrary={() => navigate(routePaths.triviaQuestions)}
     onGameCategories={() => navigate(routePaths.gameCategories)}
@@ -442,7 +443,8 @@ function App() {
     {page === 'login' && <LoginPage error={!token ? error : ''}/>}
     {page === 'privacy-policy' && <MarkdownPage document="privacy-policy"/>}
     {page === 'terms-of-service' && <MarkdownPage document="terms-of-service"/>}
-    {page === 'user-commands' && <UserCommandsPage/>}
+    {page === 'user-guide' && <UserGuidePage section="user-commands"/>}
+    {page === 'administrator-guide' && <UserGuidePage section="administrator-guide"/>}
     {page === 'game-categories' && <GameCategoriesPage token={token} isSuperadmin={Boolean(user?.is_superadmin)}/>}
     {page === 'trivia-questions' && <TriviaQuestionsPage token={token} isSuperadmin={Boolean(user?.is_superadmin)}/>}
     {page === 'hangman-content' && <HangmanWordsPage token={token} isSuperadmin={Boolean(user?.is_superadmin)}/>}
