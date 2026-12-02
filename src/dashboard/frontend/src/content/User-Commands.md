@@ -49,7 +49,7 @@ The server administrator chooses the question categories and a daily limit of 1 
 | `/court history` | View recent completed cases. |
 | `/court report` | Send a case report to the configured Community Court channel. |
 | `/court cancel` | Cancel a case you opened; server administrators can also cancel abusive cases. |
-| `/court close` | Close a case you opened; server administrators can close any case. |
+| `/court close` | End an active trial early as the accuser or a server administrator. The verdict is calculated from votes already cast. |
 
 Cases are public from opening, including the initial summary. The accuser can add arguments and evidence, and the accused can respond or decline. Voting starts only after both sides contribute. The accused and accuser cannot vote, and each other member can vote once. Voting appears as buttons on the case post and ends after the period configured by a server administrator. Ties have no majority. Court verdicts never apply moderation punishments. Reports are posted to the configured Community Court channel, so people with access to that channel can see them.
 

@@ -49,17 +49,23 @@ export default class court_close extends appSubCommandBase
             await interaction.reply({content: lang.translate(this.parentName, 'CASE_NOT_FOUND'), flags: [MessageFlags.Ephemeral]});
             return true;
         }
+        if (courtCase.status !== 'voting') {
+            await interaction.reply({content: lang.translate(this.parentName, 'CLOSE_NOT_VOTING'), flags: [MessageFlags.Ephemeral]});
+            return true;
+        }
         const isAdmin = interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild) ?? false;
         if (!isAdmin && courtCase.accuser_id !== interaction.user.id) {
             await interaction.reply({content: lang.translate(this.parentName, 'CLOSE_FORBIDDEN'), flags: [MessageFlags.Ephemeral]});
             return true;
         }
-        const changed = await model.cancel(courtCase.id, 'closed', null, interaction.options.getString('reason'));
-        if (changed && interaction.guild) {
-            const updated = await model.getById(courtCase.id);
-            if (updated) await refreshTrial(interaction.guild, updated, model);
+        const updated = await model.closeWithCurrentVotes(courtCase.id, interaction.options.getString('reason'));
+        if (!updated) {
+            await interaction.reply({content: lang.translate(this.parentName, 'CLOSE_NOT_VOTING'), flags: [MessageFlags.Ephemeral]});
+            return true;
         }
-        await interaction.reply({content: lang.translate(this.parentName, changed ? 'CLOSED' : 'CASE_NOT_FOUND', [courtCase.case_number]), flags: [MessageFlags.Ephemeral]});
+        if (interaction.guild) await refreshTrial(interaction.guild, updated, model);
+        const verdict = lang.translate(this.parentName, `VERDICT_${updated.verdict?.toUpperCase() ?? 'TIE'}`);
+        await interaction.reply({content: lang.translate(this.parentName, 'CLOSED', [updated.case_number, verdict]), flags: [MessageFlags.Ephemeral]});
         return true;
     }
 }

@@ -72,11 +72,11 @@ function trialEmbed(courtCase: CourtCase, counts: Record<CourtVote, number>, clo
     }
     if (courtCase.verdict) embed.addFields({name: lang.translate('court', 'TRIAL_VERDICT'), value: lang.translate('court', `VERDICT_${courtCase.verdict.toUpperCase()}`)});
     else if (closed) {
-        const outcome = courtCase.closure_note
-            || lang.translate('court', courtCase.status === 'declined' ? 'CASE_STATUS_DECLINED' : courtCase.status === 'cancelled' ? 'CASE_STATUS_CANCELLED' : 'TRIAL_CLOSED_NO_VERDICT');
+        const outcome = lang.translate('court', courtCase.status === 'declined' ? 'CASE_STATUS_DECLINED' : courtCase.status === 'cancelled' ? 'CASE_STATUS_CANCELLED' : 'TRIAL_CLOSED_NO_VERDICT');
         embed.addFields({name: lang.translate('court', 'TRIAL_VERDICT'), value: outcome});
     }
-    else embed.setFooter({text: lang.translate('court', 'TRIAL_FOOTER')});
+    if (closed && courtCase.closure_note) embed.addFields({name: lang.translate('court', 'TRIAL_ADMIN_NOTE'), value: courtCase.closure_note.slice(0, 1024)});
+    if (!closed) embed.setFooter({text: lang.translate('court', 'TRIAL_FOOTER')});
     return embed;
 }
 
