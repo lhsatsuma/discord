@@ -7,6 +7,7 @@ import { CallbackPage } from './pages/CallbackPage'
 import { HomePage } from './pages/HomePage'
 import { HangmanWordsPage } from './pages/HangmanWordsPage'
 import { LoginPage } from './pages/LoginPage'
+import { LandingPage } from './pages/LandingPage'
 import { MarkdownPage } from './pages/MarkdownPage'
 import { UserGuidePage } from './pages/UserGuidePage'
 import { ServerOverviewPage } from './pages/ServerOverviewPage'
@@ -441,6 +442,7 @@ function App() {
   >
     {!isVerifyingSession && <>
     {page === 'login' && <LoginPage error={!token ? error : ''}/>}
+    {page === 'landing' && <LandingPage/>}
     {page === 'privacy-policy' && <MarkdownPage document="privacy-policy"/>}
     {page === 'terms-of-service' && <MarkdownPage document="terms-of-service"/>}
     {page === 'user-guide' && <UserGuidePage section="user-commands"/>}
