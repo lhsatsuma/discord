@@ -207,6 +207,8 @@ npm run scheduler
 
 Run each command from `src/app/` under a supervisor such as systemd or another process manager, with the correct working directory and environment. These are long-running bot and scheduler processes, not HTTP servers. Review logs and restart policies in your process manager.
 
+`npm run app` starts a Discord sharding manager, which asks Discord for the recommended shard count and starts one worker process per shard. Keep this manager running under the supervisor; it respawns a worker if one exits. The scheduler remains a separate, single process.
+
 ## Updates
 
 For a backend release, install production Composer dependencies, run any new migrations with `--force`, clear and rebuild Laravel caches, and reload PHP-FPM if needed. For a frontend release, install the locked npm dependencies and rebuild `dist/`. Restart the bot and scheduler after updating their code or configuration.

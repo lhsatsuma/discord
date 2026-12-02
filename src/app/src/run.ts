@@ -25,18 +25,45 @@ declare global{
     var startTimeApp: Date;   
 }
 
-globalThis.entryMode = 'app';
+const isShard = process.env.SHARDING_MANAGER === 'true';
+const shardIds = isShard ? JSON.parse(process.env.SHARDS ?? '[]') as number[] : [];
+globalThis.entryMode = isShard ? `app-shard-${shardIds[0] ?? 'unknown'}` : 'app-manager';
 globalThis.startTimeApp = new Date();
-const {default: entryPointApp} = await import('#src/entryPointApp.ts');
 const {default: log} = await import('#includes/log.ts');
 process.on('unhandledRejection', (reason) => {
     log.fatal(`Unhandled promise rejection: ${reason instanceof Error ? reason.stack ?? reason.message : String(reason)}`);
 });
-const main = new entryPointApp();
-try{
-    await main.init();
-}catch(e){
-    log.err(`Error initializing app: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
-    await log.flush();
-    process.exit(1);
+
+if (isShard) {
+    const {default: entryPointApp} = await import('#src/entryPointApp.ts');
+    const main = new entryPointApp();
+    try {
+        await main.init();
+    } catch (e) {
+        log.err(`Error initializing app shard ${shardIds[0] ?? 'unknown'}: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
+        await log.flush();
+        process.exit(1);
+    }
+} else {
+    const {ShardingManager} = await import('discord.js');
+    const {default: config} = await import('#includes/config.ts');
+    const manager = new ShardingManager(process.argv[1], {
+        token: config.DISCORD_BOT_TOKEN,
+        totalShards: 'auto',
+        mode: 'process',
+        respawn: true,
+        execArgv: process.execArgv,
+    });
+    manager.on('shardCreate', shard => {
+        log.info(`Launched bot shard ${shard.id}.`);
+        shard.on('ready', () => log.info(`Bot shard ${shard.id} is ready.`));
+        shard.on('death', () => log.warning(`Bot shard ${shard.id} stopped.`));
+    });
+    try {
+        await manager.spawn({timeout: -1});
+    } catch (e) {
+        log.fatal(`Could not start bot shards: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
+        await log.flush();
+        process.exit(1);
+    }
 }

@@ -107,13 +107,8 @@ export default class model_servers extends model_base
     async syncJoinedGuilds(guilds: Array<{id: string; name: string}>): Promise<boolean>
     {
         try {
-            const guildIds = guilds.map(guild => guild.id);
-            await this.query(
-                `UPDATE ${this.table}
-                 SET active = false, updated_at = CURRENT_TIMESTAMP
-                 WHERE active = true AND NOT (id = ANY($1::text[]))`,
-                [guildIds]
-            );
+            // A sharded client only has a partial guild cache. Reconcile this
+            // shard's guilds with upserts and let GuildDelete mark departures.
             for (const guild of guilds) {
                 await this.query(
                     `INSERT INTO ${this.table} (id, name, active, created_by, created_at, updated_at)

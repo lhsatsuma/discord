@@ -99,10 +99,12 @@ export default class entryPoint extends Client
         log.debug(lang.translate('system', 'START_LOADED_DATABASE'));
 
         const ready = new Promise<void>((resolve) => {
-            this.once('clientReady', () => {
-                this.super_admin_channel = this.channels.cache.find(
-                    (channel) => channel.id === config.DISCORD_BOT_ADMIN_CHANNEL
-                );
+            this.once('clientReady', async () => {
+                try {
+                    this.super_admin_channel = await this.channels.fetch(config.DISCORD_BOT_ADMIN_CHANNEL);
+                } catch (error) {
+                    log.warning(`Could not load superadmin channel ${config.DISCORD_BOT_ADMIN_CHANNEL}: ${error}`);
+                }
 
                 if (config.DISCORD_BOT_DESCRIPTION) {
                     this.user?.setActivity({name: config.DISCORD_BOT_DESCRIPTION});
@@ -135,7 +137,7 @@ export default class entryPoint extends Client
         log.info(lang.translate('system', 'LOAD_TIME', [load_time, utils.memoryUsage().total+'/'+utils.memoryUsage().used]));
         log.info("=".repeat(40));
 
-        if (config.DISCORD_BOT_HEARTBEAT > 0) {
+        if (config.DISCORD_BOT_HEARTBEAT > 0 && (!this.shard || this.shard.ids.includes(0))) {
             this.sendHeartbeat();
         }
     }

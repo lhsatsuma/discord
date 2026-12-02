@@ -128,17 +128,22 @@ export default class entryPointApp extends entryPoint
             this.commandDefinitionsByLocale.set(locale.value, definitions);
         }
 
-        await redisCache.subscribe('discord-bot:twitch-stream-online', (message) => {
-            void announceTwitchLive(this, message).catch((error: unknown) => {
-                log.warning(`Could not announce Twitch stream: ${error}`);
+        if (!this.shard || this.shard.ids.includes(0)) {
+            await redisCache.subscribe('discord-bot:twitch-stream-online', (message) => {
+                void announceTwitchLive(this, message).catch((error: unknown) => {
+                    log.warning(`Could not announce Twitch stream: ${error}`);
+                });
             });
-        });
+        }
 
         if (config.DISCORD_BOT_SEND_COMMANDS_API) {
             log.debug(lang.translate('system', 'START_SENDING_COMMANDS_API'));
             this.commandRest = new REST().setToken(config.DISCORD_BOT_TOKEN);
             try {
                 await redisCache.subscribe('discord-bot:server-locale-updated', (serverId) => {
+                    if (!this.guilds.cache.has(serverId)) {
+                        return;
+                    }
                     void this.refreshGuildCommands(serverId).catch((error: unknown) => {
                         log.warning(`Could not refresh slash commands for guild ${serverId}: ${error}`);
                     });
@@ -147,10 +152,12 @@ export default class entryPointApp extends entryPoint
                     await this.registerCommandsForGuild(guild.id);
                 }
 
-                await this.commandRest.put(
-                    Routes.applicationCommands(config.DISCORD_BOT_ID),
-                    {body: []}
-                );
+                if (!this.shard || this.shard.ids.includes(0)) {
+                    await this.commandRest.put(
+                        Routes.applicationCommands(config.DISCORD_BOT_ID),
+                        {body: []}
+                    );
+                }
                 log.debug(lang.translate('system', 'START_SENDED_COMMANDS_API'));
             } catch (error) {
                 log.fatal(lang.translate('system', 'START_SENDING_COMMANDS_API_ERR', [error]));
