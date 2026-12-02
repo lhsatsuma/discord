@@ -82,14 +82,6 @@ export default class court_open extends appSubCommandBase
         }
 
         try {
-            await accused.send(lang.translate(this.parentName, 'OPEN_INVITATION', [interaction.guild?.name ?? serverId, courtCase.case_number, accusation]));
-        } catch {
-            await model.cancel(courtCase.id, 'cancelled');
-            await interaction.reply({content: lang.translate(this.parentName, 'OPEN_DM_FAILED'), flags: [MessageFlags.Ephemeral]});
-            return true;
-        }
-
-        try {
             const published = interaction.guild
                 ? await publishCaseNotice(interaction.guild, courtCase, settings.court_channel_id, model)
                 : false;

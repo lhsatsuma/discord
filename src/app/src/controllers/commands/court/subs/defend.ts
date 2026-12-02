@@ -56,8 +56,6 @@ export default class court_defend extends appSubCommandBase
         if (!statement) {
             const declined = await model.decline(courtCase.id, interaction.user.id);
             if (declined) {
-                const accuser = await interaction.client.users.fetch(courtCase.accuser_id).catch(() => null);
-                if (accuser) await accuser.send(lang.translate(this.parentName, 'ACCUSER_CASE_DECLINED', [courtCase.case_number])).catch(() => null);
                 const updated = await model.getById(courtCase.id);
                 if (updated && interaction.guild) await refreshTrial(interaction.guild, updated, model);
             }
