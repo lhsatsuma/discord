@@ -1,3 +1,24 @@
+/*
+ * Copyright (c) 2025 Luis Satsuma
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
 #root { min-height: 100vh; }
 .app-shell { min-height: 100vh; display: flex; flex-direction: column; }
 .topbar { height: 76px; padding: 0 max(5.2vw, calc((100vw - 1320px) / 2)); display: flex; align-items: center; border-bottom: 1px solid #e9ebf0; background: rgba(255,255,255,.94); position: relative; z-index: 2; }
@@ -51,6 +72,35 @@
 .user-guide-sidebar-link.unavailable { color:#747988; cursor:default; }
 .user-guide-sidebar-link small { color:#747988; font-size:10px; }
 .user-guide-document { min-width:0; }
+.landing-page { max-width:1080px; margin:0 auto; }
+.landing-hero { padding:54px clamp(12px,4vw,52px) 60px; }
+.landing-hero h1 { margin:23px 0 18px; color:#edf0f7; font:800 clamp(39px,6vw,68px)/1.08 'Manrope',sans-serif; letter-spacing:-3.2px; }
+.landing-hero h1 span { color:#a99aff; }
+.landing-hero>p { max-width:650px; color:#a2a7b4; font-size:16px; line-height:1.8; }
+.landing-actions { display:flex; align-items:center; gap:16px; margin-top:27px; }
+.landing-actions .discord-button { width:auto; padding:0 20px; text-decoration:none; }
+.landing-actions .discord-button.disabled { opacity:.6; cursor:default; }
+.landing-secondary { color:#ddd8ff; font-size:14px; font-weight:700; text-decoration:none; padding:13px 8px; }
+.landing-guide-link { display:inline-block; margin-top:23px; color:#a99aff; font-size:13px; text-underline-offset:4px; }
+.landing-info { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1px; border:1px solid #30343f; border-radius:14px; overflow:hidden; background:#30343f; }
+.landing-info article { min-height:178px; padding:24px; background:#1b1e26; }
+.landing-number { color:#a99aff; font-size:11px; font-weight:700; letter-spacing:1px; }
+.landing-info h2 { margin:20px 0 9px; color:#edf0f7; font:700 17px 'Manrope',sans-serif; }
+.landing-info p { margin:0; color:#969baa; font-size:13px; line-height:1.7; }
+.landing-stats { display:flex; flex-wrap:wrap; gap:12px 35px; padding:20px 24px; margin-top:18px; border:1px solid #30343f; border-radius:12px; color:#969baa; font-size:12px; }
+.landing-stats>div { display:flex; align-items:center; gap:8px; }
+.landing-stats b { color:#e7e9ef; font-weight:600; }
+.landing-stats i { width:7px; height:7px; border-radius:50%; background:#53b98a; box-shadow:0 0 0 3px #53b98a22; }
+.landing-stats i.offline { background:#e16e76; box-shadow:0 0 0 3px #e16e7622; }
+.landing-stats i.unknown { background:#d1a854; box-shadow:0 0 0 3px #d1a85422; }
+@media (max-width: 720px) {
+  .landing-hero { padding:28px 4px 36px; }
+  .landing-hero h1 { letter-spacing:-2px; }
+  .landing-info { grid-template-columns:1fr; }
+  .landing-info article { min-height:0; }
+  .landing-info h2 { margin-top:12px; }
+  .landing-stats { display:grid; grid-template-columns:1fr; gap:12px; }
+}
 .markdown-document hr { height:1px; margin:24px 0; border:0; background:#30343f; }
 .markdown-document table { display:block; width:100%; margin:12px 0 18px; overflow-x:auto; border-collapse:collapse; font-size:13px; }
 .markdown-document th,.markdown-document td { padding:9px 11px; border:1px solid #383c48; text-align:left; vertical-align:top; }

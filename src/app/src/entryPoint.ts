@@ -1,17 +1,23 @@
 /*
- * Copyright (C) 2025 Luis Satsuma
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Copyright (c) 2025 Luis Satsuma
  *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU General Public License for more details.
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
  *
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
  */
 
 import config from '#includes/config.ts';
@@ -162,38 +168,40 @@ export default class entryPoint extends Client
 
 		this.heartbeatInterval = setInterval(async () => {
             try {
-			if(config.DISCORD_BOT_HEARTBEAT > 0 && this.super_admin_channel){
+                if(config.DISCORD_BOT_HEARTBEAT > 0 && this.super_admin_channel){
+                    
+                    log.debug('Sending heartbeat message for '+global.entryMode);
+                    //Reset heartbeat to a new message.
+                    if(this.msgHeartbeat){
+                        if(new Date().toLocaleDateString(config.DISCORD_BOT_LOCALE) !== this.msgHeartbeat.date){
+                            this.msgHeartbeat = null;
+                        }
+                    }
 
-				//Reset heartbeat to a new message.
-				if(this.msgHeartbeat){
-					if(new Date().toLocaleDateString(config.DISCORD_BOT_LOCALE) !== this.msgHeartbeat.date){
-						this.msgHeartbeat = null;
-					}
-				}
+                    let dateNow = new Date();
+                    const exampleEmbed = new EmbedBuilder()
+                        .setColor(Colors.Blue)
+                        .setTitle(`Sent a heartbeat for ${global.entryMode}!`)
+                        .setAuthor(this.author)
+                        .setThumbnail(this.super_admin_channel.guild.iconURL())
+                        .setDescription("Last Update: "+dateNow.toLocaleString(config.DISCORD_BOT_LOCALE))
+                        .setTimestamp();
 
-				let dateNow = new Date();
-				const exampleEmbed = new EmbedBuilder()
-					.setColor(Colors.Blue)
-					.setTitle(`Sent a heartbeat for ${global.entryMode}!`)
-					.setAuthor(this.author)
-					.setThumbnail(this.super_admin_channel.guild.iconURL())
-					.setDescription("Last Update: "+dateNow.toLocaleString(config.DISCORD_BOT_LOCALE))
-					.setTimestamp();
+                    if(this.msgHeartbeat){
+                        try{
+                            await this.msgHeartbeat.message.edit({ embeds: [exampleEmbed] });
+                            return true;
+                        }catch(e){
+                            log.err('Error updating heartbeat: ' + e);
+                        }
+                    }
 
-				if(this.msgHeartbeat){
-					try{
-						await this.msgHeartbeat.message.edit({ embeds: [exampleEmbed] });
-						return true;
-					}catch(e){
-						log.err('Error updating heartbeat: ' + e);
-					}
-				}
-
-				this.msgHeartbeat = {
-                    date: new Date().toLocaleDateString(config.DISCORD_BOT_LOCALE)
-                };
-				this.msgHeartbeat.message = await this.super_admin_channel.send({ embeds: [exampleEmbed] });
-			}
+                    this.msgHeartbeat = {
+                        date: new Date().toLocaleDateString(config.DISCORD_BOT_LOCALE)
+                    };
+                    this.msgHeartbeat.message = await this.super_admin_channel.send({ embeds: [exampleEmbed] });
+                    log.debug('Heartbeat message sent for '+global.entryMode+' with ID: '+this.msgHeartbeat.message.id);
+                }
             } catch (error) {
                 log.warning(`Could not send heartbeat message: ${error}`);
             }
