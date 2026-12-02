@@ -84,6 +84,7 @@ class AdminConfigController extends Controller
                     'twitch_broadcasters', 'twitch_channel_id',
                     'twitch_broadcaster_channels',
                     'twitch_notification_message', 'twitch_mention_role_id',
+                    'court_channel_id', 'court_vote_hours',
                 ]);
             $configValue = static function (string $code) use ($serverConfig): ?string {
                 $config = $serverConfig->get($code);
@@ -146,6 +147,8 @@ class AdminConfigController extends Controller
                     'twitch_channel_id' => $configValue('twitch_channel_id'),
                     'twitch_notification_message' => $configValue('twitch_notification_message') ?? '',
                     'twitch_mention_role_id' => $configValue('twitch_mention_role_id'),
+                    'court_channel_id' => $configValue('court_channel_id'),
+                    'court_vote_hours' => (int) ($configValue('court_vote_hours') ?? 24),
                 ],
                 'trivia_categories' => TriviaCategory::catalog()->map(static fn (TriviaCategory $category): array => [
                     'id' => (string) $category->id,
@@ -206,6 +209,8 @@ class AdminConfigController extends Controller
                 'forbidden_channels.*' => ['required', 'string', 'regex:/^[0-9]{17,20}$/', 'distinct'],
                 'birthday_channels' => ['sometimes', 'array', 'max:500'],
                 'birthday_channels.*' => ['required', 'string', 'regex:/^[0-9]{17,20}$/', 'distinct'],
+                'court_channel_id' => ['nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
+                'court_vote_hours' => ['required', 'integer', 'between:1,168'],
             ]);
             try {
                 $resolvedBroadcasters = $twitchEventSub->resolveBroadcasterChannels($data['twitch_broadcasters'] ?? []);
@@ -251,6 +256,9 @@ class AdminConfigController extends Controller
             if (! empty($data['twitch_channel_id']) && ! $availableChannelIds->contains((string) $data['twitch_channel_id'])) {
                 throw ValidationException::withMessages(['twitch_channel_id' => 'Choose a text channel from this server.']);
             }
+            if (! empty($data['court_channel_id']) && ! $availableChannelIds->contains((string) $data['court_channel_id'])) {
+                throw ValidationException::withMessages(['court_channel_id' => 'Choose a text channel from this server.']);
+            }
             if (! empty($data['twitch_mention_role_id'])) {
                 try {
                     $availableRoleIds = collect($discordApi->botGuildRoles($serverId))
@@ -289,6 +297,8 @@ class AdminConfigController extends Controller
                         'twitch_channel_id' => ['string', $data['twitch_channel_id'] ?? null],
                         'twitch_notification_message' => ['text', (string) ($data['twitch_notification_message'] ?? '')],
                         'twitch_mention_role_id' => ['string', $data['twitch_mention_role_id'] ?? null],
+                        'court_channel_id' => ['string', $data['court_channel_id'] ?? null],
+                        'court_vote_hours' => ['integer', (string) $data['court_vote_hours']],
                     ];
                     ServerConfig::upsertForServer($serverId, $configValues, $userId);
 
@@ -320,7 +330,7 @@ class AdminConfigController extends Controller
                 Log::error('Could not synchronize Twitch EventSub subscriptions.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
             }
 
-            $key = 'discord-bot:server-settings:v5:'.$botId.':'.$serverId;
+            $key = 'discord-bot:server-settings:v6:'.$botId.':'.$serverId;
             Redis::connection('bot_cache')->del($key);
             Redis::connection('bot_cache')->publish('discord-bot:server-locale-updated', $serverId);
             return response()->json(['ok' => true, 'twitch_sync_error' => $twitchSyncError]);
