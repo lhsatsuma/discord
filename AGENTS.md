@@ -1,0 +1,69 @@
+<!--
+Copyright (c) 2025 Luis Satsuma
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+
+# Repository architecture
+
+DBIKE BOT is a Discord community bot with a web dashboard. The repository contains three separately built and deployed applications that share PostgreSQL and Redis:
+
+- `src/app/` - Node.js and TypeScript Discord bot plus a separate scheduler process.
+- `src/dashboard/backend/` - Laravel JSON API for Discord OAuth, dashboard authorization, settings, and Twitch EventSub.
+- `src/dashboard/frontend/` - React and Vite dashboard served as a static frontend.
+- `docs/wiki/` - user, administrator, installation, and system documentation.
+
+## Runtime overview
+
+### Discord bot and scheduler
+
+`src/app/src/run.ts` starts the main bot process. It creates `entryPointApp`, which extends the shared Discord client in `entryPoint.ts`. The shared base initializes Discord, PostgreSQL, locale loading, logging, and process heartbeat metadata. `entryPointApp.ts` loads command modules, modals, and event handlers from `src/controllers/`, synchronizes joined guilds into the `servers` table, and registers guild-specific slash commands when enabled.
+
+`src/app/src/runScheduler.ts` starts a separate process using `entryPointScheduler.ts`. Scheduler modules live in `src/app/src/controllers/schedulers/`; each module provides its schedule and can opt out with `active = false`. Run the bot and scheduler as separate long-running Node processes.
+
+Command modules are grouped by command under `src/app/src/controllers/commands/<name>/`. The main module is `<name>.ts`; optional subcommands live under `subs/`. Shared command, subcommand, and modal behavior is in `src/app/src/includes/commands/`. Events and modals are discovered from their corresponding controller directories. Locale strings are JSON files under `src/app/src/locales/<locale>/`.
+
+### Dashboard API
+
+The Laravel application in `src/dashboard/backend/` exposes JSON routes declared in `routes/api.php`; it is not the React page server. `DashboardAuthController` starts and exchanges Discord OAuth, issues dashboard JWT sessions, and exposes public configuration. `DashboardJwtMiddleware` authenticates bearer tokens. `AdminConfigController` verifies that a signed-in Discord user can manage a requested guild before returning or saving its settings. Superadmin-only operations are implemented in `SuperadminController` and related content controllers.
+
+Backend business logic is split between `app/Http/Controllers`, `app/Services`, `app/Lib`, and Laravel models in `app/Models`. Backend guidance in `src/dashboard/backend/AGENTS.md` also applies when editing that subtree.
+
+### Dashboard frontend
+
+The React application is in `src/dashboard/frontend/src/`. `router.ts` owns browser paths and route resolution; `App.tsx` owns session state, API loading, and page selection. Reusable shell/navigation is in `components/DashboardTemplate.tsx`; screens are in `pages/`. API requests go through `lib/api.ts` to the Laravel `/api` endpoints. Public invite links and public status/count data come from `lib/publicConfig.ts`.
+
+Public pages include `/`, `/user-guide`, `/administrator-guide`, and the legal pages. Signed-in dashboard pages use `/dashboard/...`. When changing a frontend route, update `router.ts` and the navigation or links that point to it. Browser routes and backend `/api` endpoint paths are separate namespaces; do not rename one as if it were the other.
+
+## Shared data and event flows
+
+- PostgreSQL is shared by the bot and dashboard backend. The bot's models in `src/app/src/models/` issue SQL through `includes/database/database_pg.ts`; they are not Laravel Eloquent models. Laravel migrations and models manage dashboard tables and shared records. Coordinate schema changes across both applications.
+- The `servers` table tracks guilds where the bot is active. The bot reconciles its Discord guild cache at startup. The dashboard also checks the signed-in user's Discord guilds and permissions before allowing server settings access.
+- Redis is used for bot caching and cross-process events. `includes/cache/redis_cache.ts` owns the bot Redis client, cache fallback behavior, and pub/sub subscriptions. The Twitch webhook publishes `discord-bot:twitch-stream-online`; the bot subscribes and announces live streams. `discord-bot:server-locale-updated` prompts the bot to refresh guild slash commands after a locale change.
+- Twitch EventSub registration and webhook verification are in the Laravel backend (`TwitchEventSub` and `TwitchWebhookController`). Keep webhook delivery, Redis event shape, and the bot announcement consumer in sync when changing this flow.
+- Dashboard OAuth is performed with Discord in the backend. The frontend exchanges the callback code, stores the returned dashboard JWT, and sends it as a bearer token. The JWT contains dashboard identity/session data; guild permissions must still be verified by backend services for protected operations.
+
+## Change guidance
+
+- **New-file license requirement:** Start every new first-party text/source file with the full MIT License notice from the repository's `LICENSE`, in a comment syntax valid for that file type. For PHP, keep `<?php` as the first bytes and put the notice immediately after it. For HTML or Blade templates, use an HTML or Blade comment without moving required document declarations. JSON cannot contain comments; set its supported `license` metadata where applicable rather than making the JSON invalid. Do not add source-file headers to binary assets.
+- For a feature that spans UI, API, and bot behavior, inspect all three layers before changing contracts. Keep API request and response shapes consistent between Laravel controllers and frontend API callers.
+- Keep credentials and deployment-specific paths in environment configuration. Use the relevant `.env.example` files and installation guide; never add real secrets to source or documentation.
+- Follow the local conventions of each project. Bot dependencies and scripts are in `src/app/package.json`; PHP dependencies and scripts are in `src/dashboard/backend/composer.json`; frontend dependencies and scripts are in `src/dashboard/frontend/package.json`.
+- Read `docs/wiki/Installation.md` for local setup, deployment topology, environment variables, and database/Redis configuration. Read the more specific wiki guides for command behavior before changing user-facing bot features.
+- Keep changes scoped to the requested behavior. Update migrations when database schema changes, and update docs when configuration or deployment requirements change.
