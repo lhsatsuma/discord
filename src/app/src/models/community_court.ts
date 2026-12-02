@@ -25,6 +25,7 @@ import database from '#includes/database/database_pg.ts';
 
 export type CourtStatus = 'awaiting_accusation' | 'awaiting_defense' | 'voting' | 'closed' | 'cancelled' | 'declined';
 export type CourtVote = 'innocent' | 'guilty' | 'abstain';
+export type CourtVerdict = CourtVote | 'tie';
 export type CourtEvidenceKind = 'text' | 'link' | 'image';
 export type CourtEvidenceInput = {kind: CourtEvidenceKind; content: string};
 export type CourtEvidence = CourtEvidenceInput & {added_by: string; added_at: string};
@@ -212,15 +213,40 @@ export default class model_community_court
     async vote(courtCase: CourtCase, userId: string, username: string, vote: CourtVote): Promise<boolean>
     {
         await this.ensureMember(courtCase.server, userId, username);
-        const result = await database.query(
-            `INSERT INTO community_court_votes (id, server, user_id, case_id, vote, created_by)
-             SELECT $1::uuid, $2::varchar, $3::varchar, $4::uuid, $5::varchar, $3::varchar
-             WHERE EXISTS (SELECT 1 FROM community_court_cases WHERE id = $4::uuid AND server = $2::varchar AND status = 'voting' AND voting_ends_at > CURRENT_TIMESTAMP)
-               AND NOT EXISTS (SELECT 1 FROM community_court_case_participants WHERE case_id = $4::uuid AND user_id = $3::varchar)
-             ON CONFLICT (case_id, user_id) DO NOTHING`,
-            [uuidV7(), courtCase.server, userId, courtCase.id, vote]
-        );
-        return result.rowCount === 1;
+        const client = await database.createPool().connect();
+        try {
+            await client.query('BEGIN');
+            const activeCase = await client.query(
+                `SELECT id FROM community_court_cases
+                 WHERE id = $1 AND server = $2 AND status = 'voting' AND voting_ends_at > CURRENT_TIMESTAMP
+                 FOR UPDATE`,
+                [courtCase.id, courtCase.server]
+            );
+            if (!activeCase.rowCount) {
+                await client.query('ROLLBACK');
+                return false;
+            }
+            const participant = await client.query(
+                'SELECT 1 FROM community_court_case_participants WHERE case_id = $1 AND user_id = $2',
+                [courtCase.id, userId]
+            );
+            if (participant.rowCount) {
+                await client.query('ROLLBACK');
+                return false;
+            }
+            const result = await client.query(
+                `INSERT INTO community_court_votes (id, server, user_id, case_id, vote, created_by)
+                 VALUES ($1, $2, $3, $4, $5, $3) ON CONFLICT (case_id, user_id) DO NOTHING`,
+                [uuidV7(), courtCase.server, userId, courtCase.id, vote]
+            );
+            await client.query('COMMIT');
+            return result.rowCount === 1;
+        } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+        } finally {
+            client.release();
+        }
     }
 
     async counts(caseId: string): Promise<Record<CourtVote, number>>
@@ -282,6 +308,50 @@ export default class model_community_court
             [caseId, status, verdict, note]
         );
         return result.rowCount === 1;
+    }
+
+    async closeWithCurrentVotes(caseId: string, note: string | null): Promise<CourtCase | null>
+    {
+        const client = await database.createPool().connect();
+        try {
+            await client.query('BEGIN');
+            const activeCase = await client.query(
+                `SELECT id FROM community_court_cases WHERE id = $1 AND status = 'voting' FOR UPDATE`,
+                [caseId]
+            );
+            if (!activeCase.rowCount) {
+                await client.query('ROLLBACK');
+                return null;
+            }
+
+            const result = await client.query(
+                'SELECT vote, count(*)::int AS count FROM community_court_votes WHERE case_id = $1 GROUP BY vote',
+                [caseId]
+            );
+            const counts: Record<CourtVote, number> = {innocent: 0, guilty: 0, abstain: 0};
+            for (const row of result.rows) {
+                if (row.vote in counts) counts[row.vote as CourtVote] = Number(row.count);
+            }
+            const verdict: CourtVerdict = counts.innocent > counts.guilty
+                ? 'innocent'
+                : counts.guilty > counts.innocent
+                    ? 'guilty'
+                    : 'tie';
+
+            await client.query(
+                `UPDATE community_court_cases
+                 SET status = 'closed', verdict = $2, closure_note = $3, closed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+                 WHERE id = $1`,
+                [caseId, verdict, note]
+            );
+            await client.query('COMMIT');
+            return this.getById(caseId);
+        } catch (error) {
+            await client.query('ROLLBACK');
+            throw error;
+        } finally {
+            client.release();
+        }
     }
 
     async dueCases(): Promise<CourtCase[]>
