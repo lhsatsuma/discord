@@ -35,6 +35,24 @@ Each question has a 60-second timer that starts as soon as the question is sent.
 
 The server administrator chooses the question categories and a daily limit of 1 to 20 questions per player in the dashboard. Questions are random. If the selected difficulty has no unanswered questions but other difficulties still do, the bot lists the available difficulties. Previously completed questions can repeat only after the player has answered or timed out on every question in the enabled categories across all difficulties.
 
+## Community Court
+
+| Command | What it does |
+|---|---|
+| `/court help` | Explain the Community Court process, evidence limits, and rules. |
+| `/court open` | Publicly open a case about another member with a short reason. You cannot target yourself or a bot. The case appears in the configured Community Court channel right away. |
+| `/court accuse` | Add your arguments, up to four text/link items, and up to four image uploads per command. A case can hold up to ten evidence items total. |
+| `/court defend` | Send a public response. Run it without a statement to decline participation; the public case is then closed without a vote. |
+| `/court evidence` | View the evidence for a case you participate in. |
+| `/court vote` | Vote innocent, guilty, or abstain in an active trial. |
+| `/court status` | Check whether a case is waiting for participation, in voting, or closed. |
+| `/court history` | View recent completed cases. |
+| `/court report` | Send a case report to the configured Community Court channel. |
+| `/court cancel` | Cancel a case you opened; server administrators can also cancel abusive cases. |
+| `/court close` | End an active trial early as the accuser or a server administrator. The verdict is calculated from votes already cast. |
+
+Cases are public from opening, including the initial summary. The accuser can add arguments and evidence, and the accused can respond or decline. Voting starts only after both sides contribute. The accused and accuser cannot vote, and each other member can vote once. Voting appears as buttons on the case post and ends after the period configured by a server administrator. Ties have no majority. Court verdicts never apply moderation punishments. Reports are posted to the configured Community Court channel, so people with access to that channel can see them.
+
 ## Hangman
 
 | Command | What it does |

@@ -19,6 +19,7 @@ The dashboard checks your Discord server permissions before showing or saving se
 - **Voice notifications:** enable or disable join and leave messages.
 - **Welcome message:** enable the message, choose its channel, and edit its text. Use `[@user]` to mention the new member. The final message must fit Discord's 2,000-character limit.
 - **Trivia:** choose enabled question categories and set the daily question limit from 1 to 20 per player.
+- **Community Court:** choose the text channel for cases, trials, and reports, and set the voting period from 1 to 168 hours. Cases are posted publicly when opened; arguments and responses update the same post. Voting starts after both sides participate. Reports are posted in the configured channel and visible to members who can access it.
 
 Saved settings are stored in PostgreSQL. The dashboard clears the bot's Redis settings cache after a successful save.
 
@@ -26,4 +27,4 @@ Saved settings are stored in PostgreSQL. The dashboard clears the bot's Redis se
 
 If a server is missing, confirm the bot is installed there and that your Discord account has the required permission. If sign-in or saving fails, contact the system owner and include the time of the error so they can check the backend logs.
 
-Member command guidance is available on the dashboard under **User Commands**.
+Member command guidance is available on the dashboard under **User Guide → User Commands**. The **Community Court** settings are on each server's settings page.
