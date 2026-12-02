@@ -3,24 +3,26 @@ import type { Page, SettingGroup } from './types/dashboard'
 
 export const routePaths = {
   login: '/login',
-  home: '/home',
+  landing: '/',
+  home: '/dashboard/home',
   authCallback: '/auth/callback',
   privacyPolicy: '/privacy-policy',
   termsOfService: '/terms-of-service',
   userGuide: '/user-guide',
   administratorGuide: '/administrator-guide',
-  gameCategories: '/games/categories',
-  triviaQuestions: '/trivia/library/questions',
-  hangmanContent: '/games/hangman',
-  superadminStatus: '/superadmin/status',
-  superadminLogs: '/superadmin/logs',
-  superadminTriviaReview: '/superadmin/trivia/review',
-  server: (serverId: string) => `/servers/${encodeURIComponent(serverId)}`,
-  serverSettings: (serverId: string, group: SettingGroup) => `/servers/${encodeURIComponent(serverId)}/${group}`,
+  gameCategories: '/dashboard/games/categories',
+  triviaQuestions: '/dashboard/trivia/library/questions',
+  hangmanContent: '/dashboard/games/hangman',
+  superadminStatus: '/dashboard/superadmin/status',
+  superadminLogs: '/dashboard/superadmin/logs',
+  superadminTriviaReview: '/dashboard/superadmin/trivia/review',
+  server: (serverId: string) => `/dashboard/servers/${encodeURIComponent(serverId)}`,
+  serverSettings: (serverId: string, group: SettingGroup) => `/dashboard/servers/${encodeURIComponent(serverId)}/${group}`,
 }
 
 const staticRoutes: Record<string, Page> = {
   [routePaths.login]: 'login',
+  [routePaths.landing]: 'landing',
   [routePaths.home]: 'home',
   [routePaths.authCallback]: 'callback',
   [routePaths.privacyPolicy]: 'privacy-policy',
@@ -47,17 +49,7 @@ export type DashboardRoute = {
 export type NavigateOptions = { replace?: boolean }
 
 export function normalizePathname(pathname: string): string {
-  const path = pathname.replace(/\/+$/, '') || '/'
-  if (path === '/user-commands') return routePaths.userGuide
-  if (path === '/trivia/library/categories') return routePaths.gameCategories
-  const legacyTriviaContent = path.match(/^\/servers\/(\d+)\/trivia\/content$/)
-  if (legacyTriviaContent) return routePaths.triviaQuestions
-  if (path === '/trivia/library') return routePaths.triviaQuestions
-
-  const legacyServerSettings = path.match(/^\/servers\/config\/(\d+)$/)
-  if (legacyServerSettings) return routePaths.server(legacyServerSettings[1])
-
-  return path === '/' ? routePaths.login : path
+  return pathname.replace(/\/+$/, '') || '/'
 }
 
 export function normalizeCurrentPathname(): string {
@@ -71,17 +63,17 @@ export function normalizeCurrentPathname(): string {
 
 export function resolveRoute(pathname: string): DashboardRoute {
   const normalizedPath = normalizePathname(pathname)
-  const serverRoute = normalizedPath.match(/^\/servers\/(\d+)(?:\/(autoban|memes|channels|voice|welcome|locale|trivia|twitch))?$/)
+  const serverRoute = normalizedPath.match(/^\/dashboard\/servers\/(\d+)(?:\/(autoban|memes|channels|voice|welcome|locale|trivia|twitch))?$/)
   const page = serverRoute
     ? (serverRoute[2] as SettingGroup | undefined) || 'server'
-    : staticRoutes[normalizedPath] || 'login'
+    : staticRoutes[normalizedPath] || (normalizedPath.startsWith('/dashboard/') ? 'home' : 'login')
 
   return {
     pathname: normalizedPath,
     page,
     serverId: serverRoute?.[1] || '',
     isServerRoute: serverRoute !== null,
-    isPublicDocument: page === 'privacy-policy' || page === 'terms-of-service' || page === 'user-guide' || page === 'administrator-guide',
+    isPublicDocument: page === 'landing' || page === 'privacy-policy' || page === 'terms-of-service' || page === 'user-guide' || page === 'administrator-guide',
     isSuperadminRoute: page === 'superadmin-status' || page === 'superadmin-logs' || page === 'superadmin-trivia',
   }
 }

@@ -50,7 +50,7 @@ export function DashboardTemplate({ user, active, children, onHome, onUserGuide,
 
   return <div className="app-shell">
     {showHeader && <header className="topbar">
-      <a className="brand" href={routePaths.home} onClick={event => { event.preventDefault(); onHome() }}>
+      <a className="brand" href={routePaths.landing}>
         <span className="brand-mark"><Icon name="discord" size={23}/></span>
         <span>guild<span className="brand-soft">desk</span><small>SERVER CONTROL CENTER</small></span>
       </a>
