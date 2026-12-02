@@ -2,6 +2,7 @@
   "name": "GuildDesk",
   "private": true,
   "version": "2.2.1",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
