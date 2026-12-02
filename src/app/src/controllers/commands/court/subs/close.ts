@@ -43,14 +43,15 @@ export default class court_close extends appSubCommandBase
 
     async execute(interaction: ChatInputCommandInteraction)
     {
-        if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-            await interaction.reply({content: lang.translate(this.parentName, 'CLOSE_FORBIDDEN'), flags: [MessageFlags.Ephemeral]});
-            return true;
-        }
         const model = new modelCourt();
         const courtCase = await model.get(interaction.guildId!, interaction.options.getInteger('case', true));
         if (!courtCase) {
             await interaction.reply({content: lang.translate(this.parentName, 'CASE_NOT_FOUND'), flags: [MessageFlags.Ephemeral]});
+            return true;
+        }
+        const isAdmin = interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild) ?? false;
+        if (!isAdmin && courtCase.accuser_id !== interaction.user.id) {
+            await interaction.reply({content: lang.translate(this.parentName, 'CLOSE_FORBIDDEN'), flags: [MessageFlags.Ephemeral]});
             return true;
         }
         const changed = await model.cancel(courtCase.id, 'closed', null, interaction.options.getString('reason'));
