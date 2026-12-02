@@ -6,7 +6,7 @@ import { getDashboardPublicLinks, type DashboardPublicLinks } from '../lib/publi
 import { renderMarkdown } from '../lib/renderMarkdown'
 import { routePaths } from '../router'
 
-const emptyLinks: DashboardPublicLinks = { bot_invite: null, support_invite: null, bot_status: 'unknown', total_servers: null }
+const emptyLinks: DashboardPublicLinks = { bot_invite: null, support_invite: null }
 
 type Props = { section: 'user-commands' | 'administrator-guide' }
 
@@ -31,14 +31,14 @@ export function UserGuidePage({ section }: Props) {
     <div className="user-guide-layout">
       <aside className="user-guide-sidebar" aria-label="User guide sections">
         <span className="user-guide-sidebar-label">USER GUIDE</span>
+        <a className={`user-guide-sidebar-link ${!isAdministratorGuide ? 'selected' : ''}`} href={routePaths.userGuide} aria-current={!isAdministratorGuide ? 'page' : undefined}>User commands</a>
+        <a className={`user-guide-sidebar-link ${isAdministratorGuide ? 'selected' : ''}`} href={routePaths.administratorGuide} aria-current={isAdministratorGuide ? 'page' : undefined}>Administrator Guide</a>
         {links.bot_invite
           ? <a className="user-guide-sidebar-link" href={links.bot_invite} target="_blank" rel="noreferrer">Invite bot <span aria-hidden="true">↗</span></a>
           : <span className="user-guide-sidebar-link unavailable" aria-disabled="true">Invite bot <small>Not configured</small></span>}
         {links.support_invite
           ? <a className="user-guide-sidebar-link" href={links.support_invite} target="_blank" rel="noreferrer">Support Server <span aria-hidden="true">↗</span></a>
           : <span className="user-guide-sidebar-link unavailable" aria-disabled="true">Support Server <small>Not configured</small></span>}
-        <a className={`user-guide-sidebar-link ${isAdministratorGuide ? 'selected' : ''}`} href={routePaths.administratorGuide} aria-current={isAdministratorGuide ? 'page' : undefined}>Administrator Guide</a>
-        <a className={`user-guide-sidebar-link ${!isAdministratorGuide ? 'selected' : ''}`} href={routePaths.userGuide} aria-current={!isAdministratorGuide ? 'page' : undefined}>User Guide</a>
       </aside>
       <article className="markdown-document user-guide-document">{renderMarkdown(isAdministratorGuide ? administratorGuide : userCommands)}</article>
     </div>

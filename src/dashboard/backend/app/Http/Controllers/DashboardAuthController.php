@@ -10,7 +10,6 @@ use App\Services\DashboardSuperadmin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Str;
@@ -21,38 +20,11 @@ class DashboardAuthController extends Controller
 {
     public function publicConfig(): JsonResponse
     {
-        $totalServers = null;
-        try {
-            $totalServers = (int) DB::table('servers')->where('active', true)->count();
-        } catch (Throwable $error) {
-            Log::warning('Could not load public dashboard server count.', ['message' => $error->getMessage()]);
-        }
-
-        $appPath = realpath((string) config('services.bot_app_path', ''));
-        $pidFile = $appPath ? $appPath.DIRECTORY_SEPARATOR.'pids'.DIRECTORY_SEPARATOR.'app.json' : '';
-        $botStatus = 'unknown';
-        if ($pidFile !== '' && is_readable($pidFile)) {
-            try {
-                $process = json_decode((string) file_get_contents($pidFile), true, 512, JSON_THROW_ON_ERROR);
-                $heartbeat = is_array($process) ? strtotime((string) ($process['lastHeartbeatAt'] ?? '')) : false;
-                $pid = is_array($process) ? filter_var($process['pid'] ?? null, FILTER_VALIDATE_INT) : false;
-                $processExists = $pid !== false && $pid !== null && $pid > 0
-                    && (is_dir('/proc/'.$pid) || (function_exists('posix_kill') && @posix_kill($pid, 0)));
-                $heartbeatIsFresh = $heartbeat !== false && $heartbeat >= time() - 45;
-                $botStatus = $processExists || $heartbeatIsFresh ? 'online' : 'offline';
-            } catch (Throwable) {
-                $botStatus = 'unknown';
-            }
-        } elseif ($pidFile !== '') {
-            $botStatus = 'offline';
-        }
-
         return response()->json([
             'links' => [
                 'bot_invite' => $this->httpsUrl(config('services.discord.bot_invite_url')),
                 'support_invite' => $this->httpsUrl(config('services.discord.support_invite_url')),
             ],
-            'stats' => ['bot_status' => $botStatus, 'total_servers' => $totalServers],
         ]);
     }
 
