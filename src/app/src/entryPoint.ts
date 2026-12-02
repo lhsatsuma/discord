@@ -162,38 +162,40 @@ export default class entryPoint extends Client
 
 		this.heartbeatInterval = setInterval(async () => {
             try {
-			if(config.DISCORD_BOT_HEARTBEAT > 0 && this.super_admin_channel){
+                if(config.DISCORD_BOT_HEARTBEAT > 0 && this.super_admin_channel){
+                    
+                    log.debug('Sending heartbeat message for '+global.entryMode);
+                    //Reset heartbeat to a new message.
+                    if(this.msgHeartbeat){
+                        if(new Date().toLocaleDateString(config.DISCORD_BOT_LOCALE) !== this.msgHeartbeat.date){
+                            this.msgHeartbeat = null;
+                        }
+                    }
 
-				//Reset heartbeat to a new message.
-				if(this.msgHeartbeat){
-					if(new Date().toLocaleDateString(config.DISCORD_BOT_LOCALE) !== this.msgHeartbeat.date){
-						this.msgHeartbeat = null;
-					}
-				}
+                    let dateNow = new Date();
+                    const exampleEmbed = new EmbedBuilder()
+                        .setColor(Colors.Blue)
+                        .setTitle(`Sent a heartbeat for ${global.entryMode}!`)
+                        .setAuthor(this.author)
+                        .setThumbnail(this.super_admin_channel.guild.iconURL())
+                        .setDescription("Last Update: "+dateNow.toLocaleString(config.DISCORD_BOT_LOCALE))
+                        .setTimestamp();
 
-				let dateNow = new Date();
-				const exampleEmbed = new EmbedBuilder()
-					.setColor(Colors.Blue)
-					.setTitle(`Sent a heartbeat for ${global.entryMode}!`)
-					.setAuthor(this.author)
-					.setThumbnail(this.super_admin_channel.guild.iconURL())
-					.setDescription("Last Update: "+dateNow.toLocaleString(config.DISCORD_BOT_LOCALE))
-					.setTimestamp();
+                    if(this.msgHeartbeat){
+                        try{
+                            await this.msgHeartbeat.message.edit({ embeds: [exampleEmbed] });
+                            return true;
+                        }catch(e){
+                            log.err('Error updating heartbeat: ' + e);
+                        }
+                    }
 
-				if(this.msgHeartbeat){
-					try{
-						await this.msgHeartbeat.message.edit({ embeds: [exampleEmbed] });
-						return true;
-					}catch(e){
-						log.err('Error updating heartbeat: ' + e);
-					}
-				}
-
-				this.msgHeartbeat = {
-                    date: new Date().toLocaleDateString(config.DISCORD_BOT_LOCALE)
-                };
-				this.msgHeartbeat.message = await this.super_admin_channel.send({ embeds: [exampleEmbed] });
-			}
+                    this.msgHeartbeat = {
+                        date: new Date().toLocaleDateString(config.DISCORD_BOT_LOCALE)
+                    };
+                    this.msgHeartbeat.message = await this.super_admin_channel.send({ embeds: [exampleEmbed] });
+                    log.debug('Heartbeat message sent for '+global.entryMode+' with ID: '+this.msgHeartbeat.message.id);
+                }
             } catch (error) {
                 log.warning(`Could not send heartbeat message: ${error}`);
             }
