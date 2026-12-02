@@ -27,8 +27,6 @@ import model_servers from '#models/server.ts';
 import modelCourt from '#models/community_court.ts';
 import {publishCaseNotice} from '#commands/court/courtHelpers.ts';
 
-const DAILY_CASE_LIMIT = 2;
-
 export default class court_open extends appSubCommandBase
 {
     parentName = 'court';
@@ -66,20 +64,7 @@ export default class court_open extends appSubCommandBase
         }
 
         const model = new modelCourt();
-        let courtCase;
-        try {
-            courtCase = await model.open(serverId, interaction.user.id, interaction.user.username, accused.id, accused.username, accusation, DAILY_CASE_LIMIT);
-        } catch (error) {
-            if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'COURT_DAILY_LIMIT') {
-                await interaction.reply({content: lang.translate(this.parentName, 'OPEN_DAILY_LIMIT'), flags: [MessageFlags.Ephemeral]});
-                return true;
-            }
-            if (typeof error === 'object' && error !== null && 'code' in error && error.code === '23505') {
-                await interaction.reply({content: lang.translate(this.parentName, 'OPEN_DUPLICATE'), flags: [MessageFlags.Ephemeral]});
-                return true;
-            }
-            throw error;
-        }
+        const courtCase = await model.open(serverId, interaction.user.id, interaction.user.username, accused.id, accused.username, accusation);
 
         try {
             const published = interaction.guild
@@ -87,9 +72,6 @@ export default class court_open extends appSubCommandBase
                 : false;
             if (!published) {
                 await model.cancel(courtCase.id, 'cancelled');
-                await interaction.client.users.fetch(accused.id)
-                    .then(user => user.send(lang.translate(this.parentName, 'OPEN_PUBLICATION_FAILED', [courtCase.case_number])))
-                    .catch(() => null);
                 await interaction.reply({content: lang.translate(this.parentName, 'OPEN_PUBLICATION_FAILED', [courtCase.case_number]), flags: [MessageFlags.Ephemeral]});
                 return true;
             }

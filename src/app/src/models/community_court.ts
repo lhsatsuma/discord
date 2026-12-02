@@ -73,22 +73,11 @@ export default class model_community_court
         );
     }
 
-    async open(server: string, accuserId: string, accuserName: string, accusedId: string, accusedName: string, accusation: string, dailyLimit: number): Promise<CourtCase>
+    async open(server: string, accuserId: string, accuserName: string, accusedId: string, accusedName: string, accusation: string): Promise<CourtCase>
     {
-        const [participantA, participantB] = [accuserId, accusedId].sort();
         const client = await database.createPool().connect();
         try {
             await client.query('BEGIN');
-            await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`community-court:${server}:${accuserId}`]);
-            const dailyCount = await client.query(
-                `SELECT count(*)::int AS count FROM community_court_cases c
-                 JOIN community_court_case_participants p ON p.case_id = c.id AND p.role = 'accuser'
-                 WHERE c.server = $1 AND p.user_id = $2 AND c.status <> 'cancelled' AND c.created_at >= date_trunc('day', CURRENT_TIMESTAMP)`,
-                [server, accuserId]
-            );
-            if (Number(dailyCount.rows[0]?.count ?? 0) >= dailyLimit) {
-                throw Object.assign(new Error('Daily Community Court case limit reached.'), {code: 'COURT_DAILY_LIMIT'});
-            }
             await client.query(
                 `INSERT INTO server_members (id, server, user_id, username, created_by)
                  VALUES ($1, $2, $3, $4, $3), ($5, $2, $6, $7, $6)
@@ -97,9 +86,9 @@ export default class model_community_court
             );
             const id = uuidV7();
             const inserted = await client.query(
-                `INSERT INTO community_court_cases (id, server, participant_a, participant_b, accusation, created_by)
-                 VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-                [id, server, participantA, participantB, accusation.trim(), accuserId]
+                `INSERT INTO community_court_cases (id, server, accusation, created_by)
+                 VALUES ($1, $2, $3, $4) RETURNING *`,
+                [id, server, accusation.trim(), accuserId]
             );
             await client.query(
                 `INSERT INTO community_court_case_participants (id, server, user_id, case_id, role, created_by)
