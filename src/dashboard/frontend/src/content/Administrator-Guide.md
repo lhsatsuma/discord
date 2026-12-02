@@ -21,6 +21,7 @@ GuildDesk checks your Discord permissions before loading and saving server setti
 - **Welcome message:** enable the greeting, select its destination channel, and edit its text. Use `[@user]` to mention the new member.
 - **Trivia:** choose the categories used by the server and set the daily limit from 1 to 20 questions per player.
 - **Twitch live alerts:** add Twitch channel links, select a Discord destination, customize the announcement, and optionally choose a role to mention.
+- **Community Court:** choose the channel for cases, trials, and reports and set the voting period from 1 to 168 hours. Cases are posted publicly when opened; arguments and responses update the same post. Voting starts after both sides participate. Reports are posted in that channel, so people with access to it can see them.
 
 ## Shared game library
 

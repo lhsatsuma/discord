@@ -45,6 +45,7 @@ import { VoiceUpdatesPage } from './pages/settings/VoiceUpdatesPage'
 import { WelcomeMessagePage } from './pages/settings/WelcomeMessagePage'
 import { TriviaSettingsPage } from './pages/settings/TriviaSettingsPage'
 import { TwitchSettingsPage } from './pages/settings/TwitchSettingsPage'
+import { CommunityCourtSettingsPage } from './pages/settings/CommunityCourtSettingsPage'
 import { blankConfig, type Channel, type Config, type Server, type ServerRole, type SettingGroup, type TriviaCategory, type User } from './types/dashboard'
 import { resolveRoute, routePaths, useDashboardRouter } from './router'
 
@@ -490,6 +491,7 @@ function App() {
     {page === 'locale' && <LocaleSettingsPage {...settingsProps}/>}
     {page === 'trivia' && <TriviaSettingsPage {...settingsProps} categories={triviaCategories} onResetAnswers={resetTriviaAnswers}/>}
     {page === 'twitch' && <TwitchSettingsPage {...settingsProps} channels={channels} roles={roles} roleOptionsError={roleOptionsError}/>}
+    {page === 'court' && <CommunityCourtSettingsPage {...settingsProps} channels={channels}/>}
     {page === 'superadmin-status' && (user?.is_superadmin ? <SuperadminStatusPage token={token}/> : <div className="loading-state"><span className="spinner"/> Verifying superadmin access…</div>)}
     {page === 'superadmin-logs' && (user?.is_superadmin ? <SuperadminLogsPage token={token}/> : <div className="loading-state"><span className="spinner"/> Verifying superadmin access…</div>)}
     {page === 'superadmin-trivia' && (user?.is_superadmin ? <SuperadminTriviaPage token={token}/> : <div className="loading-state"><span className="spinner"/> Verifying superadmin access…</div>)}

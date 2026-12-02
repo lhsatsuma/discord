@@ -45,6 +45,36 @@ The Laravel application in `src/dashboard/backend/` exposes JSON routes declared
 
 Backend business logic is split between `app/Http/Controllers`, `app/Services`, `app/Lib`, and Laravel models in `app/Models`. Backend guidance in `src/dashboard/backend/AGENTS.md` also applies when editing that subtree.
 
+
+### Dashboard migrations
+Every table must have columns:
+```
+$table->uuid('id')->primary();
+$table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+$table->string('created_by')->default('SYSTEM');
+```
+
+If guild and member is required in table, the column must be:
+```
+$table->string('server');
+$table->string('user_id');
+$table->foreign(['server', 'user_id'])->references(['server', 'user_id'])->on('server_members');
+```
+
+If guild is required in table, the column must be:
+```
+$table->string('server');
+$table->foreign('server')->references('id')->on('servers');
+```
+```
+
+
+### Dashboard server config
+
+All configs must be on table `server_config`;
+See migration `src\dashboard\backend\database\migrations\2026_12_02_000001_create_community_court_tables.php` to table definitions;
+
 ### Dashboard frontend
 
 The React application is in `src/dashboard/frontend/src/`. `router.ts` owns browser paths and route resolution; `App.tsx` owns session state, API loading, and page selection. Reusable shell/navigation is in `components/DashboardTemplate.tsx`; screens are in `pages/`. API requests go through `lib/api.ts` to the Laravel `/api` endpoints. Public invite links and public status/count data come from `lib/publicConfig.ts`.

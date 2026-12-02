@@ -30,7 +30,7 @@ import type { fieldInterface } from '../interfaces/fieldInterface.ts';
 
 const SERVER_SETTINGS_CACHE_TTL_SECONDS = 360;
 const SERVER_SETTINGS_CACHE_KEY_PREFIX =
-    `discord-bot:server-settings:v5:${config.DISCORD_BOT_ID}:`;
+    `discord-bot:server-settings:v6:${config.DISCORD_BOT_ID}:`;
 
 const serverSettingsCacheKey = (serverId: string): string =>
     `${SERVER_SETTINGS_CACHE_KEY_PREFIX}${serverId}`;
@@ -58,6 +58,8 @@ export interface serverSettings
     forbidden_channels: string[];
     trivia_categories: string[];
     trivia_questions_per_day: number;
+    court_channel_id: string | null;
+    court_vote_hours: number;
 }
 
 const serverFields = {
@@ -211,7 +213,9 @@ export default class model_servers extends model_base
                                               'welcome_message',
                                               'locale',
                                               'trivia_categories',
-                                              'trivia_questions_per_day'
+                                              'trivia_questions_per_day',
+                                              'court_channel_id',
+                                              'court_vote_hours'
                                           )
                                     ),
                                     '{}'::json
@@ -273,6 +277,12 @@ export default class model_servers extends model_base
                             && configuredTriviaLimit <= 20
                             ? configuredTriviaLimit
                             : DEFAULT_TRIVIA_QUESTIONS_PER_DAY,
+                        court_channel_id: configValue('court_channel_id'),
+                        court_vote_hours: Number.isInteger(Number(configValue('court_vote_hours')))
+                            && Number(configValue('court_vote_hours')) >= 1
+                            && Number(configValue('court_vote_hours')) <= 168
+                            ? Number(configValue('court_vote_hours'))
+                            : 24,
                         admin_channels: row?.admin_channels ?? [],
                         birthday_channels: row?.birthday_channels ?? [],
                         forbidden_channels: row?.forbidden_channels ?? []
