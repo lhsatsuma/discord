@@ -29,6 +29,32 @@ DBIKE BOT is a Discord community bot with a web dashboard. The repository contai
 - `src/dashboard/frontend/` - React and Vite dashboard served as a static frontend.
 - `docs/wiki/` - user, administrator, installation, and system documentation.
 
+The bot, dashboard API, and dashboard frontend have independent version numbers and deployment artifacts. Read `src/app/package.json`, `src/dashboard/backend/composer.json`, and `src/dashboard/frontend/package.json` for their versions; do not assume they always share a version.
+
+## Feature map
+
+Use this section to find the owning layer before making a cross-project change. The detailed user-facing behavior belongs in the dashboard guides and command documentation, not duplicated here.
+
+### Bot capabilities
+
+- Member commands: birthdays; trivia and rankings; Jankenpon; Hangman; Tic-Tac-Toe; jokes; memes; pickup lines; and administrator-only `/pinguser`.
+- Community Court: public cases, arguments and responses, evidence, voting, reports, status/history, and permitted cancellation or early closure. Court verdicts are community activity only and never trigger moderation punishments. Its scheduler closes trials when their configured voting period ends.
+- Scheduled birthday announcements and configured welcome and voice-state messages.
+- Configurable message auto-moderation, including ban or timeout and cleanup behavior; Reddit-backed meme selection; Twitch live-stream announcements from EventSub events.
+- English (`en-US`) and Brazilian Portuguese (`pt-BR`) command and message strings.
+
+Slash command modules are in `src/app/src/controllers/commands/`. User command guidance is under `src/dashboard/frontend/src/content/userCommands/` and rendered by the User Guide. Update both locales and the relevant guide when command behavior changes.
+
+### Dashboard capabilities
+
+- Discord OAuth sign-in, server selection, and per-request server permission checks.
+- Per-server controls for locale, auto-moderation and channel rules, birthdays, memes, voice messages, welcome messages, trivia, Twitch alerts, and Community Court.
+- Shared trivia/game content library, Hangman word content, administrator submissions, and superadmin review and approval workflows.
+- Superadmin process status, app/scheduler logs, and shared content review tools.
+- Public landing, User Guide, Administrator Guide, terms, and privacy pages.
+
+The dashboard is split across Laravel API controllers and services, React pages/components, and bot consumers of shared settings/events. Settings live in PostgreSQL `server_config`; when a setting affects running bot behavior, preserve cache invalidation or its Redis update event as appropriate.
+
 ## Runtime overview
 
 ### Discord bot and scheduler
@@ -36,6 +62,8 @@ DBIKE BOT is a Discord community bot with a web dashboard. The repository contai
 `src/app/src/run.ts` starts the main bot process. It creates `entryPointApp`, which extends the shared Discord client in `entryPoint.ts`. The shared base initializes Discord, PostgreSQL, locale loading, logging, and process heartbeat metadata. `entryPointApp.ts` loads command modules, modals, and event handlers from `src/controllers/`, synchronizes joined guilds into the `servers` table, and registers guild-specific slash commands when enabled.
 
 `src/app/src/runScheduler.ts` starts a separate process using `entryPointScheduler.ts`. Scheduler modules live in `src/app/src/controllers/schedulers/`; each module provides its schedule and can opt out with `active = false`. Run the bot and scheduler as separate long-running Node processes.
+
+The app package declares `build`, `test`, `app`, and `scheduler` scripts. The bot uses Node's built-in TypeScript type stripping at runtime, so runtime TS must stay erasable as described below. Consult `docs/wiki/Installation.md` for environment variables, process setup, and production deployment. Never check in real `.env` files or credentials.
 
 Command modules are grouped by command under `src/app/src/controllers/commands/<name>/`. The main module is `<name>.ts`; optional subcommands live under `subs/`. Shared command, subcommand, and modal behavior is in `src/app/src/includes/commands/`. Events and modals are discovered from their corresponding controller directories. Locale strings are JSON files under `src/app/src/locales/<locale>/`.
 
@@ -64,6 +92,8 @@ Bot commands are localized under `src/app/src/locales/<locale>/`. Add or update 
 The Laravel application in `src/dashboard/backend/` exposes JSON routes declared in `routes/api.php`; it is not the React page server. `DashboardAuthController` starts and exchanges Discord OAuth, issues dashboard JWT sessions, and exposes public configuration. `DashboardJwtMiddleware` authenticates bearer tokens. `AdminConfigController` verifies that a signed-in Discord user can manage a requested guild before returning or saving its settings. Superadmin-only operations are implemented in `SuperadminController` and related content controllers.
 
 Backend business logic is split between `app/Http/Controllers`, `app/Services`, `app/Lib`, and Laravel models in `app/Models`. Backend guidance in `src/dashboard/backend/AGENTS.md` also applies when editing that subtree.
+
+The API uses Discord OAuth and bearer JWT dashboard sessions. Keep callback URLs, frontend origin, trusted proxy configuration, Discord credentials, database credentials, Redis configuration, and optional superadmin/bot paths in the backend environment. The public Twitch webhook is a special unauthenticated route: validate EventSub signatures and message types, handle verification challenges, prevent duplicate delivery, and keep the backend Redis event payload in sync with the bot consumer. See `README.md` and `docs/wiki/Installation.md` for Twitch setup and production topology.
 
 
 ### Dashboard migrations
@@ -94,6 +124,8 @@ $table->foreign('server')->references('id')->on('servers');
 
 Give unique constraints and indexes explicit, stable names where the schema needs them. Keep migration `up()` behavior strict: fail when its expected starting schema is missing rather than silently skipping part of the migration. Add a new migration for schema changes that have already shipped; do not rewrite an applied migration to change a deployed database's history. Make `down()` reverse the specific schema change in the matching migration order.
 
+The backend owns migrations and Laravel models; bot database access remains in the corresponding TypeScript table models. New shared feature tables must coordinate the Laravel schema, bot model, and any affected seeders. Apply new migrations during deployment and document any required operator steps.
+
 
 ### Dashboard server config
 
@@ -108,6 +140,8 @@ The React application is in `src/dashboard/frontend/src/`. `router.ts` owns brow
 Public pages include `/`, `/user-guide`, `/administrator-guide`, and the legal pages. Signed-in dashboard pages use `/dashboard/...`. When changing a frontend route, update `router.ts` and the navigation or links that point to it. Browser routes and backend `/api` endpoint paths are separate namespaces; do not rename one as if it were the other.
 
 User Guide topics are individual Markdown files under `src/dashboard/frontend/src/content/userCommands/`, one per sidebar topic. `pages/UserGuidePage.tsx` maps those imports to sidebar groups and hash IDs, and displays only the selected topic. Keep each file scoped to its own topic; when adding or renaming a topic, update the import, group entry, ID, and label together. Markdown topic files start with the repository MIT notice in an HTML comment; `lib/renderMarkdown.tsx` strips that leading notice before rendering. Preserve the sidebar hash navigation and ensure IDs match the topic links.
+
+The frontend package declares `build`, `lint`, `dev`, and `preview` scripts. The production frontend is the static Vite `dist/` output; Laravel is a separate API and must not be treated as the frontend page server. For backend route changes, update API callers and types as needed; for browser route changes, update `router.ts`, `App.tsx`, and navigation or links.
 
 ## Shared data and event flows
 
@@ -128,3 +162,11 @@ User Guide topics are individual Markdown files under `src/dashboard/frontend/sr
 - Use the package's declared build and lint scripts when they help validate a change. Run test scripts when requested. Do not add dependencies or generated/minified artifacts when a source change is sufficient.
 - Read `docs/wiki/Installation.md` for local setup, deployment topology, environment variables, and database/Redis configuration. Read the more specific wiki guides for command behavior before changing user-facing bot features.
 - Keep changes scoped to the requested behavior. Update migrations when database schema changes, and update docs when configuration or deployment requirements change.
+
+## Validation and operator references
+
+- `docs/wiki/Installation.md` is the source for production topology, supported runtime requirements, environment setup, migrations, seeding, and Nginx/PHP-FPM deployment.
+- `docs/wiki/Admin-Guide.md` and the frontend Administrator Guide describe server settings. `docs/wiki/Superadmin-Guide.md` describes system-owner tools. User commands are documented in the frontend's `content/userCommands/` topics.
+- Each application has its own lockfile and build process. Use the package scripts that apply to the changed component when validation is requested or otherwise appropriate; do not change generated build output by hand.
+- Backend PHPUnit tests run through the Composer `test` script. Bot tests use Node's test runner through its package `test` script. The frontend provides a lint script and a build script.
+- `README.md` includes project overview and Twitch live-alert environment setup. Update it or the installation docs when deployment requirements, credentials, callbacks, or operator actions change.
