@@ -57,7 +57,6 @@ function trialEmbed(courtCase: CourtCase, counts: Record<CourtVote, number>, clo
     const embed = new EmbedBuilder()
         .setColor(closed ? Colors.Grey : Colors.Blurple)
         .setTitle(lang.translate('court', closed ? 'TRIAL_CLOSED_TITLE' : 'TRIAL_TITLE', [courtCase.case_number]))
-        .setDescription(lang.translate('court', 'TRIAL_PARTIES', [courtCase.accuser_id, courtCase.accused_id]))
         .addFields(
             {name: lang.translate('court', 'TRIAL_ACCUSATION'), value: courtCase.accusation.slice(0, 1024)},
             {name: lang.translate('court', 'TRIAL_ARGUMENTS'), value: (courtCase.accusation_arguments || '—').slice(0, 1024)},
@@ -90,7 +89,6 @@ function publicCaseEmbed(courtCase: CourtCase, counts: Record<CourtVote, number>
     const embed = new EmbedBuilder()
         .setColor(Colors.Orange)
         .setTitle(lang.translate('court', 'CASE_OPEN_TITLE', [courtCase.case_number]))
-        .setDescription(lang.translate('court', 'TRIAL_PARTIES', [courtCase.accuser_id, courtCase.accused_id]))
         .addFields(
             {name: lang.translate('court', 'TRIAL_ACCUSATION'), value: courtCase.accusation.slice(0, 1024)},
             {name: lang.translate('court', 'CASE_OPEN_STATUS'), value: lang.translate('court', courtCase.status === 'awaiting_accusation' ? 'CASE_AWAITING_ACCUSATION' : 'CASE_AWAITING_DEFENSE')},
@@ -111,8 +109,9 @@ export async function publishCaseNotice(guild: Guild, courtCase: CourtCase, chan
     const channel = await guild.channels.fetch(channelId).catch(() => null);
     if (!channel || channel.type !== ChannelType.GuildText || !channel.isSendable()) return false;
     const message = await channel.send({
+        content: lang.translate('court', 'TRIAL_PARTIES', [courtCase.accuser_id, courtCase.accused_id]),
         embeds: [publicCaseEmbed(courtCase, {innocent: 0, guilty: 0, abstain: 0})],
-        allowedMentions: {parse: []},
+        allowedMentions: {users: [courtCase.accuser_id, courtCase.accused_id]},
     });
     try {
         await model.setMessage(courtCase.id, channel.id, message.id);
