@@ -41,6 +41,8 @@ Command modules are grouped by command under `src/app/src/controllers/commands/<
 
 The bot runs TypeScript using Node's built-in type stripping. Keep runtime source to erasable TypeScript syntax: do not use parameter properties, enums, namespaces, or other syntax that requires a TypeScript transform. Declare class properties and assign them in the constructor explicitly.
 
+`CommandInteractionCreate` defers chat input commands before calling `execute()` so Discord receives an acknowledgement while long-running work continues. Ordinary replies edit the deferred response. Discord fixes visibility when deferring, so set `deferEphemeral = true` when a command's response is consistently private; an explicitly ephemeral reply after a public defer is sent as a follow-up. Commands that open a modal must set `deferBeforeExecute = false`, because `showModal()` must be the interaction's initial response and cannot follow a defer. Keep this exception limited to modal launchers. The handler tracks whether a response was sent and only sends a generic error when execution fails before responding.
+
 ### Discord bot models
 
 Use one bot model per database table. Each model owns that table's field definitions, validation metadata, and table-specific queries. Cross-table workflows should call the relevant models instead of copying their field definitions or issuing their queries from another model.
@@ -51,7 +53,7 @@ Use the base model's parameterized query path instead of calling the PostgreSQL 
 
 Do not switch a model's table to perform CRUD for another table. Use the other table's model so its field definitions, validation, and query behavior stay together.
 
-Transactions are scoped to the model instance that starts them. Use `beginTransaction()`, `commit()`, and `rollBack()` around multi-query writes owned by that model. Queries issued by another model use its own connection and are not covered by the first model's transaction. Do not assume that starting a transaction on one model makes another model's writes atomic with it; design and review cross-table workflows with this boundary in mind. A `FOR UPDATE` lock is useful only when the locked read and the dependent writes run on the same active transaction connection.
+Transactions are scoped to the model instance that starts them. Use `beginTransaction()`, `commit()`, and `rollBack()` around multi-query writes owned by that model. `database_pg.ts` owns transaction clients and routes transaction statements and ordinary statements through its `query()` method so SQL logging and slow-query reporting remain consistent. The base model keeps only the transaction ID needed to route its queries. Queries issued by another model use its own transaction context or the pool and are not covered by the first model's transaction. Do not assume that starting a transaction on one model makes another model's writes atomic with it; design and review cross-table workflows with this boundary in mind. A `FOR UPDATE` lock is useful only when the locked read and the dependent writes run on the same active transaction connection.
 
 Use the table-specific model for related reads and writes even when a feature method is orchestrated by another model. Keep public model methods focused on domain operations and preserve their established return conventions (`false`, `null`, or a record) for callers.
 
