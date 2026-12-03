@@ -21,7 +21,6 @@
  */
 
 import {v7 as uuidV7} from 'uuid';
-import type {PoolClient} from 'pg';
 import database_pg from '#includes/database/database_pg.ts';
 import log from '#includes/log.ts';
 import type { fieldInterface } from '../interfaces/fieldInterface.ts';
@@ -35,7 +34,7 @@ export default class model_base
     table: string = '';
     bindParams: any[] = [];
     fields: Record<string, fieldInterface> = {};
-    private transactionClient?: PoolClient;
+    private transactionId?: symbol;
     constructor()
     {
         return this;
@@ -71,9 +70,7 @@ export default class model_base
     async query(SQL: string, params: any[])
     {
 		this.resetBind();
-	    const result = this.transactionClient
-	        ? await this.transactionClient.query(SQL, params)
-	        : await database_pg.query(SQL, params);
+	    const result = await database_pg.query(SQL, params, this.transactionId);
         return result;
     }
 
@@ -235,41 +232,30 @@ export default class model_base
 
 	async beginTransaction(): Promise<boolean>
 	{
-		if (this.transactionClient) return false;
-		const client = await database_pg.createPool().connect();
-		try {
-			await client.query('BEGIN');
-			this.transactionClient = client;
-			return true;
-		} catch (error) {
-			client.release();
-			throw error;
-		}
+		if (this.transactionId) return false;
+		this.transactionId = await database_pg.beginTransaction();
+		return true;
 	}
 
 	async rollBack(): Promise<boolean>
 	{
-		const client = this.transactionClient;
-		if (!client) return false;
+		const transactionId = this.transactionId;
+		if (!transactionId) return false;
 		try {
-			await client.query('ROLLBACK');
-			return true;
+			return await database_pg.rollBack(transactionId);
 		} finally {
-			this.transactionClient = undefined;
-			client.release();
+			this.transactionId = undefined;
 		}
 	}
 
 	async commit(): Promise<boolean>
 	{
-		const client = this.transactionClient;
-		if (!client) return false;
+		const transactionId = this.transactionId;
+		if (!transactionId) return false;
 		try {
-			await client.query('COMMIT');
-			return true;
+			return await database_pg.commit(transactionId);
 		} finally {
-			this.transactionClient = undefined;
-			client.release();
+			this.transactionId = undefined;
 		}
 	}
 }
