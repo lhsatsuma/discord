@@ -176,74 +176,107 @@ class AdminConfigController extends Controller
 
         try {
             $data = $request->validate([
-                'locale' => ['required', 'in:'.implode(',', self::SUPPORTED_LOCALES)],
-                'reddit_odd_memes' => ['required', 'integer', 'between:0,10'],
+                'locale' => ['sometimes', 'in:'.implode(',', self::SUPPORTED_LOCALES)],
+                'reddit_odd_memes' => ['sometimes', 'integer', 'between:0,10'],
                 'subreddits_memes' => ['sometimes', 'array', 'max:100'],
                 'subreddits_memes.*' => ['string', 'regex:/^[A-Za-z0-9_]{2,21}$/'],
-                'autoban_del_period' => ['required', 'integer', 'between:0,'.self::MAX_DELETE_PERIOD],
-                'autoban_punishment' => ['required', 'in:ban,mute'],
-                'autoban_mute_days' => ['required', 'integer', 'between:1,'.self::MAX_MUTE_DAYS],
-                'send_voice_update' => ['required', 'boolean'],
-                'welcome_message_active' => ['required', 'boolean'],
-                'welcome_channel_id' => ['nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
-                'welcome_message' => ['nullable', 'string', 'max:'.self::MAX_WELCOME_MESSAGE],
-                'trivia_categories' => ['required', 'array', 'min:1', 'max:100'],
+                'autoban_del_period' => ['sometimes', 'integer', 'between:0,'.self::MAX_DELETE_PERIOD],
+                'autoban_punishment' => ['sometimes', 'in:ban,mute'],
+                'autoban_mute_days' => ['sometimes', 'integer', 'between:1,'.self::MAX_MUTE_DAYS],
+                'send_voice_update' => ['sometimes', 'boolean'],
+                'welcome_message_active' => ['sometimes', 'boolean'],
+                'welcome_channel_id' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
+                'welcome_message' => ['sometimes', 'nullable', 'string', 'max:'.self::MAX_WELCOME_MESSAGE],
+                'trivia_categories' => ['sometimes', 'array', 'min:1', 'max:100'],
                 'trivia_categories.*' => ['required', 'string', 'uuid', 'distinct'],
-                'trivia_questions_per_day' => ['required', 'integer', 'between:1,20'],
+                'trivia_questions_per_day' => ['sometimes', 'integer', 'between:1,20'],
                 'twitch_broadcasters' => ['sometimes', 'array', 'max:100'],
                 'twitch_broadcasters.*' => ['required', 'string', 'regex:~^(?:https?://)?(?:www\\.)?twitch\\.tv/[A-Za-z0-9_]{1,25}/?$~i', 'distinct'],
-                'twitch_channel_id' => ['nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
-                'twitch_notification_message' => ['nullable', 'string', 'max:1800'],
-                'twitch_mention_role_id' => ['nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
+                'twitch_channel_id' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
+                'twitch_notification_message' => ['sometimes', 'nullable', 'string', 'max:1800'],
+                'twitch_mention_role_id' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
                 'admin_channels' => ['sometimes', 'array', 'max:500'],
                 'admin_channels.*' => ['required', 'string', 'regex:/^[0-9]{17,20}$/', 'distinct'],
                 'forbidden_channels' => ['sometimes', 'array', 'max:500'],
                 'forbidden_channels.*' => ['required', 'string', 'regex:/^[0-9]{17,20}$/', 'distinct'],
                 'birthday_channels' => ['sometimes', 'array', 'max:500'],
                 'birthday_channels.*' => ['required', 'string', 'regex:/^[0-9]{17,20}$/', 'distinct'],
-                'court_channel_id' => ['nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
-                'court_vote_hours' => ['required', 'integer', 'between:1,168'],
+                'court_channel_id' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
+                'court_vote_hours' => ['sometimes', 'integer', 'between:1,168'],
             ]);
-            try {
-                $resolvedBroadcasters = $twitchEventSub->resolveBroadcasterChannels($data['twitch_broadcasters'] ?? []);
-                $broadcasterChannels = array_keys($resolvedBroadcasters);
-                $broadcasterIds = array_values($resolvedBroadcasters);
-            } catch (Throwable $error) {
-                throw ValidationException::withMessages(['twitch_broadcasters' => $error->getMessage()]);
+            if ($data === []) {
+                throw ValidationException::withMessages(['config' => 'Submit at least one server setting to save.']);
             }
-            $availableTriviaCategoryIds = TriviaCategory::idsForLocale($data['locale']);
-            if (array_diff($data['trivia_categories'], $availableTriviaCategoryIds) !== []) {
-                throw ValidationException::withMessages([
-                    'trivia_categories' => 'Choose trivia categories available for the selected server language.',
-                ]);
+
+            $currentConfig = ServerConfig::valuesForServer($serverId, [
+                'locale', 'trivia_categories', 'welcome_message_active', 'welcome_channel_id', 'welcome_message',
+            ]);
+            $currentConfigValue = static function (string $code) use ($currentConfig): ?string {
+                $config = $currentConfig->get($code);
+                return $config?->long_value ?? $config?->value;
+            };
+            $locale = $data['locale'] ?? $currentConfigValue('locale') ?? self::DEFAULT_LOCALE;
+            if (array_key_exists('trivia_categories', $data)) {
+                $availableTriviaCategoryIds = TriviaCategory::idsForLocale($locale);
+                if (array_diff($data['trivia_categories'], $availableTriviaCategoryIds) !== []) {
+                    throw ValidationException::withMessages([
+                        'trivia_categories' => 'Choose trivia categories available for the selected server language.',
+                    ]);
+                }
             }
-            $subreddits = array_values(array_unique(array_map('trim', $data['subreddits_memes'] ?? [])));
-            $message = (string) ($data['welcome_message'] ?? '');
+
+            $broadcasterChannels = null;
+            $broadcasterIds = null;
+            if (array_key_exists('twitch_broadcasters', $data)) {
+                try {
+                    $resolvedBroadcasters = $twitchEventSub->resolveBroadcasterChannels($data['twitch_broadcasters']);
+                    $broadcasterChannels = array_keys($resolvedBroadcasters);
+                    $broadcasterIds = array_values($resolvedBroadcasters);
+                } catch (Throwable $error) {
+                    throw ValidationException::withMessages(['twitch_broadcasters' => $error->getMessage()]);
+                }
+            }
+
             $botId = (string) config('services.discord.bot_id');
             if ($botId === '' || $botId === '0') {
                 Log::error('Discord bot ID is required for server settings cache invalidation.');
                 return response()->json(['message' => 'Server settings cache is not configured.'], 503);
             }
-            if ($data['welcome_message_active'] && (empty($data['welcome_channel_id']) || trim($message) === '')) {
+
+            $welcomeFields = ['welcome_message_active', 'welcome_channel_id', 'welcome_message'];
+            $welcomeWasChanged = collect($welcomeFields)->contains(static fn (string $field): bool => array_key_exists($field, $data));
+            $welcomeActive = array_key_exists('welcome_message_active', $data)
+                ? (bool) $data['welcome_message_active']
+                : filter_var($currentConfigValue('welcome_message_active') ?? false, FILTER_VALIDATE_BOOLEAN);
+            $welcomeChannelId = array_key_exists('welcome_channel_id', $data)
+                ? $data['welcome_channel_id']
+                : $currentConfigValue('welcome_channel_id');
+            $welcomeMessage = (string) (array_key_exists('welcome_message', $data)
+                ? ($data['welcome_message'] ?? '')
+                : ($currentConfigValue('welcome_message') ?? ''));
+            if ($welcomeWasChanged && $welcomeActive && (empty($welcomeChannelId) || trim($welcomeMessage) === '')) {
                 throw ValidationException::withMessages(['welcome_message' => 'Enabled welcome messages need a channel and message.']);
             }
-            if (strlen(mb_convert_encoding(str_replace('[@user]', '<@18446744073709551615>', $message), 'UTF-16LE')) / 2 > self::MAX_WELCOME_MESSAGE) {
+            if ($welcomeWasChanged && strlen(mb_convert_encoding(str_replace('[@user]', '<@18446744073709551615>', $welcomeMessage), 'UTF-16LE')) / 2 > self::MAX_WELCOME_MESSAGE) {
                 throw ValidationException::withMessages(['welcome_message' => 'The rendered welcome message is too long.']);
             }
 
-            $availableChannelIds = collect($discordApi->botGuildChannels($serverId))
-                ->filter(static fn ($channel): bool => is_array($channel) && ($channel['type'] ?? null) === 0)
-                ->pluck('id')
-                ->map(static fn ($id): string => (string) $id);
-            $validChannel = ! empty($data['welcome_channel_id']) && $availableChannelIds->contains((string) $data['welcome_channel_id']);
-            if (! empty($data['welcome_channel_id']) && ! $validChannel) {
-                throw ValidationException::withMessages(['welcome_channel_id' => 'Choose a text channel from this server.']);
+            $channelFields = ['welcome_channel_id', 'twitch_channel_id', 'court_channel_id', 'admin_channels', 'forbidden_channels', 'birthday_channels'];
+            $needsChannelValidation = $welcomeWasChanged || collect($channelFields)->contains(static fn (string $field): bool => array_key_exists($field, $data));
+            $availableChannelIds = collect();
+            if ($needsChannelValidation) {
+                $availableChannelIds = collect($discordApi->botGuildChannels($serverId))
+                    ->filter(static fn ($channel): bool => is_array($channel) && ($channel['type'] ?? null) === 0)
+                    ->pluck('id')
+                    ->map(static fn ($id): string => (string) $id);
             }
-
             foreach (['admin_channels', 'forbidden_channels', 'birthday_channels'] as $field) {
                 if (array_key_exists($field, $data) && collect($data[$field])->diff($availableChannelIds)->isNotEmpty()) {
                     throw ValidationException::withMessages([$field => 'Choose text channels from this server.']);
                 }
+            }
+            if ($welcomeWasChanged && $welcomeActive && ! $availableChannelIds->contains((string) $welcomeChannelId)) {
+                throw ValidationException::withMessages(['welcome_channel_id' => 'Choose a text channel from this server.']);
             }
             if (! empty($data['twitch_channel_id']) && ! $availableChannelIds->contains((string) $data['twitch_channel_id'])) {
                 throw ValidationException::withMessages(['twitch_channel_id' => 'Choose a text channel from this server.']);
@@ -251,7 +284,7 @@ class AdminConfigController extends Controller
             if (! empty($data['court_channel_id']) && ! $availableChannelIds->contains((string) $data['court_channel_id'])) {
                 throw ValidationException::withMessages(['court_channel_id' => 'Choose a text channel from this server.']);
             }
-            if (! empty($data['twitch_mention_role_id'])) {
+            if (array_key_exists('twitch_mention_role_id', $data) && ! empty($data['twitch_mention_role_id'])) {
                 try {
                     $availableRoleIds = collect($discordApi->botGuildRoles($serverId))
                         ->filter(static fn ($role): bool => is_array($role) && ! ($role['managed'] ?? false))
@@ -266,33 +299,37 @@ class AdminConfigController extends Controller
 
             $identity = $request->attributes->get('dashboard.session')['identity'];
             $userId = (string) $identity['id'];
-            $updated = DB::transaction(function () use ($serverId, $data, $subreddits, $message, $userId, $broadcasterChannels, $broadcasterIds): int {
+            $configValues = [];
+            if (array_key_exists('locale', $data)) $configValues['locale'] = ['string', $data['locale']];
+            if (array_key_exists('reddit_odd_memes', $data)) $configValues['reddit_odd_memes'] = ['integer', (string) $data['reddit_odd_memes']];
+            if (array_key_exists('subreddits_memes', $data)) {
+                $subreddits = array_values(array_unique(array_map('trim', $data['subreddits_memes'])));
+                $configValues['subreddits_memes'] = ['text', implode(',', $subreddits)];
+            }
+            if (array_key_exists('autoban_del_period', $data)) $configValues['autoban_del_period'] = ['integer', (string) $data['autoban_del_period']];
+            if (array_key_exists('autoban_punishment', $data)) $configValues['autoban_punishment'] = ['string', (string) $data['autoban_punishment']];
+            if (array_key_exists('autoban_mute_days', $data)) $configValues['autoban_mute_days'] = ['integer', (string) $data['autoban_mute_days']];
+            if (array_key_exists('send_voice_update', $data)) $configValues['send_voice_update'] = ['boolean', $data['send_voice_update'] ? 'true' : 'false'];
+            if (array_key_exists('welcome_message_active', $data)) $configValues['welcome_message_active'] = ['boolean', $data['welcome_message_active'] ? 'true' : 'false'];
+            if (array_key_exists('welcome_channel_id', $data)) $configValues['welcome_channel_id'] = ['string', $data['welcome_channel_id'] ?: null];
+            if (array_key_exists('welcome_message', $data)) $configValues['welcome_message'] = ['text', ! empty($data['welcome_message']) ? (string) $data['welcome_message'] : null];
+            if (array_key_exists('trivia_categories', $data)) $configValues['trivia_categories'] = ['text', json_encode(array_values($data['trivia_categories']), JSON_THROW_ON_ERROR)];
+            if (array_key_exists('trivia_questions_per_day', $data)) $configValues['trivia_questions_per_day'] = ['integer', (string) $data['trivia_questions_per_day']];
+            if (array_key_exists('twitch_broadcasters', $data)) {
+                $configValues['twitch_broadcasters'] = ['text', json_encode($broadcasterIds ?? [], JSON_THROW_ON_ERROR)];
+                $configValues['twitch_broadcaster_channels'] = ['text', json_encode($broadcasterChannels ?? [], JSON_THROW_ON_ERROR)];
+            }
+            if (array_key_exists('twitch_channel_id', $data)) $configValues['twitch_channel_id'] = ['string', $data['twitch_channel_id'] ?: null];
+            if (array_key_exists('twitch_notification_message', $data)) $configValues['twitch_notification_message'] = ['text', (string) ($data['twitch_notification_message'] ?? '')];
+            if (array_key_exists('twitch_mention_role_id', $data)) $configValues['twitch_mention_role_id'] = ['string', $data['twitch_mention_role_id'] ?: null];
+            if (array_key_exists('court_channel_id', $data)) $configValues['court_channel_id'] = ['string', $data['court_channel_id'] ?: null];
+            if (array_key_exists('court_vote_hours', $data)) $configValues['court_vote_hours'] = ['integer', (string) $data['court_vote_hours']];
+
+            $updated = DB::transaction(function () use ($serverId, $data, $configValues, $userId): int {
                 $updated = Server::updateActiveBy($serverId, $userId);
 
                 if ($updated > 0) {
-                    $subredditsValue = implode(',', $subreddits);
-                    $configValues = [
-                        'locale' => ['string', $data['locale']],
-                        'reddit_odd_memes' => ['integer', (string) $data['reddit_odd_memes']],
-                        'subreddits_memes' => ['text', $subredditsValue],
-                        'autoban_del_period' => ['integer', (string) $data['autoban_del_period']],
-                        'autoban_punishment' => ['string', (string) $data['autoban_punishment']],
-                        'autoban_mute_days' => ['integer', (string) $data['autoban_mute_days']],
-                        'send_voice_update' => ['boolean', $data['send_voice_update'] ? 'true' : 'false'],
-                        'welcome_message_active' => ['boolean', $data['welcome_message_active'] ? 'true' : 'false'],
-                        'welcome_channel_id' => ['string', $data['welcome_channel_id'] ?: null],
-                        'welcome_message' => ['text', $message !== '' ? $message : null],
-                        'trivia_categories' => ['text', json_encode(array_values($data['trivia_categories']), JSON_THROW_ON_ERROR)],
-                        'trivia_questions_per_day' => ['integer', (string) $data['trivia_questions_per_day']],
-                        'twitch_broadcasters' => ['text', json_encode($broadcasterIds, JSON_THROW_ON_ERROR)],
-                        'twitch_broadcaster_channels' => ['text', json_encode($broadcasterChannels, JSON_THROW_ON_ERROR)],
-                        'twitch_channel_id' => ['string', $data['twitch_channel_id'] ?? null],
-                        'twitch_notification_message' => ['text', (string) ($data['twitch_notification_message'] ?? '')],
-                        'twitch_mention_role_id' => ['string', $data['twitch_mention_role_id'] ?? null],
-                        'court_channel_id' => ['string', $data['court_channel_id'] ?? null],
-                        'court_vote_hours' => ['integer', (string) $data['court_vote_hours']],
-                    ];
-                    ServerConfig::upsertForServer($serverId, $configValues, $userId);
+                    if ($configValues !== []) ServerConfig::upsertForServer($serverId, $configValues, $userId);
 
                     if (array_key_exists('admin_channels', $data)) {
                         AdminChannel::syncForServer($serverId, $data['admin_channels'], $userId);
@@ -310,21 +347,25 @@ class AdminConfigController extends Controller
             if (! $updated) return response()->json(['message' => 'Could not save configuration for this server.'], 404);
 
             $twitchSyncError = null;
-            try {
-                $broadcasterIds = [];
-                foreach (ServerConfig::query()->where('config_code', 'twitch_broadcasters')->get() as $broadcasterConfig) {
-                    $ids = json_decode((string) ($broadcasterConfig->long_value ?? $broadcasterConfig->value ?? '[]'), true);
-                    if (is_array($ids)) $broadcasterIds = array_merge($broadcasterIds, array_filter($ids, 'is_string'));
+            if (array_key_exists('twitch_broadcasters', $data)) {
+                try {
+                    $broadcasterIds = [];
+                    foreach (ServerConfig::query()->where('config_code', 'twitch_broadcasters')->get() as $broadcasterConfig) {
+                        $ids = json_decode((string) ($broadcasterConfig->long_value ?? $broadcasterConfig->value ?? '[]'), true);
+                        if (is_array($ids)) $broadcasterIds = array_merge($broadcasterIds, array_filter($ids, 'is_string'));
+                    }
+                    app(TwitchEventSub::class)->syncStreamOnlineSubscriptions(array_values(array_unique($broadcasterIds)));
+                } catch (Throwable $error) {
+                    $twitchSyncError = $error->getMessage();
+                    Log::error('Could not synchronize Twitch EventSub subscriptions.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
                 }
-                app(TwitchEventSub::class)->syncStreamOnlineSubscriptions(array_values(array_unique($broadcasterIds)));
-            } catch (Throwable $error) {
-                $twitchSyncError = $error->getMessage();
-                Log::error('Could not synchronize Twitch EventSub subscriptions.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
             }
 
             $key = 'discord-bot:server-settings:v6:'.$botId.':'.$serverId;
             Redis::connection('bot_cache')->del($key);
-            Redis::connection('bot_cache')->publish('discord-bot:server-locale-updated', $serverId);
+            if (array_key_exists('locale', $data)) {
+                Redis::connection('bot_cache')->publish('discord-bot:server-locale-updated', $serverId);
+            }
             return response()->json(['ok' => true, 'twitch_sync_error' => $twitchSyncError]);
         } catch (ValidationException $error) {
             throw $error;
