@@ -43,6 +43,7 @@ class config
 
     LOG_DIR: string = 'logs/';
     LOG_LEVEL: string = 'debug';
+    LOG_QUERY: boolean = false;
 
     IMGUR_CLIENT_ID: string | undefined;
     IMGUR_CLIENT_SECRET: string | undefined;

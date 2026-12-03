@@ -75,6 +75,12 @@ class database_pg
 
 	async query(text: string, params?: any[])
 	{
+		if(config.LOG_QUERY){
+			log.debug('[SQL][QUERY] '+text);
+			if(params){
+				log.debug('[SQL][PARAM] '+JSON.stringify(params));
+			}
+		}
 		const startedAt = performance.now();
 		const res = await this.createPool().query(text, params);
 		const durationMs = performance.now() - startedAt;
