@@ -45,6 +45,7 @@ const difficultyNames = ['EASY', 'MEDIUM', 'HARD'] as const;
 
 export default class trivia_play extends appSubCommandBase
 {
+    deferEphemeral = true;
     cooldown = 3;
     parentName = 'trivia';
     name = 'play';

@@ -26,6 +26,7 @@ import model_pickup_lines from '#models/pickup_lines.ts';
 import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 export default class pickup_lines_add extends appSubCommandBase
 {
+    deferEphemeral = true;
     cooldown = 3;
     parentName = 'pickup_lines';
     name = 'add';
@@ -51,7 +52,7 @@ export default class pickup_lines_add extends appSubCommandBase
     {
         let content = interaction.options.getString('content');
 
-        let result = await model_pickup_lines.insert({
+        let result = await model_pickup_lines.save({
             locale: lang.locale,
             server: interaction.guildId,
             content: content,

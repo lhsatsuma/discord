@@ -28,6 +28,7 @@ import {refreshTrial} from '#commands/court/courtHelpers.ts';
 
 export default class court_accuse extends appSubCommandBase
 {
+    deferEphemeral = true;
     parentName = 'court';
     name = 'accuse';
 

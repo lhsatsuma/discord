@@ -56,19 +56,19 @@ export default class memes_get extends appSubCommandBase
         let meme = await model_memes.search({server: interaction.guild?.id}, searchStr);
 
         if(meme == false){
-            interaction.reply({
+            await interaction.reply({
                 content: lang.translate('globals', `DB_ERROR`),
                 flags: [MessageFlags.Ephemeral]
             });
-            return false;
+            return true;
         }
 
         if(!meme){
-            interaction.reply({
+            await interaction.reply({
                 content: lang.translate(this.parentName, `NO_RECORDS`),
                 flags: [MessageFlags.Ephemeral]
             });
-            return false;
+            return true;
         }
         
         embedMsg = {

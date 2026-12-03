@@ -93,6 +93,41 @@ export default class model_server_members extends model_base
     username?: string | null;
     birthdate?: Date | string | null;
 
+    async upsertMember(server: string, userId: string, username: string): Promise<boolean>
+    {
+        let existing = await this.selectActive({server, user_id: userId});
+        if (existing === false) return false;
+        const fields = {
+            ...(existing ? {id: existing.id} : {}),
+            server,
+            user_id: userId,
+            username: username.slice(0, 255),
+            created_by: userId,
+        };
+        if (await this.save(fields)) return true;
+
+        // A concurrent insert may have created this member after the initial lookup.
+        existing = await this.selectActive({server, user_id: userId});
+        if (!existing) return false;
+        return await this.save({...fields, id: existing.id}) !== false;
+    }
+
+    async getUsernamesByIds(server: string, userIds: string[]): Promise<Record<string, string>>
+    {
+        if (!userIds.length) return {};
+
+        this.bind(server);
+        this.bind(userIds);
+        const result = await this.select(
+            'user_id, username',
+            [],
+            `server = $1 AND user_id = ANY($2::text[])`
+        );
+        return Object.fromEntries(result.rows
+            .filter((row: {user_id: string; username: string | null}) => typeof row.username === 'string' && row.username.length > 0)
+            .map((row: {user_id: string; username: string}) => [row.user_id, row.username]));
+    }
+
     async selectActive(fields: serverMemberFilter): Promise<this | null | false>
     {
         this.resetFields();

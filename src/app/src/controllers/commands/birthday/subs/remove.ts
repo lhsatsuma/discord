@@ -27,6 +27,7 @@ import model_server_members from '#models/server_members.ts';
 
 export default class birthday_remove extends appSubCommandBase
 {
+    deferEphemeral = true;
     cooldown = 3;
     parentName = 'birthday';
     name = 'remove';

@@ -89,7 +89,7 @@ export default class modal_memes_add extends appModalBase
         }
 
 
-        let result = await model_memes.insert({
+        let result = await model_memes.save({
             server: interaction.guild?.id,
             description: description,
             content: response.data.link,

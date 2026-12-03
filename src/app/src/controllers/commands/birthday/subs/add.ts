@@ -26,6 +26,7 @@ import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 import model_server_members from '#models/server_members.ts';
 export default class birthday_add extends appSubCommandBase
 {
+    deferEphemeral = true;
     cooldown = 3;
     parentName = 'birthday';
     name = 'add';

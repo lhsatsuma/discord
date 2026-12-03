@@ -41,7 +41,10 @@ function isBlockStart(line: string): boolean {
 }
 
 export function renderMarkdown(source: string): ReactNode[] {
-  const lines = source.replace(/^#\s+[^\n]+\n+/, '').split(/\r?\n/)
+  const cleanSource = source
+    .replace(/^\s*<!--[\s\S]*?-->\s*/, '')
+    .replace(/^#\s+[^\n]+\n+/, '')
+  const lines = cleanSource.split(/\r?\n/)
   const blocks: ReactNode[] = []
   let index = 0
   let key = 0
@@ -53,9 +56,15 @@ export function renderMarkdown(source: string): ReactNode[] {
     if (heading) {
       const level = heading[1].length
       const children = inlineMarkdown(heading[2], `h${key}`)
-      if (level === 2) blocks.push(<h2 key={key}>{children}</h2>)
-      else if (level === 3) blocks.push(<h3 key={key}>{children}</h3>)
-      else blocks.push(<h4 key={key}>{children}</h4>)
+      const id = heading[2]
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+      if (level === 2) blocks.push(<h2 id={id} key={key}>{children}</h2>)
+      else if (level === 3) blocks.push(<h3 id={id} key={key}>{children}</h3>)
+      else blocks.push(<h4 id={id} key={key}>{children}</h4>)
       key++; index++; continue
     }
     if (/^---+$/.test(line)) { blocks.push(<hr key={key++}/>); index++; continue }

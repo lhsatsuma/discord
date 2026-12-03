@@ -24,11 +24,17 @@ import {v7 as uuidV7} from 'uuid';
 import database_pg from '#includes/database/database_pg.ts';
 import log from '#includes/log.ts';
 import type { fieldInterface } from '../interfaces/fieldInterface.ts';
+
+export type saveOptions = {
+	forceInsert?: boolean;
+	where?: {sql: string; values: any[]};
+};
 export default class model_base
 {
     table: string = '';
     bindParams: any[] = [];
     fields: Record<string, fieldInterface> = {};
+    private transactionId?: symbol;
     constructor()
     {
         return this;
@@ -64,7 +70,7 @@ export default class model_base
     async query(SQL: string, params: any[])
     {
 		this.resetBind();
-        let result = await database_pg.query(SQL, params);
+	    const result = await database_pg.query(SQL, params, this.transactionId);
         return result;
     }
 
@@ -86,7 +92,7 @@ export default class model_base
 		return fields;
 	}
 
-    async insert(fields: Record<string, any> = {}): Promise<any>
+	private async insertRecord(fields: Record<string, any>): Promise<any>
     {
         try{
 			fields = this.getFieldValues(fields);
@@ -97,7 +103,14 @@ export default class model_base
 
 			fields = await this.beforeInsert(fields);
 
-            await database_pg.query(`INSERT INTO ${this.table} (${Object.keys(fields).join(', ')}) VALUES (${Object.values(fields).map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(fields));
+			const columns = Object.keys(fields);
+			if (!columns.length) {
+				log.warning(`Cannot insert into ${this.table}: no fields were provided.`);
+				return false;
+			}
+			const values = Object.values(fields);
+			let SQL = `INSERT INTO ${this.table} (${columns.join(', ')}) VALUES (${values.map((_, i) => `$${i + 1}`).join(', ')})`;
+			const result = await this.query(SQL, values);
             return fields;
         }catch(e){
             log.warning('Error on database: '+e);
@@ -105,10 +118,18 @@ export default class model_base
         }
     }
 
-	async update(fields: Record<string, any> = {}): Promise<any>
+	async beforeUpdate(fields: Record<string, any>)
+	{
+		fields.updated_at = new Date().toUTCString();
+
+		return fields;
+	}
+
+	private async updateRecord(fields: Record<string, any>, where?: saveOptions['where']): Promise<any>
 	{
 		try{
 			fields = this.getFieldValues(fields);
+			fields = await this.beforeUpdate(fields);
 			const primaryKey = this.getPrimaryKeyColumn();
 			if(!primaryKey || !fields[primaryKey]){
 				log.warning(`Cannot update ${this.table}: primary key is missing.`);
@@ -129,11 +150,20 @@ export default class model_base
 				...updateFields.map(([column], index) => `${column} = $${index + 1}`),
 				`updated_at = $${params.length}`
 			].join(', ');
+			const primaryKeyParam = params.length + 1;
 			params.push(fields[primaryKey]);
-			await database_pg.query(
-				`UPDATE ${this.table} SET ${setClause} WHERE ${primaryKey} = $${params.length}`,
+			let whereClause = `${primaryKey} = $${primaryKeyParam}`;
+			if (where) {
+				const whereOffset = params.length;
+				const adjustedWhere = where.sql.replace(/\$(\d+)/g, (_match, index: string) => `$${Number(index) + whereOffset}`);
+				whereClause += ` AND (${adjustedWhere})`;
+				params.push(...where.values);
+			}
+			const result = await this.query(
+				`UPDATE ${this.table} SET ${setClause} WHERE ${whereClause}`,
 				params
 			);
+			if (result.rowCount !== 1) return false;
 			const updatedFields = Object.fromEntries(updateFields);
 			Object.assign(this, updatedFields);
 			return {...updatedFields, [primaryKey]: fields[primaryKey]};
@@ -143,13 +173,13 @@ export default class model_base
 		}
 	}
 
-	async save(fields: Record<string, any> = {}): Promise<any>
+	async save(fields: Record<string, any> = {}, options: saveOptions = {}): Promise<any>
 	{
 		const values = this.getFieldValues(fields);
 		const primaryKey = this.getPrimaryKeyColumn();
-		return primaryKey && values[primaryKey]
-			? await this.update(values)
-			: await this.insert(values);
+		return !options.forceInsert && primaryKey && values[primaryKey]
+			? await this.updateRecord(values, options.where)
+			: await this.insertRecord(values);
 	}
 
 	async select(fields: string = '*', inner_join: any[] = [], where: string = '', order_by: string = '', limit: number = 0, group_by: string = ''): Promise<any>
@@ -198,5 +228,34 @@ export default class model_base
 	{
 		this.bindParams = [];
 		return this;
+	}
+
+	async beginTransaction(): Promise<boolean>
+	{
+		if (this.transactionId) return false;
+		this.transactionId = await database_pg.beginTransaction();
+		return true;
+	}
+
+	async rollBack(): Promise<boolean>
+	{
+		const transactionId = this.transactionId;
+		if (!transactionId) return false;
+		try {
+			return await database_pg.rollBack(transactionId);
+		} finally {
+			this.transactionId = undefined;
+		}
+	}
+
+	async commit(): Promise<boolean>
+	{
+		const transactionId = this.transactionId;
+		if (!transactionId) return false;
+		try {
+			return await database_pg.commit(transactionId);
+		} finally {
+			this.transactionId = undefined;
+		}
 	}
 }

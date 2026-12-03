@@ -71,7 +71,16 @@
 .user-guide-sidebar-link.selected { font-weight:700; }
 .user-guide-sidebar-link.unavailable { color:#747988; cursor:default; }
 .user-guide-sidebar-link small { color:#747988; font-size:10px; }
+.user-guide-sidebar-sections { display:grid; gap:12px; margin-top:7px; padding-top:12px; border-top:1px solid #30343f; }
+.user-guide-sidebar-group { display:grid; gap:2px; }
+.user-guide-sidebar-group-title { padding:3px 9px; color:#969baa; font-size:11px; font-weight:700; letter-spacing:.35px; }
+.user-guide-sidebar-section-link { display:block; padding:7px 9px 7px 17px; border-radius:7px; color:#cbd0dc; text-decoration:none; font-size:12px; line-height:1.35; }
+.user-guide-sidebar-section-link:hover,.user-guide-sidebar-section-link.selected { color:#c2b8ff; background:#29253f; }
+.user-guide-sidebar-section-link.selected { font-weight:700; }
 .user-guide-document { min-width:0; }
+.user-guide-document h2,.user-guide-document h3,.user-guide-document h4 { scroll-margin-top:20px; }
+.user-guide-document-section { scroll-margin-top:20px; }
+.user-guide-document-section+.user-guide-document-section { margin-top:24px; }
 .landing-page { max-width:1080px; margin:0 auto; }
 .landing-hero { padding:54px clamp(12px,4vw,52px) 60px; }
 .landing-hero h1 { margin:23px 0 18px; color:#edf0f7; font:800 clamp(39px,6vw,68px)/1.08 'Manrope',sans-serif; letter-spacing:-3.2px; }
@@ -564,4 +573,7 @@
   .user-guide-sidebar-label { display:none; }
   .user-guide-sidebar-link { justify-content:center; min-height:40px; padding:7px 5px; text-align:center; font-size:11px; }
   .user-guide-sidebar-link small { display:none; }
+  .user-guide-sidebar-sections { grid-column:1/-1; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:4px; padding-top:9px; }
+  .user-guide-sidebar-group-title { font-size:10px; }
+  .user-guide-sidebar-section-link { padding:6px 7px 6px 13px; font-size:11px; }
 }

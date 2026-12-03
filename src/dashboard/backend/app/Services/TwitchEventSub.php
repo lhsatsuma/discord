@@ -60,19 +60,6 @@ class TwitchEventSub
         return $result;
     }
 
-    /** @param list<string> $broadcasterIds @return list<string> */
-    public function channelUrlsForBroadcasterIds(array $broadcasterIds): array
-    {
-        if ($broadcasterIds === []) return [];
-        $query = implode('&', array_map(static fn (string $id): string => 'id='.rawurlencode($id), array_values(array_unique($broadcasterIds))));
-        $response = $this->http()->withHeaders($this->appHeaders())->get('https://api.twitch.tv/helix/users?'.$query)->throw()->json();
-        $urls = [];
-        foreach (($response['data'] ?? []) as $user) {
-            if (is_string($user['login'] ?? null)) $urls[] = 'https://www.twitch.tv/'.strtolower($user['login']);
-        }
-        return $urls;
-    }
-
     /** @return array{title: string, game_name: string, thumbnail_url: string, stream_id: string}|null */
     public function liveStreamDetails(string $broadcasterId): ?array
     {
