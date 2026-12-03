@@ -130,8 +130,10 @@ export default class InteractionCreate
             return;
         }
 
+        await interaction.deferReply();
+        const commandInteraction = this.withDeferredReply(interaction);
         try {
-            const result = await command.execute(interaction);
+            const result = await command.execute(commandInteraction);
             if (!result) {
                 throw new Error('Command failed!');
             }
@@ -142,19 +144,54 @@ export default class InteractionCreate
             const errorDetails = error instanceof Error ? error.stack ?? error.message : String(error);
             log.warning('Error executing command: ' + errorDetails);
             try {
-                if (interaction.deferred) {
-                    await interaction.editReply({
-                        content: lang.translate('globals', 'CMD_ERROR')
-                    });
-                } else if (!interaction.replied) {
-                    await interaction.reply({
-                        content: lang.translate('globals', 'CMD_ERROR'),
-                        flags: [MessageFlags.Ephemeral]
-                    });
-                }
+                await commandInteraction.reply({
+                    content: lang.translate('globals', 'CMD_ERROR'),
+                    flags: [MessageFlags.Ephemeral]
+                });
             } catch (responseError) {
                 log.warning(`Could not send command error response: ${responseError}`);
             }
         }
+    }
+
+    private withDeferredReply(interaction: ChatInputCommandInteraction): ChatInputCommandInteraction
+    {
+        let response: Awaited<ReturnType<ChatInputCommandInteraction['fetchReply']>> | null = null;
+        let originalDeleted = false;
+
+        return new Proxy(interaction, {
+            get(target, property) {
+                if (property === 'reply') {
+                    return async (options: Parameters<ChatInputCommandInteraction['reply']>[0]) => {
+                        response = await target.followUp(options);
+                        if (!originalDeleted) {
+                            try {
+                                await target.deleteReply();
+                                originalDeleted = true;
+                            } catch (error) {
+                                log.warning(`Could not remove deferred command response ${target.id}: ${error}`);
+                            }
+                        }
+                        return response;
+                    };
+                }
+                if (property === 'deferReply') {
+                    return async () => undefined;
+                }
+                if (property === 'editReply') {
+                    return async (options: Parameters<ChatInputCommandInteraction['editReply']>[0]) =>
+                        response ? response.edit(options) : target.editReply(options);
+                }
+                if (property === 'fetchReply') {
+                    return async () => response ?? target.fetchReply();
+                }
+                if (property === 'deleteReply') {
+                    return async () => response ? response.delete() : target.deleteReply();
+                }
+
+                const value = Reflect.get(target, property, target);
+                return typeof value === 'function' ? value.bind(target) : value;
+            },
+        });
     }
 }
