@@ -118,14 +118,11 @@ export default class model_trivia_members extends model_base
     {
         try {
             const serverMembers = new model_server_members();
-            const memberSaved = await serverMembers.insert({
+            const memberSaved = await serverMembers.save({
                 server: fields.server,
                 user_id: fields.user_id,
                 username: fields.username.slice(0, 255),
                 created_by: fields.user_id,
-            }, {
-                columns: ['server', 'user_id'],
-                updateColumns: ['username'],
             });
             if (!memberSaved) throw new Error('Could not save trivia player as a server member.');
             if (!await this.beginTransaction()) return false;

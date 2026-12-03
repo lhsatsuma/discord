@@ -64,7 +64,7 @@ export default class model_tic_tac_toe extends model_base
             if (!await new model_server_members().upsertMember(game.serverId, game.userId, game.username)) return false;
             if (!await this.beginTransaction()) return false;
 
-            const saved = await this.insert({
+            const saved = await this.save({
                 id: game.id,
                 created_by: game.userId,
                 server: game.serverId,
@@ -74,7 +74,7 @@ export default class model_tic_tac_toe extends model_base
                 win: null,
                 level: game.difficulty,
                 played_spots: JSON.stringify(game.board),
-            });
+            }, {forceInsert: true});
             if (!saved) {
                 await this.rollBack();
                 return false;
@@ -89,12 +89,12 @@ export default class model_tic_tac_toe extends model_base
 
     async updateGame(gameId: string, board: ticTacToeMark[], status: ticTacToeStatus, winnerId: string | null): Promise<boolean>
     {
-        const updated = await this.updateWhere({
+        const updated = await this.save({
             id: gameId,
             played_spots: JSON.stringify(board),
             status,
             win: winnerId,
-        }, 'id = $1', [gameId]);
+        });
         return updated !== false;
     }
 }

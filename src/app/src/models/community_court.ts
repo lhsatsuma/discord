@@ -88,6 +88,8 @@ export default class model_community_court extends model_base
 
     async open(server: string, accuserId: string, accuserName: string, accusedId: string, accusedName: string, accusation: string): Promise<CourtCase>
     {
+        let caseId: string | null = null;
+        let participantsCreated = false;
         try {
             if (!await new model_server_members().upsertMember(server, accuserId, accuserName)) {
                 throw new Error('Could not save court accuser as a server member.');
@@ -96,12 +98,13 @@ export default class model_community_court extends model_base
                 throw new Error('Could not save court accused as a server member.');
             }
             const id = uuidV7();
-            const inserted = await this.insert({
+            caseId = id;
+            const inserted = await this.save({
                 id,
                 server,
                 accusation: accusation.trim(),
                 created_by: accuserId,
-            });
+            }, {forceInsert: true});
             if (!inserted) throw new Error('Could not create court case.');
 
             const participants = new model_community_court_case_participants();
@@ -109,11 +112,18 @@ export default class model_community_court extends model_base
                 const participant = await participants.add(server, userId, id, role);
                 if (!participant) throw new Error('Could not save court case participant.');
             }
+            participantsCreated = true;
 
             const created = await this.getById(id);
             if (!created) throw new Error('Could not load the new court case.');
             return created;
         } catch (error) {
+            if (caseId && !participantsCreated) {
+                await this.save(
+                    {id: caseId, status: 'cancelled', closure_note: 'Case setup could not be completed.', closed_at: new Date()},
+                    {where: {sql: "status = 'awaiting_accusation'", values: []}}
+                );
+            }
             throw error;
         }
     }
@@ -132,10 +142,8 @@ export default class model_community_court extends model_base
 
     async saveMessage(id: string, channelId: string, messageId: string): Promise<void>
     {
-        await this.updateWhere(
+        await this.save(
             {id, channel_id: channelId, message_id: messageId},
-            'id = $1',
-            [id]
         );
     }
 
@@ -165,20 +173,20 @@ export default class model_community_court extends model_base
                 return null;
             }
 
-            const previousArguments = String(caseResult.rows[0].accusation_arguments ?? '').trim();
+            const existingArguments = caseResult.rows[0].accusation_arguments as string | null;
+            const previousArguments = String(existingArguments ?? '').trim();
             const combinedArguments = previousArguments
                 ? `${previousArguments}\n\n${argumentsText.trim()}`
                 : argumentsText.trim();
-            const updated = await this.updateWhere(
+            const updated = await this.save(
                 {
                     id: caseId,
                     accusation_arguments: combinedArguments,
                     status: caseResult.rows[0].status === 'awaiting_accusation' ? 'awaiting_defense' : caseResult.rows[0].status,
                 },
-                'id = $1',
-                [caseId]
+                {where: {sql: "status = $1 AND defense IS NULL AND accusation_arguments IS NOT DISTINCT FROM $2", values: [caseResult.rows[0].status, existingArguments]}}
             );
-            if (!updated) throw new Error('Could not update accusation arguments.');
+            if (!updated) return null;
 
             for (const item of evidenceItems) {
                 const inserted = await evidences.add(caseResult.rows[0].server, userId, caseId, item);
@@ -194,15 +202,14 @@ export default class model_community_court extends model_base
     {
         const isAccused = await new model_community_court_case_participants().hasRole(caseId, userId, 'accused');
         if (!isAccused) return null;
-        const updated = await this.updateWhere(
+        const updated = await this.save(
             {
                 id: caseId,
                 defense: statement.trim(),
                 status: 'voting',
                 voting_ends_at: new Date(Date.now() + voteHours * 60 * 60 * 1000),
             },
-            `id = $1 AND status = 'awaiting_defense' AND defense IS NULL AND accusation_arguments IS NOT NULL`,
-            [caseId]
+            {where: {sql: "status = 'awaiting_defense' AND defense IS NULL AND accusation_arguments IS NOT NULL", values: []}}
         );
         return updated ? this.getById(caseId) : null;
     }
@@ -211,10 +218,9 @@ export default class model_community_court extends model_base
     {
         const isAccused = await new model_community_court_case_participants().hasRole(caseId, userId, 'accused');
         if (!isAccused) return false;
-        const result = await this.updateWhere(
+        const result = await this.save(
             {id: caseId, status: 'declined', closed_at: new Date()},
-            `id = $1 AND status IN ('awaiting_accusation', 'awaiting_defense')`,
-            [caseId]
+            {where: {sql: "status IN ('awaiting_accusation', 'awaiting_defense')", values: []}}
         );
         return result !== false;
     }
@@ -264,19 +270,17 @@ export default class model_community_court extends model_base
 
     async abortVoting(caseId: string): Promise<void>
     {
-        await this.updateWhere(
+        await this.save(
             {id: caseId, status: 'awaiting_defense', voting_ends_at: null},
-            "id = $1 AND status = 'voting' AND message_id IS NULL",
-            [caseId]
+            {where: {sql: "status = 'voting' AND message_id IS NULL", values: []}}
         );
     }
 
     async cancel(caseId: string, status: 'closed' | 'cancelled' | 'declined', verdict: string | null = null, note: string | null = null): Promise<boolean>
     {
-        const result = await this.updateWhere(
+        const result = await this.save(
             {id: caseId, status, verdict, closure_note: note, closed_at: new Date()},
-            "id = $1 AND status IN ('awaiting_accusation', 'awaiting_defense', 'voting')",
-            [caseId]
+            {where: {sql: "status IN ('awaiting_accusation', 'awaiting_defense', 'voting')", values: []}}
         );
         return result !== false;
     }
@@ -300,12 +304,11 @@ export default class model_community_court extends model_base
                     ? 'guilty'
                     : 'tie';
 
-            const updated = await this.updateWhere(
+            const updated = await this.save(
                 {id: caseId, status: 'closed', verdict, closure_note: note, closed_at: new Date()},
-                'id = $1',
-                [caseId]
+                {where: {sql: "status = 'voting'", values: []}}
             );
-            if (!updated) throw new Error('Could not close the court case.');
+            if (!updated) return null;
             return this.getById(caseId);
         } catch (error) {
             throw error;
@@ -325,10 +328,9 @@ export default class model_community_court extends model_base
 
     async finishVoting(caseId: string, verdict: string): Promise<boolean>
     {
-        const result = await this.updateWhere(
+        const result = await this.save(
             {id: caseId, status: 'closed', verdict, closed_at: new Date()},
-            "id = $1 AND status = 'voting' AND voting_ends_at <= CURRENT_TIMESTAMP",
-            [caseId]
+            {where: {sql: "status = 'voting' AND voting_ends_at <= CURRENT_TIMESTAMP", values: []}}
         );
         return result !== false;
     }

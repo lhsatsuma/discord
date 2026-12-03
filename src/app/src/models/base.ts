@@ -25,6 +25,11 @@ import type {PoolClient} from 'pg';
 import database_pg from '#includes/database/database_pg.ts';
 import log from '#includes/log.ts';
 import type { fieldInterface } from '../interfaces/fieldInterface.ts';
+
+export type saveOptions = {
+	forceInsert?: boolean;
+	where?: {sql: string; values: any[]};
+};
 export default class model_base
 {
     table: string = '';
@@ -90,10 +95,7 @@ export default class model_base
 		return fields;
 	}
 
-    async insert(
-        fields: Record<string, any> = {},
-        onConflict?: {columns: string[]; updateColumns?: string[]; doNothing?: boolean}
-    ): Promise<any>
+	private async insertRecord(fields: Record<string, any>): Promise<any>
     {
         try{
 			fields = this.getFieldValues(fields);
@@ -105,24 +107,13 @@ export default class model_base
 			fields = await this.beforeInsert(fields);
 
 			const columns = Object.keys(fields);
+			if (!columns.length) {
+				log.warning(`Cannot insert into ${this.table}: no fields were provided.`);
+				return false;
+			}
 			const values = Object.values(fields);
 			let SQL = `INSERT INTO ${this.table} (${columns.join(', ')}) VALUES (${values.map((_, i) => `$${i + 1}`).join(', ')})`;
-			if (onConflict) {
-				const allowedColumns = new Set(Object.keys(this.fields));
-				if (onConflict.columns.some(column => !allowedColumns.has(column))) {
-					throw new Error(`Invalid conflict column for ${this.table}.`);
-				}
-				if (onConflict.doNothing) {
-					SQL += ` ON CONFLICT (${onConflict.columns.join(', ')}) DO NOTHING`;
-				} else if (onConflict.updateColumns?.length) {
-					if (onConflict.updateColumns.some(column => !allowedColumns.has(column))) {
-						throw new Error(`Invalid conflict update column for ${this.table}.`);
-					}
-					SQL += ` ON CONFLICT (${onConflict.columns.join(', ')}) DO UPDATE SET ${onConflict.updateColumns.map(column => `${column} = EXCLUDED.${column}`).join(', ')}, updated_at = CURRENT_TIMESTAMP`;
-				}
-			}
 			const result = await this.query(SQL, values);
-			if (onConflict?.doNothing && result.rowCount !== 1) return false;
             return fields;
         }catch(e){
             log.warning('Error on database: '+e);
@@ -137,7 +128,7 @@ export default class model_base
 		return fields;
 	}
 
-	async update(fields: Record<string, any> = {}): Promise<any>
+	private async updateRecord(fields: Record<string, any>, where?: saveOptions['where']): Promise<any>
 	{
 		try{
 			fields = this.getFieldValues(fields);
@@ -162,11 +153,20 @@ export default class model_base
 				...updateFields.map(([column], index) => `${column} = $${index + 1}`),
 				`updated_at = $${params.length}`
 			].join(', ');
+			const primaryKeyParam = params.length + 1;
 			params.push(fields[primaryKey]);
-			await this.query(
-				`UPDATE ${this.table} SET ${setClause} WHERE ${primaryKey} = $${params.length}`,
+			let whereClause = `${primaryKey} = $${primaryKeyParam}`;
+			if (where) {
+				const whereOffset = params.length;
+				const adjustedWhere = where.sql.replace(/\$(\d+)/g, (_match, index: string) => `$${Number(index) + whereOffset}`);
+				whereClause += ` AND (${adjustedWhere})`;
+				params.push(...where.values);
+			}
+			const result = await this.query(
+				`UPDATE ${this.table} SET ${setClause} WHERE ${whereClause}`,
 				params
 			);
+			if (result.rowCount !== 1) return false;
 			const updatedFields = Object.fromEntries(updateFields);
 			Object.assign(this, updatedFields);
 			return {...updatedFields, [primaryKey]: fields[primaryKey]};
@@ -176,48 +176,13 @@ export default class model_base
 		}
 	}
 
-	async updateWhere(fields: Record<string, any>, where: string, whereValues: any[]): Promise<any>
-	{
-		try {
-			fields = this.getFieldValues(fields);
-			const primaryKey = this.getPrimaryKeyColumn();
-			if (!primaryKey || !fields[primaryKey]) {
-				log.warning(`Cannot update ${this.table}: primary key is missing.`);
-				return false;
-			}
-
-			const updateFields = Object.entries(fields).filter(
-				([column]) => column !== primaryKey && column !== 'updated_at' && column !== 'created_by'
-			);
-			if (!updateFields.length) return false;
-
-			const params = updateFields.map(([, value]) => value);
-			params.push(new Date().toUTCString());
-			const whereOffset = params.length;
-			const adjustedWhere = where.replace(/\$(\d+)/g, (_match, index: string) => `$${Number(index) + whereOffset}`);
-			params.push(...whereValues);
-			const setClause = [
-				...updateFields.map(([column], index) => `${column} = $${index + 1}`),
-				`updated_at = $${whereOffset}`
-			].join(', ');
-			const result = await this.query(
-				`UPDATE ${this.table} SET ${setClause} WHERE ${adjustedWhere}`,
-				params
-			);
-			return result.rowCount === 1 ? {...Object.fromEntries(updateFields), [primaryKey]: fields[primaryKey]} : false;
-		} catch (error) {
-			log.warning(`Error updating ${this.table}: ${error}`);
-			return false;
-		}
-	}
-
-	async save(fields: Record<string, any> = {}): Promise<any>
+	async save(fields: Record<string, any> = {}, options: saveOptions = {}): Promise<any>
 	{
 		const values = this.getFieldValues(fields);
 		const primaryKey = this.getPrimaryKeyColumn();
-		return primaryKey && values[primaryKey]
-			? await this.update(values)
-			: await this.insert(values);
+		return !options.forceInsert && primaryKey && values[primaryKey]
+			? await this.updateRecord(values, options.where)
+			: await this.insertRecord(values);
 	}
 
 	async select(fields: string = '*', inner_join: any[] = [], where: string = '', order_by: string = '', limit: number = 0, group_by: string = ''): Promise<any>

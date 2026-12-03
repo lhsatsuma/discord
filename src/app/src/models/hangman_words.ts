@@ -79,17 +79,14 @@ export default class model_hangman_words extends model_base
             const serverMembers = new model_server_members();
             if (!await hangmanMembers.beginTransaction()) return false;
             for (const player of players) {
-                const memberSaved = await serverMembers.insert({
+                const memberSaved = await serverMembers.save({
                     server: serverId,
                     user_id: player.userId,
                     username: player.username.slice(0, 255),
                     created_by: player.userId,
-                }, {
-                    columns: ['server', 'user_id'],
-                    updateColumns: ['username'],
                 });
                 if (!memberSaved) throw new Error(`Could not save server member ${player.userId}.`);
-                const resultSaved = await hangmanMembers.insert({
+                const resultSaved = await hangmanMembers.save({
                     created_by: player.userId,
                     word: wordId,
                     server: serverId,

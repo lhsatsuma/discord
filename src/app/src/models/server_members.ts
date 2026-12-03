@@ -22,7 +22,6 @@
 
 import log from '#includes/log.ts';
 import model_base from '#models/base.ts';
-import {v7 as uuidV7} from 'uuid';
 import { fieldTypeInterface } from '../interfaces/fieldInterface.ts';
 import type { fieldInterface } from '../interfaces/fieldInterface.ts';
 
@@ -96,17 +95,21 @@ export default class model_server_members extends model_base
 
     async upsertMember(server: string, userId: string, username: string): Promise<boolean>
     {
-        const result = await this.insert({
-            id: uuidV7(),
+        let existing = await this.selectActive({server, user_id: userId});
+        if (existing === false) return false;
+        const fields = {
+            ...(existing ? {id: existing.id} : {}),
             server,
             user_id: userId,
             username: username.slice(0, 255),
             created_by: userId,
-        }, {
-            columns: ['server', 'user_id'],
-            updateColumns: ['username'],
-        });
-        return result !== false;
+        };
+        if (await this.save(fields)) return true;
+
+        // A concurrent insert may have created this member after the initial lookup.
+        existing = await this.selectActive({server, user_id: userId});
+        if (!existing) return false;
+        return await this.save({...fields, id: existing.id}) !== false;
     }
 
     async getUsernamesByIds(server: string, userIds: string[]): Promise<Record<string, string>>

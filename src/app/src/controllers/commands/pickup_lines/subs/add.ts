@@ -51,7 +51,7 @@ export default class pickup_lines_add extends appSubCommandBase
     {
         let content = interaction.options.getString('content');
 
-        let result = await model_pickup_lines.insert({
+        let result = await model_pickup_lines.save({
             locale: lang.locale,
             server: interaction.guildId,
             content: content,

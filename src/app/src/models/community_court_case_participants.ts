@@ -20,7 +20,6 @@
  * SOFTWARE.
  */
 
-import {v7 as uuidV7} from 'uuid';
 import model_base from '#models/base.ts';
 import {fieldTypeInterface} from '../interfaces/fieldInterface.ts';
 import type {fieldInterface} from '../interfaces/fieldInterface.ts';
@@ -46,8 +45,7 @@ export default class model_community_court_case_participants extends model_base
 
     async add(server: string, userId: string, caseId: string, role: CourtParticipantRole): Promise<boolean>
     {
-        return await this.insert({
-            id: uuidV7(),
+        return await this.save({
             server,
             user_id: userId,
             case_id: caseId,

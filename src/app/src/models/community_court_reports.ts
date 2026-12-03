@@ -20,7 +20,6 @@
  * SOFTWARE.
  */
 
-import {v7 as uuidV7} from 'uuid';
 import model_base from '#models/base.ts';
 import {fieldTypeInterface} from '../interfaces/fieldInterface.ts';
 import type {fieldInterface} from '../interfaces/fieldInterface.ts';
@@ -43,16 +42,12 @@ export default class model_community_court_reports extends model_base
 
     async add(server: string, userId: string, caseId: string, reason: string): Promise<boolean>
     {
-        return await this.insert({
-            id: uuidV7(),
+        return await this.save({
             server,
             user_id: userId,
             case_id: caseId,
             reason: reason.trim(),
             created_by: userId,
-        }, {
-            columns: ['case_id', 'user_id'],
-            doNothing: true,
         }) !== false;
     }
 
