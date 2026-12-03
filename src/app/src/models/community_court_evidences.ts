@@ -58,12 +58,11 @@ export default class model_community_court_evidences extends model_base
 
     async listForCase(caseId: string): Promise<CourtEvidence[]>
     {
-        const result = await this.selectFrom(
-            this.table,
-            this.fields,
+        this.bind(caseId);
+        const result = await this.select(
             'kind, content, user_id AS added_by, created_at AS added_at',
+            [],
             'case_id = $1',
-            [caseId],
             'created_at, id'
         );
         return result.rows as CourtEvidence[];
@@ -71,13 +70,12 @@ export default class model_community_court_evidences extends model_base
 
     async countForCase(caseId: string): Promise<{text_link_count: number; image_count: number}>
     {
-        const result = await this.selectFrom(
-            this.table,
-            this.fields,
+        this.bind(caseId);
+        const result = await this.select(
             `count(*) FILTER (WHERE kind IN ('text', 'link'))::int AS text_link_count,
              count(*) FILTER (WHERE kind = 'image')::int AS image_count`,
-            'case_id = $1',
-            [caseId]
+            [],
+            'case_id = $1'
         );
         return {
             text_link_count: Number(result.rows[0]?.text_link_count ?? 0),

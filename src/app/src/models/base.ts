@@ -63,62 +63,6 @@ export default class model_base
 		return fields;
 	}
 
-	async withTable<T>(table: string, fields: Record<string, fieldInterface>, operation: () => Promise<T>): Promise<T>
-	{
-		const previousTable = this.table;
-		const previousFields = this.fields;
-		this.table = table;
-		this.fields = fields;
-		try {
-			return await operation();
-		} finally {
-			this.table = previousTable;
-			this.fields = previousFields;
-		}
-	}
-
-	async withTransactionFrom<T>(source: model_base, operation: () => Promise<T>): Promise<T>
-	{
-		if (!source.transactionClient) return operation();
-		if (this.transactionClient) throw new Error(`A transaction is already active for ${this.table}.`);
-
-		this.transactionClient = source.transactionClient;
-		try {
-			return await operation();
-		} finally {
-			this.transactionClient = undefined;
-		}
-	}
-
-	async selectFrom(
-		table: string,
-		fields: Record<string, fieldInterface>,
-		columns: string = '*',
-		where: string = '',
-		values: any[] = [],
-		orderBy: string = '',
-		limit: number = 0,
-		groupBy: string = ''
-	): Promise<any>
-	{
-		return this.withTable(table, fields, () => {
-			this.resetBind();
-			values.forEach(value => this.bind(value));
-			return this.select(columns, [], where, orderBy, limit, groupBy);
-		});
-	}
-
-	async updateFrom(
-		table: string,
-		fields: Record<string, fieldInterface>,
-		values: Record<string, any>,
-		where: string,
-		whereValues: any[]
-	): Promise<any>
-	{
-		return this.withTable(table, fields, () => this.updateWhere(values, where, whereValues));
-	}
-
     async query(SQL: string, params: any[])
     {
 		this.resetBind();

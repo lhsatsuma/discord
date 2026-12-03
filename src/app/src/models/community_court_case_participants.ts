@@ -58,12 +58,11 @@ export default class model_community_court_case_participants extends model_base
 
     async listForCase(caseId: string): Promise<CourtParticipant[]>
     {
-        const result = await this.selectFrom(
-            this.table,
-            this.fields,
+        this.bind(caseId);
+        const result = await this.select(
             'user_id, role',
+            [],
             'case_id = $1',
-            [caseId],
             'role'
         );
         return result.rows as CourtParticipant[];
@@ -71,12 +70,12 @@ export default class model_community_court_case_participants extends model_base
 
     async hasParticipant(caseId: string, userId: string): Promise<boolean>
     {
-        const result = await this.selectFrom(
-            this.table,
-            this.fields,
+        this.bind(caseId);
+        this.bind(userId);
+        const result = await this.select(
             '1',
+            [],
             'case_id = $1 AND user_id = $2',
-            [caseId, userId],
             '',
             1
         );
@@ -85,12 +84,13 @@ export default class model_community_court_case_participants extends model_base
 
     async hasRole(caseId: string, userId: string, role: CourtParticipantRole): Promise<boolean>
     {
-        const result = await this.selectFrom(
-            this.table,
-            this.fields,
+        this.bind(caseId);
+        this.bind(userId);
+        this.bind(role);
+        const result = await this.select(
             '1',
+            [],
             'case_id = $1 AND user_id = $2 AND role = $3',
-            [caseId, userId, role],
             '',
             1
         );

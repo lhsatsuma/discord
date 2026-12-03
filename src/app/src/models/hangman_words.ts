@@ -20,11 +20,10 @@
  * SOFTWARE.
  */
 
-import {v7 as uuidV7} from 'uuid';
-import type {PoolClient} from 'pg';
-import database_pg from '#includes/database/database_pg.ts';
 import log from '#includes/log.ts';
 import model_base from '#models/base.ts';
+import model_server_members from '#models/server_members.ts';
+import model_hangman_members from '#models/hangman_members.ts';
 
 export interface hangmanWordRecord
 {
@@ -75,47 +74,36 @@ export default class model_hangman_words extends model_base
 
     async recordResults(serverId: string, wordId: string, players: hangmanPlayerResult[]): Promise<boolean>
     {
-        let client: PoolClient;
+        const hangmanMembers = new model_hangman_members();
         try {
-            client = await database_pg.createPool().connect();
-        } catch (error) {
-            log.warning(`Could not connect to save hangman results for server ${serverId}: ${error}`);
-            return false;
-        }
-        try {
-            await client.query('BEGIN');
+            const serverMembers = new model_server_members();
+            if (!await hangmanMembers.beginTransaction()) return false;
             for (const player of players) {
-                await this.ensureServerMember(client, serverId, player.userId, player.username);
-                await client.query(
-                    `INSERT INTO hangman_members
-                        (id, created_at, updated_at, created_by, word, server, user_id, total_guessed, points)
-                     VALUES ($1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, $2, $3, $4, $5, $6, $7)`,
-                    [uuidV7(), player.userId, wordId, serverId, player.userId, player.totalGuessed, player.points]
-                );
+                const memberSaved = await serverMembers.insert({
+                    server: serverId,
+                    user_id: player.userId,
+                    username: player.username.slice(0, 255),
+                    created_by: player.userId,
+                }, {
+                    columns: ['server', 'user_id'],
+                    updateColumns: ['username'],
+                });
+                if (!memberSaved) throw new Error(`Could not save server member ${player.userId}.`);
+                const resultSaved = await hangmanMembers.insert({
+                    created_by: player.userId,
+                    word: wordId,
+                    server: serverId,
+                    user_id: player.userId,
+                    total_guessed: player.totalGuessed,
+                    points: player.points,
+                });
+                if (!resultSaved) throw new Error(`Could not save Hangman result for ${player.userId}.`);
             }
-            await client.query('COMMIT');
-            return true;
+            return await hangmanMembers.commit();
         } catch (error) {
-            try {
-                await client.query('ROLLBACK');
-            } catch (rollbackError) {
-                log.warning(`Could not roll back hangman results: ${rollbackError}`);
-            }
+            await hangmanMembers.rollBack().catch(() => false);
             log.warning(`Could not save hangman results for server ${serverId}: ${error}`);
             return false;
-        } finally {
-            client.release();
         }
-    }
-
-    private async ensureServerMember(client: PoolClient, serverId: string, userId: string, username: string): Promise<void>
-    {
-        await client.query(
-            `INSERT INTO server_members (id, created_at, updated_at, created_by, server, user_id, username)
-             VALUES ($1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'SYSTEM', $2, $3, $4)
-             ON CONFLICT (server, user_id) DO UPDATE
-             SET username = EXCLUDED.username, updated_at = CURRENT_TIMESTAMP`,
-            [uuidV7(), serverId, userId, username]
-        );
     }
 }

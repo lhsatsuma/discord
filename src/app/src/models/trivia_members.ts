@@ -21,12 +21,11 @@
  */
 
 import {v7 as uuidV7} from 'uuid';
-import type {PoolClient} from 'pg';
 import redisCache from '#includes/cache/redis_cache.ts';
 import config from '#includes/config.ts';
-import database_pg from '#includes/database/database_pg.ts';
 import log from '#includes/log.ts';
 import model_base from '#models/base.ts';
+import model_server_members from '#models/server_members.ts';
 import {TRIVIA_QUESTION_TIMER_SECONDS} from '#includes/triviaConfig.ts';
 
 export interface triviaAlternativeRecord
@@ -85,26 +84,21 @@ export default class model_trivia_members extends model_base
             try {
                 const result = await this.query(
                     `SELECT member.user_id,
-                            COALESCE(server_member.username, member.user_id) AS username,
                             SUM(member.points)::numeric AS points
                      FROM ${this.table} AS member
-                     LEFT JOIN server_members AS server_member
-                       ON server_member.server = member.server
-                      AND server_member.user_id = member.user_id
                      WHERE member.server = $1 AND member.answered = true
-                     GROUP BY member.user_id, server_member.username
+                     GROUP BY member.user_id
                      HAVING SUM(member.points) > 0
-                     ORDER BY SUM(member.points) DESC, username ASC, member.user_id ASC
-                     LIMIT $2`,
-                    [serverId, limit]
+                     ORDER BY SUM(member.points) DESC, member.user_id ASC`,
+                    [serverId]
                 );
 
-                return (result.rows as Array<Omit<triviaRankRecord, 'points'> & {points: string | number}>)
-                    .map(row => ({
-                        user_id: row.user_id,
-                        username: row.username,
-                        points: Number(row.points),
-                    }));
+                const scores = result.rows as Array<{user_id: string; points: string | number}>;
+                const usernames = await new model_server_members().getUsernamesByIds(serverId, scores.map(row => row.user_id));
+                return scores
+                    .map(row => ({user_id: row.user_id, username: usernames[row.user_id] ?? row.user_id, points: Number(row.points)}))
+                    .sort((left, right) => right.points - left.points || left.username.localeCompare(right.username) || left.user_id.localeCompare(right.user_id))
+                    .slice(0, limit);
             } catch (error) {
                 log.warning(`Error loading trivia leaderboard for server ${serverId}: ${error}`);
                 return false;
@@ -122,17 +116,25 @@ export default class model_trivia_members extends model_base
         dailyLimit: number;
     }): Promise<triviaStartResult>
     {
-        const client = await database_pg.createPool().connect();
         try {
-            await client.query('BEGIN');
-            await client.query(
+            const serverMembers = new model_server_members();
+            const memberSaved = await serverMembers.insert({
+                server: fields.server,
+                user_id: fields.user_id,
+                username: fields.username.slice(0, 255),
+                created_by: fields.user_id,
+            }, {
+                columns: ['server', 'user_id'],
+                updateColumns: ['username'],
+            });
+            if (!memberSaved) throw new Error('Could not save trivia player as a server member.');
+            if (!await this.beginTransaction()) return false;
+            await this.query(
                 'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
                 [`trivia:${fields.server}:${fields.user_id}`]
             );
 
-            await this.ensureServerMember(client, fields.server, fields.user_id, fields.username);
-
-            const usageResult = await client.query(
+            const usageResult = await this.query(
                 `SELECT
                     COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE)::int AS daily_count,
                     COUNT(*) FILTER (
@@ -147,15 +149,15 @@ export default class model_trivia_members extends model_base
             const usage = usageResult.rows[0] as {daily_count: number; active_count: number};
 
             if (usage.daily_count >= fields.dailyLimit) {
-                await client.query('COMMIT');
+                await this.commit();
                 return {status: 'daily_limit'};
             }
             if (usage.active_count > 0) {
-                await client.query('COMMIT');
+                await this.commit();
                 return {status: 'active_question'};
             }
 
-            const freshDifficulties = await client.query(
+            const freshDifficulties = await this.query(
                 `SELECT q.difficulty::int AS difficulty
                  FROM trivia_questions AS q
                  INNER JOIN games_categorys AS c ON c.id = q.category
@@ -176,12 +178,12 @@ export default class model_trivia_members extends model_base
             const availableDifficulties = freshDifficulties.rows.map(row => Number(row.difficulty));
 
             if (availableDifficulties.length && !availableDifficulties.includes(fields.difficulty)) {
-                await client.query('COMMIT');
+                await this.commit();
                 return {status: 'difficulty_unavailable', availableDifficulties};
             }
 
             const questionResult = availableDifficulties.length
-                ? await client.query(
+                ? await this.query(
                     `SELECT q.id, q.question, q.explanation, q.category, q.difficulty, c.description AS category_name
                      FROM trivia_questions AS q
                      INNER JOIN games_categorys AS c ON c.id = q.category
@@ -200,7 +202,7 @@ export default class model_trivia_members extends model_base
                      LIMIT 1`,
                     [fields.locale, fields.difficulty, fields.categoryIds, fields.server, fields.user_id]
                 )
-                : await client.query(
+                : await this.query(
                     `SELECT q.id, q.question, q.explanation, q.category, q.difficulty, c.description AS category_name
                      FROM trivia_questions AS q
                      INNER JOIN games_categorys AS c ON c.id = q.category
@@ -219,19 +221,19 @@ export default class model_trivia_members extends model_base
             } | undefined;
 
             if (!selected) {
-                await client.query('COMMIT');
+                await this.commit();
                 return {status: 'no_questions'};
             }
 
             const progressId = uuidV7();
-            await client.query(
+            await this.query(
                 `INSERT INTO ${this.table}
                     (id, created_at, updated_at, created_by, question, answer, server, user_id, correct_answer, answered, seconds_spent, points)
                  VALUES ($1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'SYSTEM', $2, NULL, $3, $4, false, false, NULL, 0)`,
                 [progressId, selected.id, fields.server, fields.user_id]
             );
 
-            const alternativesResult = await client.query(
+            const alternativesResult = await this.query(
                 `SELECT id, description, correct_answer
                  FROM trivia_alternatives
                  WHERE question = $1
@@ -242,7 +244,7 @@ export default class model_trivia_members extends model_base
                 throw new Error(`Trivia question ${selected.id} has no alternatives.`);
             }
 
-            await client.query('COMMIT');
+            await this.commit();
             return {
                 status: 'started',
                 question: {
@@ -256,15 +258,9 @@ export default class model_trivia_members extends model_base
                 }
             };
         } catch (error) {
-            try {
-                await client.query('ROLLBACK');
-            } catch (rollbackError) {
-                log.warning(`Could not roll back trivia question transaction: ${rollbackError}`);
-            }
+            await this.rollBack().catch(rollbackError => log.warning(`Could not roll back trivia question transaction: ${rollbackError}`));
             log.warning(`Error starting trivia question for ${fields.server}/${fields.user_id}: ${error}`);
             return false;
-        } finally {
-            client.release();
         }
     }
 
@@ -330,14 +326,4 @@ export default class model_trivia_members extends model_base
         }
     }
 
-    private async ensureServerMember(client: PoolClient, server: string, userId: string, username: string): Promise<void>
-    {
-        await client.query(
-            `INSERT INTO server_members (id, created_at, updated_at, created_by, server, user_id, username)
-             VALUES ($1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'SYSTEM', $2, $3, $4)
-             ON CONFLICT (server, user_id) DO UPDATE
-             SET username = EXCLUDED.username, updated_at = CURRENT_TIMESTAMP`,
-            [uuidV7(), server, userId, username]
-        );
-    }
 }

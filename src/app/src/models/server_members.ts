@@ -109,6 +109,22 @@ export default class model_server_members extends model_base
         return result !== false;
     }
 
+    async getUsernamesByIds(server: string, userIds: string[]): Promise<Record<string, string>>
+    {
+        if (!userIds.length) return {};
+
+        this.bind(server);
+        this.bind(userIds);
+        const result = await this.select(
+            'user_id, username',
+            [],
+            `server = $1 AND user_id = ANY($2::text[])`
+        );
+        return Object.fromEntries(result.rows
+            .filter((row: {user_id: string; username: string | null}) => typeof row.username === 'string' && row.username.length > 0)
+            .map((row: {user_id: string; username: string}) => [row.user_id, row.username]));
+    }
+
     async selectActive(fields: serverMemberFilter): Promise<this | null | false>
     {
         this.resetFields();
