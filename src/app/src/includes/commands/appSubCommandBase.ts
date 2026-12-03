@@ -33,6 +33,8 @@ export default class appSubCommandBase implements appSubCommandInterface
     parentName: string = '';
     name: string = '';
     cooldown = 0;
+    deferBeforeExecute = true;
+    deferEphemeral = false;
     inactive = false;
     commandLocaleName: string = '';
     fullCommandLocaleName: string = '';

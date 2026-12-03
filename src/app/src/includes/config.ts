@@ -43,6 +43,7 @@ class config
 
     LOG_DIR: string = 'logs/';
     LOG_LEVEL: string = 'debug';
+    LOG_QUERY: boolean = false;
 
     IMGUR_CLIENT_ID: string | undefined;
     IMGUR_CLIENT_SECRET: string | undefined;
@@ -89,6 +90,9 @@ class config
 
         this.LOG_DIR = process.env.LOG_DIR ?? 'logs/';
         this.LOG_LEVEL = process.env.LOG_LEVEL ?? 'debug';
+        this.LOG_QUERY = process.env.LOG_QUERY === undefined
+            ? false
+            : process.env.LOG_QUERY.toLowerCase() === 'true';
 
         this.IMGUR_CLIENT_ID = process.env.IMGUR_CLIENT_ID;
         this.IMGUR_CLIENT_SECRET = process.env.IMGUR_CLIENT_SECRET;

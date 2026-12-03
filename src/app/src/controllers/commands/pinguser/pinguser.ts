@@ -29,6 +29,7 @@ export default class pinguser extends appCommandBase
 {
     name = 'pinguser';
     cooldown = 30;
+    deferEphemeral = true;
     async build()
     {
         this.builded = new SlashCommandBuilder();
@@ -55,7 +56,7 @@ export default class pinguser extends appCommandBase
     {
         const target = interaction.options.getUser('target');
 		const times = interaction.options.getInteger('times') ?? 0;
-		interaction.reply({
+		await interaction.reply({
 			content: lang.translate(this.name, `CMD_${this.name.toUpperCase()}_SUCCESS`),
 			flags: [MessageFlags.Ephemeral],
 		});

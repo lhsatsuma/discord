@@ -21,6 +21,7 @@
  */
 
 import model_base from '#models/base.ts';
+import type {saveOptions} from '#models/base.ts';
 import { DEFAULT_LOCALE, isLocaleCode, type LocaleCode } from '#includes/lang.ts';
 import redisCache from '#includes/cache/redis_cache.ts';
 import log from '#includes/log.ts';
@@ -109,6 +110,7 @@ export default class model_servers extends model_base
     async syncJoinedGuilds(guilds: Array<{id: string; name: string}>): Promise<boolean>
     {
         try {
+            if (!await this.beginTransaction()) return false;
             const guildIds = guilds.map(guild => guild.id);
             await this.query(
                 `UPDATE ${this.table}
@@ -125,8 +127,9 @@ export default class model_servers extends model_base
                     [guild.id, guild.name]
                 );
             }
-            return true;
+            return await this.commit();
         } catch (error) {
+            await this.rollBack().catch(() => false);
             log.warning(`Could not synchronize bot guild membership: ${error}`);
             return false;
         }
@@ -135,10 +138,11 @@ export default class model_servers extends model_base
     async setServerActive(serverId: string, active: boolean): Promise<boolean>
     {
         try {
-            await this.query(
+            const result = await this.query(
                 `UPDATE ${this.table} SET active = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
                 [serverId, active]
             );
+            if (result.rowCount !== 1) return false;
             await this.invalidateSettingsCache(serverId);
             return true;
         } catch (error) {
@@ -149,6 +153,7 @@ export default class model_servers extends model_base
 
     async selectActive(fields: { id: string }): Promise<this | null | false>
     {
+        this.resetFields();
         try{
             const res = await this.select(
                 Object.keys(this.fields).join(', '),
@@ -300,9 +305,9 @@ export default class model_servers extends model_base
         await redisCache.delete(serverSettingsCacheKey(serverId));
     }
 
-    async save(fields: Record<string, unknown> = {}): Promise<any>
+    async save(fields: Record<string, unknown> = {}, options: saveOptions = {}): Promise<any>
     {
-        const saved = await super.save(fields);
+        const saved = await super.save(fields, options);
         const serverId = typeof fields.id === 'string' ? fields.id : this.id;
         if (saved !== false && serverId) {
             await this.invalidateSettingsCache(serverId);

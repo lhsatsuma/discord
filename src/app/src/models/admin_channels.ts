@@ -119,22 +119,4 @@ export default class model_admin_channels extends model_base
     {
         await new model_servers().invalidateSettingsCache(serverId);
     }
-
-    async removeActive(fields: adminChannelFilter): Promise<boolean>
-    {
-        try {
-            const result = await this.query(
-                `DELETE FROM ${this.table} WHERE server = $1 AND channel_id = $2`,
-                [fields.server, fields.channel_id]
-            );
-            const removed = (result.rowCount ?? 0) > 0;
-            if (removed && fields.server) {
-                await this.invalidateCache(fields.server);
-            }
-            return removed;
-        } catch (error) {
-            log.warning(`Error removing admin channel: ${error}`);
-            return false;
-        }
-    }
 }

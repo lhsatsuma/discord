@@ -26,6 +26,7 @@ import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 import modal_jokes_add from '#modals/jokes/add.ts';
 export default class jokes_add extends appSubCommandBase
 {
+    deferBeforeExecute = false;
     cooldown = 3;
     parentName = 'jokes';
     name = 'add';

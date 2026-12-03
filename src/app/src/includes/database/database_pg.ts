@@ -20,7 +20,7 @@
  * SOFTWARE.
  */
 
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import log from '#includes/log.ts';
 import config from '#includes/config.ts';
 
@@ -32,6 +32,7 @@ class database_pg
 	db_name: string;
 	db_port: number;
 	pool?: Pool;
+	private transactionClients = new Map<symbol, PoolClient>();
 
 	constructor()
 	{
@@ -73,16 +74,69 @@ class database_pg
 		}
 	}
 
-	async query(text: string, params?: any[])
+	async query(text: string, params?: any[], transactionId?: symbol)
 	{
+		if(config.LOG_QUERY){
+			log.debug('[SQL][QUERY] '+text);
+			if(params){
+				log.debug('[SQL][PARAM] '+JSON.stringify(params));
+			}
+		}
 		const startedAt = performance.now();
-		const res = await this.createPool().query(text, params);
+		const transactionClient = transactionId ? this.transactionClients.get(transactionId) : undefined;
+		if (transactionId && !transactionClient) {
+			throw new Error('Database transaction is no longer active.');
+		}
+		const res = transactionClient
+			? await transactionClient.query(text, params)
+			: await this.createPool().query(text, params);
 		const durationMs = performance.now() - startedAt;
 		if (durationMs >= 1000) {
 			const querySummary = text.replace(/\s+/g, ' ').trim().slice(0, 240);
 			log.warning(`[DataBase] Slow query (${durationMs.toFixed(0)}ms, ${res.rowCount ?? 0} rows): ${querySummary}`);
 		}
 		return res;
+	}
+
+	async beginTransaction(): Promise<symbol>
+	{
+		const client = await this.createPool().connect();
+		const transactionId = Symbol('database transaction');
+		this.transactionClients.set(transactionId, client);
+		try {
+			await this.query('BEGIN', [], transactionId);
+			return transactionId;
+		} catch (error) {
+			this.transactionClients.delete(transactionId);
+			client.release();
+			throw error;
+		}
+	}
+
+	async rollBack(transactionId: symbol): Promise<boolean>
+	{
+		const client = this.transactionClients.get(transactionId);
+		if (!client) return false;
+		try {
+			await this.query('ROLLBACK', [], transactionId);
+			return true;
+		} finally {
+			this.transactionClients.delete(transactionId);
+			client.release();
+		}
+	}
+
+	async commit(transactionId: symbol): Promise<boolean>
+	{
+		const client = this.transactionClients.get(transactionId);
+		if (!client) return false;
+		try {
+			await this.query('COMMIT', [], transactionId);
+			return true;
+		} finally {
+			this.transactionClients.delete(transactionId);
+			client.release();
+		}
 	}
 }
 

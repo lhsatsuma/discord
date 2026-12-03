@@ -54,9 +54,7 @@ export default class GuildCreate
             serverClass.id = guild.id;
             serverClass.name = guild.name;
             serverClass.active = true;
-            const saved = selected
-                ? await serverClass.save()
-                : await serverClass.insert();
+            const saved = await serverClass.save({}, {forceInsert: !selected});
             if (!saved) {
                 log.err(`Error saving server ${guild.id}`);
                 return;

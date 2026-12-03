@@ -74,7 +74,7 @@ export default class modal_jokes_add extends appModalBase
         const imageUrl = candidateUrl ? directImageUrl(candidateUrl) : null;
 
         let jokeClass = new model_jokes();
-        let result = await jokeClass.insert({
+        let result = await jokeClass.save({
             locale: lang.locale,
             server: interaction.guildId,
             content: content,

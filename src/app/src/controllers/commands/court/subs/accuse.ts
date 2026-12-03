@@ -28,6 +28,7 @@ import {refreshTrial} from '#commands/court/courtHelpers.ts';
 
 export default class court_accuse extends appSubCommandBase
 {
+    deferEphemeral = true;
     parentName = 'court';
     name = 'accuse';
 
@@ -38,13 +39,13 @@ export default class court_accuse extends appSubCommandBase
             .setDescription(lang.translate(this.parentName, 'SUBCMD_ACCUSE_DESCRIPTION'))
             .addIntegerOption(option => option.setName('case').setDescription(lang.translate(this.parentName, 'SUBCMD_CASE_OPTION')).setMinValue(1).setRequired(true))
             .addStringOption(option => option.setName('arguments').setDescription(lang.translate(this.parentName, 'SUBCMD_ACCUSE_OPTION_ARGUMENTS')).setMaxLength(1000).setRequired(true));
-        for (let index = 1; index <= 4; index++) {
+        for (let index = 1; index <= 2; index++) {
             builder.addStringOption(option => option
                 .setName(`evidence${index}`)
                 .setDescription(lang.translate(this.parentName, 'SUBCMD_ACCUSE_OPTION_EVIDENCE'))
                 .setMaxLength(1000));
         }
-        for (let index = 1; index <= 4; index++) {
+        for (let index = 1; index <= 2; index++) {
             builder.addAttachmentOption(option => option
                 .setName(`image${index}`)
                 .setDescription(lang.translate(this.parentName, 'SUBCMD_ACCUSE_OPTION_IMAGE')));
@@ -58,7 +59,7 @@ export default class court_accuse extends appSubCommandBase
         const caseNumber = interaction.options.getInteger('case', true);
         const argumentsText = interaction.options.getString('arguments', true);
         const evidence: CourtEvidenceInput[] = [];
-        for (let index = 1; index <= 4; index++) {
+        for (let index = 1; index <= 2; index++) {
             const value = interaction.options.getString(`evidence${index}`)?.trim();
             if (!value) continue;
             if (/^https?:\/\//i.test(value)) {
@@ -74,7 +75,7 @@ export default class court_accuse extends appSubCommandBase
                 evidence.push({kind: 'text', content: value});
             }
         }
-        for (let index = 1; index <= 4; index++) {
+        for (let index = 1; index <= 2; index++) {
             const attachment = interaction.options.getAttachment(`image${index}`);
             if (!attachment) continue;
             if (!attachment.contentType?.startsWith('image/')) {
@@ -89,7 +90,11 @@ export default class court_accuse extends appSubCommandBase
             await interaction.reply({content: lang.translate(this.parentName, 'CASE_NOT_FOUND'), flags: [MessageFlags.Ephemeral]});
             return true;
         }
-        if (courtCase.evidence.length + evidence.length > 10) {
+        const existingTextLinks = courtCase.evidence.filter(item => item.kind === 'text' || item.kind === 'link').length;
+        const existingImages = courtCase.evidence.filter(item => item.kind === 'image').length;
+        const newTextLinks = evidence.filter(item => item.kind === 'text' || item.kind === 'link').length;
+        const newImages = evidence.filter(item => item.kind === 'image').length;
+        if (existingTextLinks + newTextLinks > 2 || existingImages + newImages > 2) {
             await interaction.reply({content: lang.translate(this.parentName, 'ACCUSE_EVIDENCE_LIMIT'), flags: [MessageFlags.Ephemeral]});
             return true;
         }

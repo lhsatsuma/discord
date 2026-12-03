@@ -48,7 +48,7 @@ test.after(() => {
   database.query = originalQuery
 })
 
-test('singleton meme and pickup line models create unique IDs on consecutive inserts', async () => {
+test('singleton meme and pickup line models create unique IDs on consecutive saves', async () => {
   database.query = async (sql: string, params?: unknown[]) => {
     if (sql.includes('MAX(COALESCE(order_id, 0))+1')) {
       return {rows: [{order_max: nextOrder++}], rowCount: 1} as QueryResult
@@ -66,10 +66,10 @@ test('singleton meme and pickup line models create unique IDs on consecutive ins
     throw new Error(`Unexpected SQL in model insert test: ${sql}`)
   }
 
-  const memeOne = await memes.insert({server: 'guild-1', description: 'one', content: 'https://example.com/one.png'})
-  const memeTwo = await memes.insert({server: 'guild-1', description: 'two', content: 'https://example.com/two.png'})
-  const pickupOne = await pickupLines.insert({server: 'guild-1', locale: 'en-US', content: 'one'})
-  const pickupTwo = await pickupLines.insert({server: 'guild-1', locale: 'en-US', content: 'two'})
+  const memeOne = await memes.save({server: 'guild-1', description: 'one', content: 'https://example.com/one.png'}, {forceInsert: true})
+  const memeTwo = await memes.save({server: 'guild-1', description: 'two', content: 'https://example.com/two.png'}, {forceInsert: true})
+  const pickupOne = await pickupLines.save({server: 'guild-1', locale: 'en-US', content: 'one'}, {forceInsert: true})
+  const pickupTwo = await pickupLines.save({server: 'guild-1', locale: 'en-US', content: 'two'}, {forceInsert: true})
 
   assert.ok(memeOne)
   assert.ok(memeTwo)

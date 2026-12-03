@@ -52,29 +52,28 @@ import { resolveRoute, routePaths, useDashboardRouter } from './router'
 const TOKEN_KEY = 'guilddesk.jwt'
 const PROFILE_KEY = 'guilddesk.user'
 
-function readAuthValue(key: string): string | null {
-  const persistentValue = localStorage.getItem(key)
-  if (persistentValue) {
-    sessionStorage.removeItem(key)
-    return persistentValue
-  }
+const settingsFieldsByPage: Partial<Record<SettingGroup, (keyof Config)[]>> = {
+  autoban: ['autoban_del_period', 'autoban_punishment', 'autoban_mute_days'],
+  memes: ['reddit_odd_memes', 'subreddits_memes'],
+  channels: ['admin_channels', 'forbidden_channels', 'birthday_channels'],
+  voice: ['send_voice_update'],
+  welcome: ['welcome_message_active', 'welcome_channel_id', 'welcome_message'],
+  locale: ['locale', 'trivia_categories'],
+  trivia: ['trivia_categories', 'trivia_questions_per_day'],
+  twitch: ['twitch_broadcasters', 'twitch_channel_id', 'twitch_notification_message', 'twitch_mention_role_id'],
+  court: ['court_channel_id', 'court_vote_hours'],
+}
 
-  const previousTabValue = sessionStorage.getItem(key)
-  if (previousTabValue) {
-    localStorage.setItem(key, previousTabValue)
-    sessionStorage.removeItem(key)
-  }
-  return previousTabValue
+function readAuthValue(key: string): string | null {
+  return localStorage.getItem(key)
 }
 
 function storeAuthValue(key: string, value: string): void {
   localStorage.setItem(key, value)
-  sessionStorage.removeItem(key)
 }
 
 function removeAuthValue(key: string): void {
   localStorage.removeItem(key)
-  sessionStorage.removeItem(key)
 }
 
 function readStoredUser(): User | null {
@@ -385,21 +384,28 @@ function App() {
 
   const save = async () => {
     if (!token || !serverId) return
+    const fields = settingsFieldsByPage[page as SettingGroup]
+    if (!fields) return
     setSaving(true)
     setError('')
     setSaveError('')
     setNotice('')
     try {
-      const subreddits = subredditText.split(/[\r\n,]/).map(value => value.trim().replace(/^\/?r\//i, '')).filter(Boolean)
-      const availableChannelIds = new Set(channels.map(channel => channel.id))
-      const adminChannels = config.admin_channels.filter(id => availableChannelIds.has(id))
-      const forbiddenChannels = config.forbidden_channels.filter(id => availableChannelIds.has(id))
-      const birthdayChannels = config.birthday_channels.filter(id => availableChannelIds.has(id))
+      const payload = Object.fromEntries(fields.map(field => [field, config[field]])) as Partial<Config>
+      if (page === 'memes') {
+        payload.subreddits_memes = subredditText.split(/[\r\n,]/).map(value => value.trim().replace(/^\/?r\//i, '')).filter(Boolean)
+      }
+      if (page === 'channels') {
+        const availableChannelIds = new Set(channels.map(channel => channel.id))
+        payload.admin_channels = config.admin_channels.filter(id => availableChannelIds.has(id))
+        payload.forbidden_channels = config.forbidden_channels.filter(id => availableChannelIds.has(id))
+        payload.birthday_channels = config.birthday_channels.filter(id => availableChannelIds.has(id))
+      }
       const saveResult = await api<{ ok: boolean; twitch_sync_error?: string | null }>(`/servers/${serverId}/config`, token, {
         method: 'PUT',
-        body: JSON.stringify({ ...config, subreddits_memes: subreddits, admin_channels: adminChannels, forbidden_channels: forbiddenChannels, birthday_channels: birthdayChannels }),
+        body: JSON.stringify(payload),
       })
-      setConfig(current => ({ ...current, admin_channels: adminChannels, forbidden_channels: forbiddenChannels, birthday_channels: birthdayChannels }))
+      setConfig(current => ({ ...current, ...payload }))
       setNotice(page === 'twitch' && saveResult.twitch_sync_error
         ? `Settings saved, but Twitch subscriptions could not be activated: ${saveResult.twitch_sync_error}`
         : page === 'twitch'
