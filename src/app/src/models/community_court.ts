@@ -21,7 +21,12 @@
  */
 
 import {v7 as uuidV7} from 'uuid';
-import database from '#includes/database/database_pg.ts';
+import model_base from '#models/base.ts';
+import model_server_members from '#models/server_members.ts';
+import model_community_court_case_participants from '#models/community_court_case_participants.ts';
+import model_community_court_evidences from '#models/community_court_evidences.ts';
+import {fieldTypeInterface} from '../interfaces/fieldInterface.ts';
+import type {fieldInterface} from '../interfaces/fieldInterface.ts';
 
 export type CourtStatus = 'awaiting_accusation' | 'awaiting_defense' | 'voting' | 'closed' | 'cancelled' | 'declined';
 export type CourtVote = 'innocent' | 'guilty' | 'abstain';
@@ -49,232 +54,270 @@ export type CourtCase = {
     created_at: Date;
 };
 
-const caseSelect = `SELECT c.*,
-    COALESCE((SELECT json_agg(json_build_object(
-        'kind', e.kind,
-        'content', e.content,
-        'added_by', e.user_id,
-        'added_at', e.created_at
-    ) ORDER BY e.created_at, e.id)
-    FROM community_court_evidences e WHERE e.case_id = c.id), '[]'::json) AS evidence,
-    (SELECT user_id FROM community_court_case_participants WHERE case_id = c.id AND role = 'accuser') AS accuser_id,
-    (SELECT user_id FROM community_court_case_participants WHERE case_id = c.id AND role = 'accused') AS accused_id
-    FROM community_court_cases c`;
+const courtCaseFields = {
+    id: {label: 'ID', type: fieldTypeInterface.uuid, minLength: 36, maxLength: 36, pk: true},
+    case_number: {label: 'Case Number', type: fieldTypeInterface.number},
+    created_at: {label: 'Created At', type: fieldTypeInterface.datetime},
+    updated_at: {label: 'Updated At', type: fieldTypeInterface.datetime},
+    created_by: {label: 'Created By', type: fieldTypeInterface.string, maxLength: 255},
+    server: {label: 'Server', type: fieldTypeInterface.string, minLength: 1, maxLength: 255},
+    accusation: {label: 'Accusation', type: fieldTypeInterface.string, maxLength: 1000},
+    accusation_arguments: {label: 'Accusation Arguments', type: fieldTypeInterface.text},
+    defense: {label: 'Defense', type: fieldTypeInterface.text},
+    status: {label: 'Status', type: fieldTypeInterface.string, maxLength: 24},
+    verdict: {label: 'Verdict', type: fieldTypeInterface.string, maxLength: 16},
+    closure_note: {label: 'Closure Note', type: fieldTypeInterface.text},
+    channel_id: {label: 'Channel ID', type: fieldTypeInterface.string, maxLength: 255},
+    message_id: {label: 'Message ID', type: fieldTypeInterface.string, maxLength: 255},
+    voting_ends_at: {label: 'Voting Ends At', type: fieldTypeInterface.datetime},
+    closed_at: {label: 'Closed At', type: fieldTypeInterface.datetime},
+} as const satisfies Record<string, fieldInterface>;
 
-export default class model_community_court
+const voteFields = {
+    id: {label: 'ID', type: fieldTypeInterface.uuid, minLength: 36, maxLength: 36, pk: true},
+    created_at: {label: 'Created At', type: fieldTypeInterface.datetime},
+    updated_at: {label: 'Updated At', type: fieldTypeInterface.datetime},
+    created_by: {label: 'Created By', type: fieldTypeInterface.string, maxLength: 255},
+    server: {label: 'Server', type: fieldTypeInterface.string, maxLength: 255},
+    user_id: {label: 'User ID', type: fieldTypeInterface.string, maxLength: 255},
+    case_id: {label: 'Case ID', type: fieldTypeInterface.uuid, maxLength: 36},
+    vote: {label: 'Vote', type: fieldTypeInterface.string, maxLength: 16},
+} as const satisfies Record<string, fieldInterface>;
+
+const reportFields = {
+    id: {label: 'ID', type: fieldTypeInterface.uuid, minLength: 36, maxLength: 36, pk: true},
+    created_at: {label: 'Created At', type: fieldTypeInterface.datetime},
+    updated_at: {label: 'Updated At', type: fieldTypeInterface.datetime},
+    created_by: {label: 'Created By', type: fieldTypeInterface.string, maxLength: 255},
+    server: {label: 'Server', type: fieldTypeInterface.string, maxLength: 255},
+    user_id: {label: 'User ID', type: fieldTypeInterface.string, maxLength: 255},
+    case_id: {label: 'Case ID', type: fieldTypeInterface.uuid, maxLength: 36},
+    reason: {label: 'Reason', type: fieldTypeInterface.string, maxLength: 1000},
+} as const satisfies Record<string, fieldInterface>;
+
+export default class model_community_court extends model_base
 {
-    private async ensureMember(server: string, userId: string, username: string): Promise<void>
+    table = 'community_court_cases';
+    fields: Record<string, fieldInterface> = courtCaseFields;
+
+    private selectCases(where: string, values: unknown[] = [], orderBy = '', limit = 0)
     {
-        await database.query(
-            `INSERT INTO server_members (id, server, user_id, username, created_by)
-             VALUES ($1, $2, $3, $4, $3)
-             ON CONFLICT (server, user_id) DO UPDATE SET username = EXCLUDED.username, updated_at = CURRENT_TIMESTAMP`,
-            [uuidV7(), server, userId, username.slice(0, 255)]
+        return this.selectFrom(
+            'community_court_cases c',
+            courtCaseFields,
+            'c.*',
+            where,
+            values,
+            orderBy,
+            limit
         );
     }
 
     async open(server: string, accuserId: string, accuserName: string, accusedId: string, accusedName: string, accusation: string): Promise<CourtCase>
     {
-        const client = await database.createPool().connect();
         try {
-            await client.query('BEGIN');
-            await client.query(
-                `INSERT INTO server_members (id, server, user_id, username, created_by)
-                 VALUES ($1, $2, $3, $4, $3), ($5, $2, $6, $7, $6)
-                 ON CONFLICT (server, user_id) DO UPDATE SET username = EXCLUDED.username, updated_at = CURRENT_TIMESTAMP`,
-                [uuidV7(), server, accuserId, accuserName.slice(0, 255), uuidV7(), accusedId, accusedName.slice(0, 255)]
-            );
+            if (!await new model_server_members().upsertMember(server, accuserId, accuserName)) {
+                throw new Error('Could not save court accuser as a server member.');
+            }
+            if (!await new model_server_members().upsertMember(server, accusedId, accusedName)) {
+                throw new Error('Could not save court accused as a server member.');
+            }
+            if (!await this.beginTransaction()) throw new Error('Could not begin court case transaction.');
+
             const id = uuidV7();
-            const [participantA, participantB] = [accuserId, accusedId].sort();
-            const participantColumns = await client.query(
-                `SELECT count(*)::int AS count
-                 FROM information_schema.columns
-                 WHERE table_schema = current_schema()
-                   AND table_name = 'community_court_cases'
-                   AND column_name IN ('participant_a', 'participant_b')`
-            );
-            const hasLegacyParticipantColumns = Number(participantColumns.rows[0]?.count) === 2;
-            const inserted = hasLegacyParticipantColumns
-                ? await client.query(
-                    `INSERT INTO community_court_cases
-                        (id, server, accusation, created_by, participant_a, participant_b)
-                     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-                    [id, server, accusation.trim(), accuserId, participantA, participantB]
-                )
-                : await client.query(
-                    `INSERT INTO community_court_cases (id, server, accusation, created_by)
-                     VALUES ($1, $2, $3, $4) RETURNING *`,
-                    [id, server, accusation.trim(), accuserId]
-                );
-            await client.query(
-                `INSERT INTO community_court_case_participants (id, server, user_id, case_id, role, created_by)
-                 VALUES ($1, $2, $3, $4, 'accuser', $3), ($5, $2, $6, $4, 'accused', $6)`,
-                [uuidV7(), server, accuserId, id, uuidV7(), accusedId]
-            );
-            await client.query('COMMIT');
-            return {...inserted.rows[0], accuser_id: accuserId, accused_id: accusedId, evidence: []} as CourtCase;
+            const inserted = await this.insert({
+                id,
+                server,
+                accusation: accusation.trim(),
+                created_by: accuserId,
+            });
+            if (!inserted) throw new Error('Could not create court case.');
+
+            const participants = new model_community_court_case_participants();
+            for (const [userId, role] of [[accuserId, 'accuser'], [accusedId, 'accused']] as const) {
+                const participant = await participants.withTransactionFrom(this, () => participants.add(server, userId, id, role));
+                if (!participant) throw new Error('Could not save court case participant.');
+            }
+
+            if (!await this.commit()) throw new Error('Could not commit court case transaction.');
+            const created = await this.getById(id);
+            if (!created) throw new Error('Could not load the new court case.');
+            return created;
         } catch (error) {
-            await client.query('ROLLBACK');
+            await this.rollBack().catch(() => false);
             throw error;
-        } finally {
-            client.release();
         }
     }
 
     async get(server: string, caseNumber: number): Promise<CourtCase | null>
     {
-        const result = await database.query(`${caseSelect} WHERE c.server = $1 AND c.case_number = $2`, [server, caseNumber]);
+        const result = await this.selectCases('c.server = $1 AND c.case_number = $2', [server, caseNumber], '', 1);
         return result.rows[0] ? this.parseCase(result.rows[0]) : null;
     }
 
     async getById(id: string): Promise<CourtCase | null>
     {
-        const result = await database.query(`${caseSelect} WHERE c.id = $1`, [id]);
+        const result = await this.selectCases('c.id = $1', [id], '', 1);
         return result.rows[0] ? this.parseCase(result.rows[0]) : null;
     }
 
     async saveMessage(id: string, channelId: string, messageId: string): Promise<void>
     {
-        await database.query(
-            'UPDATE community_court_cases SET channel_id = $2, message_id = $3, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
-            [id, channelId, messageId]
+        await this.updateWhere(
+            {id, channel_id: channelId, message_id: messageId},
+            'id = $1',
+            [id]
         );
     }
 
     async addAccusation(caseId: string, userId: string, argumentsText: string, evidenceItems: CourtEvidenceInput[]): Promise<CourtCase | null>
     {
-        const client = await database.createPool().connect();
         try {
-            await client.query('BEGIN');
-            const caseResult = await client.query(
-                `SELECT c.server
-                 FROM community_court_cases c
-                 WHERE c.id = $1 AND c.status IN ('awaiting_accusation', 'awaiting_defense') AND c.defense IS NULL
-                   AND EXISTS (SELECT 1 FROM community_court_case_participants p WHERE p.case_id = c.id AND p.user_id = $2 AND p.role = 'accuser')
+            if (!await this.beginTransaction()) throw new Error('Could not begin accusation transaction.');
+            const caseResult = await this.selectFrom(
+                'community_court_cases c',
+                courtCaseFields,
+                'c.server, c.accusation_arguments, c.status',
+                `c.id = $1 AND c.status IN ('awaiting_accusation', 'awaiting_defense') AND c.defense IS NULL
                  FOR UPDATE OF c`,
-                [caseId, userId]
+                [caseId]
             );
-            if (!caseResult.rows[0]) {
-                await client.query('ROLLBACK');
+            const participants = new model_community_court_case_participants();
+            const isAccuser = caseResult.rows[0]
+                ? await participants.withTransactionFrom(this, () => participants.hasRole(caseId, userId, 'accuser'))
+                : false;
+            if (!caseResult.rows[0] || !isAccuser) {
+                await this.rollBack();
                 return null;
             }
 
-            const evidenceCounts = await client.query(
-                `SELECT count(*) FILTER (WHERE kind IN ('text', 'link'))::int AS text_link_count,
-                        count(*) FILTER (WHERE kind = 'image')::int AS image_count
-                 FROM community_court_evidences
-                 WHERE case_id = $1`,
-                [caseId]
-            );
+            const evidences = new model_community_court_evidences();
+            const evidenceCounts = await evidences.withTransactionFrom(this, () => evidences.countForCase(caseId));
             const textLinkCount = evidenceItems.filter(item => item.kind === 'text' || item.kind === 'link').length;
             const imageCount = evidenceItems.filter(item => item.kind === 'image').length;
             if (
-                Number(evidenceCounts.rows[0].text_link_count) + textLinkCount > 2
-                || Number(evidenceCounts.rows[0].image_count) + imageCount > 2
+                evidenceCounts.text_link_count + textLinkCount > 2
+                || evidenceCounts.image_count + imageCount > 2
             ) {
-                await client.query('ROLLBACK');
+                await this.rollBack();
                 return null;
             }
 
-            await client.query(
-                `UPDATE community_court_cases
-                 SET accusation_arguments = CASE WHEN accusation_arguments IS NULL OR accusation_arguments = ''
-                     THEN $2 ELSE accusation_arguments || E'\\n\\n' || $2 END,
-                     status = CASE WHEN status = 'awaiting_accusation' THEN 'awaiting_defense' ELSE status END,
-                     updated_at = CURRENT_TIMESTAMP
-                 WHERE id = $1`,
-                [caseId, argumentsText.trim()]
+            const previousArguments = String(caseResult.rows[0].accusation_arguments ?? '').trim();
+            const combinedArguments = previousArguments
+                ? `${previousArguments}\n\n${argumentsText.trim()}`
+                : argumentsText.trim();
+            const updated = await this.updateFrom('community_court_cases', courtCaseFields,
+                {
+                    id: caseId,
+                    accusation_arguments: combinedArguments,
+                    status: caseResult.rows[0].status === 'awaiting_accusation' ? 'awaiting_defense' : caseResult.rows[0].status,
+                },
+                'id = $1',
+                [caseId]
             );
+            if (!updated) throw new Error('Could not update accusation arguments.');
 
             for (const item of evidenceItems) {
-                await client.query(
-                    `INSERT INTO community_court_evidences (id, server, user_id, case_id, kind, content, created_by)
-                     VALUES ($1, $2, $3, $4, $5, $6, $3)`,
-                    [uuidV7(), caseResult.rows[0].server, userId, caseId, item.kind, item.content]
-                );
+                const inserted = await evidences.withTransactionFrom(this, () => evidences.add(caseResult.rows[0].server, userId, caseId, item));
+                if (!inserted) throw new Error('Could not insert court evidence.');
             }
-            await client.query('COMMIT');
+            await this.commit();
             return this.getById(caseId);
         } catch (error) {
-            await client.query('ROLLBACK');
+            await this.rollBack().catch(() => false);
             throw error;
-        } finally {
-            client.release();
         }
     }
 
     async addDefense(caseId: string, userId: string, statement: string, voteHours: number): Promise<CourtCase | null>
     {
-        const result = await database.query(
-            `UPDATE community_court_cases c
-             SET defense = $3, status = CASE WHEN c.accusation_arguments IS NOT NULL THEN 'voting' ELSE 'awaiting_accusation' END,
-                 voting_ends_at = CASE WHEN c.accusation_arguments IS NOT NULL THEN CURRENT_TIMESTAMP + ($4 * INTERVAL '1 hour') ELSE NULL END,
-                 updated_at = CURRENT_TIMESTAMP
-             WHERE c.id = $1 AND c.status = 'awaiting_defense' AND c.defense IS NULL
-               AND c.accusation_arguments IS NOT NULL
-               AND EXISTS (SELECT 1 FROM community_court_case_participants p WHERE p.case_id = c.id AND p.user_id = $2 AND p.role = 'accused')
-             RETURNING c.id`,
-            [caseId, userId, statement.trim(), voteHours]
+        const isAccused = await new model_community_court_case_participants().hasRole(caseId, userId, 'accused');
+        if (!isAccused) return null;
+        const updated = await this.updateFrom(
+            'community_court_cases',
+            courtCaseFields,
+            {
+                id: caseId,
+                defense: statement.trim(),
+                status: 'voting',
+                voting_ends_at: new Date(Date.now() + voteHours * 60 * 60 * 1000),
+            },
+            `id = $1 AND status = 'awaiting_defense' AND defense IS NULL AND accusation_arguments IS NOT NULL`,
+            [caseId]
         );
-        return result.rows[0] ? this.getById(caseId) : null;
+        return updated ? this.getById(caseId) : null;
     }
 
     async decline(caseId: string, userId: string): Promise<boolean>
     {
-        const result = await database.query(
-            `UPDATE community_court_cases c SET status = 'declined', closed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-             WHERE c.id = $1 AND c.status IN ('awaiting_accusation', 'awaiting_defense')
-               AND EXISTS (SELECT 1 FROM community_court_case_participants p WHERE p.case_id = c.id AND p.user_id = $2 AND p.role = 'accused')
-             RETURNING c.id`,
-            [caseId, userId]
+        const isAccused = await new model_community_court_case_participants().hasRole(caseId, userId, 'accused');
+        if (!isAccused) return false;
+        const result = await this.updateFrom(
+            'community_court_cases',
+            courtCaseFields,
+            {id: caseId, status: 'declined', closed_at: new Date()},
+            `id = $1 AND status IN ('awaiting_accusation', 'awaiting_defense')`,
+            [caseId]
         );
-        return result.rowCount === 1;
+        return result !== false;
     }
 
     async vote(courtCase: CourtCase, userId: string, username: string, vote: CourtVote): Promise<boolean>
     {
-        await this.ensureMember(courtCase.server, userId, username);
-        const client = await database.createPool().connect();
         try {
-            await client.query('BEGIN');
-            const activeCase = await client.query(
-                `SELECT id FROM community_court_cases
-                 WHERE id = $1 AND server = $2 AND status = 'voting' AND voting_ends_at > CURRENT_TIMESTAMP
-                 FOR UPDATE`,
+            if (!await new model_server_members().upsertMember(courtCase.server, userId, username)) return false;
+            if (!await this.beginTransaction()) return false;
+            const activeCase = await this.selectFrom(
+                'community_court_cases',
+                courtCaseFields,
+                'id',
+                `id = $1 AND server = $2 AND status = 'voting' AND voting_ends_at > CURRENT_TIMESTAMP FOR UPDATE`,
                 [courtCase.id, courtCase.server]
             );
             if (!activeCase.rowCount) {
-                await client.query('ROLLBACK');
+                await this.rollBack();
                 return false;
             }
-            const participant = await client.query(
-                'SELECT 1 FROM community_court_case_participants WHERE case_id = $1 AND user_id = $2',
-                [courtCase.id, userId]
-            );
-            if (participant.rowCount) {
-                await client.query('ROLLBACK');
+            const participants = new model_community_court_case_participants();
+            const isParticipant = await participants.withTransactionFrom(this, () => participants.hasParticipant(courtCase.id, userId));
+            if (isParticipant) {
+                await this.rollBack();
                 return false;
             }
-            const result = await client.query(
-                `INSERT INTO community_court_votes (id, server, user_id, case_id, vote, created_by)
-                 VALUES ($1, $2, $3, $4, $5, $3) ON CONFLICT (case_id, user_id) DO NOTHING`,
-                [uuidV7(), courtCase.server, userId, courtCase.id, vote]
-            );
-            await client.query('COMMIT');
-            return result.rowCount === 1;
+            const inserted = await this.withTable('community_court_votes', voteFields, () => this.insert({
+                id: uuidV7(),
+                server: courtCase.server,
+                user_id: userId,
+                case_id: courtCase.id,
+                vote,
+                created_by: userId,
+            }, {
+                columns: ['case_id', 'user_id'],
+                doNothing: true,
+            }));
+            if (!inserted) {
+                await this.rollBack();
+                return false;
+            }
+            return await this.commit();
         } catch (error) {
-            await client.query('ROLLBACK');
+            await this.rollBack().catch(() => false);
             throw error;
-        } finally {
-            client.release();
         }
     }
 
     async counts(caseId: string): Promise<Record<CourtVote, number>>
     {
-        const result = await database.query(
-            'SELECT vote, count(*)::int AS count FROM community_court_votes WHERE case_id = $1 GROUP BY vote',
-            [caseId]
+        const result = await this.selectFrom(
+            'community_court_votes',
+            voteFields,
+            'vote, count(*)::int AS count',
+            'case_id = $1',
+            [caseId],
+            '',
+            0,
+            'vote'
         );
         const counts: Record<CourtVote, number> = {innocent: 0, guilty: 0, abstain: 0};
         for (const row of result.rows) {
@@ -285,69 +328,88 @@ export default class model_community_court
 
     async isParticipant(caseId: string, userId: string): Promise<boolean>
     {
-        const result = await database.query(
-            'SELECT 1 FROM community_court_case_participants WHERE case_id = $1 AND user_id = $2',
-            [caseId, userId]
-        );
-        return result.rowCount === 1;
+        return new model_community_court_case_participants().hasParticipant(caseId, userId);
     }
 
     async report(courtCase: CourtCase, userId: string, username: string, reason: string): Promise<boolean>
     {
-        await this.ensureMember(courtCase.server, userId, username);
-        const result = await database.query(
-            `INSERT INTO community_court_reports (id, server, user_id, case_id, reason, created_by)
-             VALUES ($1, $2, $3, $4, $5, $3) ON CONFLICT (case_id, user_id) DO NOTHING`,
-            [uuidV7(), courtCase.server, userId, courtCase.id, reason.trim()]
-        );
-        return result.rowCount === 1;
+        if (!await new model_server_members().upsertMember(courtCase.server, userId, username)) return false;
+        const result = await this.withTable('community_court_reports', reportFields, () => this.insert({
+            id: uuidV7(),
+            server: courtCase.server,
+            user_id: userId,
+            case_id: courtCase.id,
+            reason: reason.trim(),
+            created_by: userId,
+        }, {
+            columns: ['case_id', 'user_id'],
+            doNothing: true,
+        }));
+        return result !== false;
     }
 
     async hasReported(caseId: string, userId: string): Promise<boolean>
     {
-        const result = await database.query(
-            'SELECT 1 FROM community_court_reports WHERE case_id = $1 AND user_id = $2',
-            [caseId, userId]
+        const result = await this.selectFrom(
+            'community_court_reports',
+            reportFields,
+            '1',
+            'case_id = $1 AND user_id = $2',
+            [caseId, userId],
+            '',
+            1
         );
         return result.rowCount === 1;
     }
 
     async abortVoting(caseId: string): Promise<void>
     {
-        await database.query(
-            `UPDATE community_court_cases SET status = 'awaiting_defense', voting_ends_at = NULL, updated_at = CURRENT_TIMESTAMP
-             WHERE id = $1 AND status = 'voting' AND message_id IS NULL`,
+        await this.updateFrom(
+            'community_court_cases',
+            courtCaseFields,
+            {id: caseId, status: 'awaiting_defense', voting_ends_at: null},
+            "id = $1 AND status = 'voting' AND message_id IS NULL",
             [caseId]
         );
     }
 
     async cancel(caseId: string, status: 'closed' | 'cancelled' | 'declined', verdict: string | null = null, note: string | null = null): Promise<boolean>
     {
-        const result = await database.query(
-            `UPDATE community_court_cases SET status = $2, verdict = $3, closure_note = $4, closed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-             WHERE id = $1 AND status IN ('awaiting_accusation', 'awaiting_defense', 'voting') RETURNING id`,
-            [caseId, status, verdict, note]
+        const result = await this.updateFrom(
+            'community_court_cases',
+            courtCaseFields,
+            {id: caseId, status, verdict, closure_note: note, closed_at: new Date()},
+            "id = $1 AND status IN ('awaiting_accusation', 'awaiting_defense', 'voting')",
+            [caseId]
         );
-        return result.rowCount === 1;
+        return result !== false;
     }
 
     async closeWithCurrentVotes(caseId: string, note: string | null): Promise<CourtCase | null>
     {
-        const client = await database.createPool().connect();
         try {
-            await client.query('BEGIN');
-            const activeCase = await client.query(
-                `SELECT id FROM community_court_cases WHERE id = $1 AND status = 'voting' FOR UPDATE`,
+            if (!await this.beginTransaction()) return null;
+            const activeCase = await this.selectFrom(
+                'community_court_cases',
+                courtCaseFields,
+                'id',
+                "id = $1 AND status = 'voting' FOR UPDATE",
                 [caseId]
             );
             if (!activeCase.rowCount) {
-                await client.query('ROLLBACK');
+                await this.rollBack();
                 return null;
             }
 
-            const result = await client.query(
-                'SELECT vote, count(*)::int AS count FROM community_court_votes WHERE case_id = $1 GROUP BY vote',
-                [caseId]
+            const result = await this.selectFrom(
+                'community_court_votes',
+                voteFields,
+                'vote, count(*)::int AS count',
+                'case_id = $1',
+                [caseId],
+                '',
+                0,
+                'vote'
             );
             const counts: Record<CourtVote, number> = {innocent: 0, guilty: 0, abstain: 0};
             for (const row of result.rows) {
@@ -359,38 +421,43 @@ export default class model_community_court
                     ? 'guilty'
                     : 'tie';
 
-            await client.query(
-                `UPDATE community_court_cases
-                 SET status = 'closed', verdict = $2, closure_note = $3, closed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-                 WHERE id = $1`,
-                [caseId, verdict, note]
+            const updated = await this.updateFrom(
+                'community_court_cases',
+                courtCaseFields,
+                {id: caseId, status: 'closed', verdict, closure_note: note, closed_at: new Date()},
+                'id = $1',
+                [caseId]
             );
-            await client.query('COMMIT');
+            if (!updated) throw new Error('Could not close the court case.');
+            await this.commit();
             return this.getById(caseId);
         } catch (error) {
-            await client.query('ROLLBACK');
+            await this.rollBack().catch(() => false);
             throw error;
-        } finally {
-            client.release();
         }
     }
 
     async dueCases(): Promise<CourtCase[]>
     {
-        const result = await database.query(
-            `${caseSelect} WHERE c.status = 'voting' AND c.voting_ends_at <= CURRENT_TIMESTAMP ORDER BY c.voting_ends_at LIMIT 100`
+        const result = await this.selectCases(
+            "c.status = 'voting' AND c.voting_ends_at <= CURRENT_TIMESTAMP",
+            [],
+            'c.voting_ends_at',
+            100
         );
-        return result.rows.map((row: Record<string, unknown>) => this.parseCase(row));
+        return Promise.all(result.rows.map((row: Record<string, unknown>) => this.parseCase(row)));
     }
 
     async finishVoting(caseId: string, verdict: string): Promise<boolean>
     {
-        const result = await database.query(
-            `UPDATE community_court_cases SET status = 'closed', verdict = $2, closed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-             WHERE id = $1 AND status = 'voting' AND voting_ends_at <= CURRENT_TIMESTAMP RETURNING id`,
-            [caseId, verdict]
+        const result = await this.updateFrom(
+            'community_court_cases',
+            courtCaseFields,
+            {id: caseId, status: 'closed', verdict, closed_at: new Date()},
+            "id = $1 AND status = 'voting' AND voting_ends_at <= CURRENT_TIMESTAMP",
+            [caseId]
         );
-        return result.rowCount === 1;
+        return result !== false;
     }
 
     async setMessage(caseId: string, channelId: string, messageId: string): Promise<void>
@@ -400,25 +467,29 @@ export default class model_community_court
 
     async history(server: string): Promise<CourtCase[]>
     {
-        const result = await database.query(
-            `${caseSelect} WHERE c.server = $1 AND c.status IN ('closed', 'cancelled', 'declined') ORDER BY c.closed_at DESC NULLS LAST LIMIT 10`,
-            [server]
+        const result = await this.selectCases(
+            "c.server = $1 AND c.status IN ('closed', 'cancelled', 'declined')",
+            [server],
+            'c.closed_at DESC NULLS LAST',
+            10
         );
-        return result.rows.map((row: Record<string, unknown>) => this.parseCase(row));
+        return Promise.all(result.rows.map((row: Record<string, unknown>) => this.parseCase(row)));
     }
 
-    private parseCase(row: Record<string, any>): CourtCase
+    private async parseCase(row: Record<string, any>): Promise<CourtCase>
     {
-        const evidence = Array.isArray(row.evidence) ? row.evidence : JSON.parse(String(row.evidence ?? '[]'));
+        const [participants, evidence] = await Promise.all([
+            new model_community_court_case_participants().listForCase(row.id),
+            new model_community_court_evidences().listForCase(row.id),
+        ]);
+        const accuser = participants.find(participant => participant.role === 'accuser');
+        const accused = participants.find(participant => participant.role === 'accused');
         return {
             ...row,
             case_number: Number(row.case_number),
-            evidence: evidence.map((item: Record<string, string>) => ({
-                kind: item.kind ?? (item.url ? 'link' : 'text'),
-                content: item.content ?? item.url ?? '',
-                added_by: item.added_by,
-                added_at: item.added_at,
-            })),
+            accuser_id: accuser?.user_id ?? '',
+            accused_id: accused?.user_id ?? '',
+            evidence,
         } as CourtCase;
     }
 }

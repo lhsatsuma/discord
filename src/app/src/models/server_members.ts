@@ -22,6 +22,7 @@
 
 import log from '#includes/log.ts';
 import model_base from '#models/base.ts';
+import {v7 as uuidV7} from 'uuid';
 import { fieldTypeInterface } from '../interfaces/fieldInterface.ts';
 import type { fieldInterface } from '../interfaces/fieldInterface.ts';
 
@@ -92,6 +93,21 @@ export default class model_server_members extends model_base
     user_id?: string | null;
     username?: string | null;
     birthdate?: Date | string | null;
+
+    async upsertMember(server: string, userId: string, username: string): Promise<boolean>
+    {
+        const result = await this.insert({
+            id: uuidV7(),
+            server,
+            user_id: userId,
+            username: username.slice(0, 255),
+            created_by: userId,
+        }, {
+            columns: ['server', 'user_id'],
+            updateColumns: ['username'],
+        });
+        return result !== false;
+    }
 
     async selectActive(fields: serverMemberFilter): Promise<this | null | false>
     {

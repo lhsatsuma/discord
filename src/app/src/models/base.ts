@@ -21,6 +21,7 @@
  */
 
 import {v7 as uuidV7} from 'uuid';
+import type {PoolClient} from 'pg';
 import database_pg from '#includes/database/database_pg.ts';
 import log from '#includes/log.ts';
 import type { fieldInterface } from '../interfaces/fieldInterface.ts';
@@ -29,6 +30,7 @@ export default class model_base
     table: string = '';
     bindParams: any[] = [];
     fields: Record<string, fieldInterface> = {};
+    private transactionClient?: PoolClient;
     constructor()
     {
         return this;
@@ -61,10 +63,68 @@ export default class model_base
 		return fields;
 	}
 
+	async withTable<T>(table: string, fields: Record<string, fieldInterface>, operation: () => Promise<T>): Promise<T>
+	{
+		const previousTable = this.table;
+		const previousFields = this.fields;
+		this.table = table;
+		this.fields = fields;
+		try {
+			return await operation();
+		} finally {
+			this.table = previousTable;
+			this.fields = previousFields;
+		}
+	}
+
+	async withTransactionFrom<T>(source: model_base, operation: () => Promise<T>): Promise<T>
+	{
+		if (!source.transactionClient) return operation();
+		if (this.transactionClient) throw new Error(`A transaction is already active for ${this.table}.`);
+
+		this.transactionClient = source.transactionClient;
+		try {
+			return await operation();
+		} finally {
+			this.transactionClient = undefined;
+		}
+	}
+
+	async selectFrom(
+		table: string,
+		fields: Record<string, fieldInterface>,
+		columns: string = '*',
+		where: string = '',
+		values: any[] = [],
+		orderBy: string = '',
+		limit: number = 0,
+		groupBy: string = ''
+	): Promise<any>
+	{
+		return this.withTable(table, fields, () => {
+			this.resetBind();
+			values.forEach(value => this.bind(value));
+			return this.select(columns, [], where, orderBy, limit, groupBy);
+		});
+	}
+
+	async updateFrom(
+		table: string,
+		fields: Record<string, fieldInterface>,
+		values: Record<string, any>,
+		where: string,
+		whereValues: any[]
+	): Promise<any>
+	{
+		return this.withTable(table, fields, () => this.updateWhere(values, where, whereValues));
+	}
+
     async query(SQL: string, params: any[])
     {
 		this.resetBind();
-        let result = await database_pg.query(SQL, params);
+	    const result = this.transactionClient
+	        ? await this.transactionClient.query(SQL, params)
+	        : await database_pg.query(SQL, params);
         return result;
     }
 
@@ -86,7 +146,10 @@ export default class model_base
 		return fields;
 	}
 
-    async insert(fields: Record<string, any> = {}): Promise<any>
+    async insert(
+        fields: Record<string, any> = {},
+        onConflict?: {columns: string[]; updateColumns?: string[]; doNothing?: boolean}
+    ): Promise<any>
     {
         try{
 			fields = this.getFieldValues(fields);
@@ -97,7 +160,25 @@ export default class model_base
 
 			fields = await this.beforeInsert(fields);
 
-            await database_pg.query(`INSERT INTO ${this.table} (${Object.keys(fields).join(', ')}) VALUES (${Object.values(fields).map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(fields));
+			const columns = Object.keys(fields);
+			const values = Object.values(fields);
+			let SQL = `INSERT INTO ${this.table} (${columns.join(', ')}) VALUES (${values.map((_, i) => `$${i + 1}`).join(', ')})`;
+			if (onConflict) {
+				const allowedColumns = new Set(Object.keys(this.fields));
+				if (onConflict.columns.some(column => !allowedColumns.has(column))) {
+					throw new Error(`Invalid conflict column for ${this.table}.`);
+				}
+				if (onConflict.doNothing) {
+					SQL += ` ON CONFLICT (${onConflict.columns.join(', ')}) DO NOTHING`;
+				} else if (onConflict.updateColumns?.length) {
+					if (onConflict.updateColumns.some(column => !allowedColumns.has(column))) {
+						throw new Error(`Invalid conflict update column for ${this.table}.`);
+					}
+					SQL += ` ON CONFLICT (${onConflict.columns.join(', ')}) DO UPDATE SET ${onConflict.updateColumns.map(column => `${column} = EXCLUDED.${column}`).join(', ')}, updated_at = CURRENT_TIMESTAMP`;
+				}
+			}
+			const result = await this.query(SQL, values);
+			if (onConflict?.doNothing && result.rowCount !== 1) return false;
             return fields;
         }catch(e){
             log.warning('Error on database: '+e);
@@ -105,10 +186,18 @@ export default class model_base
         }
     }
 
+	async beforeUpdate(fields: Record<string, any>)
+	{
+		fields.updated_at = new Date().toUTCString();
+
+		return fields;
+	}
+
 	async update(fields: Record<string, any> = {}): Promise<any>
 	{
 		try{
 			fields = this.getFieldValues(fields);
+			fields = await this.beforeUpdate(fields);
 			const primaryKey = this.getPrimaryKeyColumn();
 			if(!primaryKey || !fields[primaryKey]){
 				log.warning(`Cannot update ${this.table}: primary key is missing.`);
@@ -130,7 +219,7 @@ export default class model_base
 				`updated_at = $${params.length}`
 			].join(', ');
 			params.push(fields[primaryKey]);
-			await database_pg.query(
+			await this.query(
 				`UPDATE ${this.table} SET ${setClause} WHERE ${primaryKey} = $${params.length}`,
 				params
 			);
@@ -139,6 +228,41 @@ export default class model_base
 			return {...updatedFields, [primaryKey]: fields[primaryKey]};
 		}catch(e){
 			log.warning('Error on database: '+e);
+			return false;
+		}
+	}
+
+	async updateWhere(fields: Record<string, any>, where: string, whereValues: any[]): Promise<any>
+	{
+		try {
+			fields = this.getFieldValues(fields);
+			const primaryKey = this.getPrimaryKeyColumn();
+			if (!primaryKey || !fields[primaryKey]) {
+				log.warning(`Cannot update ${this.table}: primary key is missing.`);
+				return false;
+			}
+
+			const updateFields = Object.entries(fields).filter(
+				([column]) => column !== primaryKey && column !== 'updated_at' && column !== 'created_by'
+			);
+			if (!updateFields.length) return false;
+
+			const params = updateFields.map(([, value]) => value);
+			params.push(new Date().toUTCString());
+			const whereOffset = params.length;
+			const adjustedWhere = where.replace(/\$(\d+)/g, (_match, index: string) => `$${Number(index) + whereOffset}`);
+			params.push(...whereValues);
+			const setClause = [
+				...updateFields.map(([column], index) => `${column} = $${index + 1}`),
+				`updated_at = $${whereOffset}`
+			].join(', ');
+			const result = await this.query(
+				`UPDATE ${this.table} SET ${setClause} WHERE ${adjustedWhere}`,
+				params
+			);
+			return result.rowCount === 1 ? {...Object.fromEntries(updateFields), [primaryKey]: fields[primaryKey]} : false;
+		} catch (error) {
+			log.warning(`Error updating ${this.table}: ${error}`);
 			return false;
 		}
 	}
@@ -198,5 +322,45 @@ export default class model_base
 	{
 		this.bindParams = [];
 		return this;
+	}
+
+	async beginTransaction(): Promise<boolean>
+	{
+		if (this.transactionClient) return false;
+		const client = await database_pg.createPool().connect();
+		try {
+			await client.query('BEGIN');
+			this.transactionClient = client;
+			return true;
+		} catch (error) {
+			client.release();
+			throw error;
+		}
+	}
+
+	async rollBack(): Promise<boolean>
+	{
+		const client = this.transactionClient;
+		if (!client) return false;
+		try {
+			await client.query('ROLLBACK');
+			return true;
+		} finally {
+			this.transactionClient = undefined;
+			client.release();
+		}
+	}
+
+	async commit(): Promise<boolean>
+	{
+		const client = this.transactionClient;
+		if (!client) return false;
+		try {
+			await client.query('COMMIT');
+			return true;
+		} finally {
+			this.transactionClient = undefined;
+			client.release();
+		}
 	}
 }

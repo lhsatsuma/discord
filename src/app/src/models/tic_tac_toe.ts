@@ -19,10 +19,11 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import {v7 as uuidV7} from 'uuid';
-import type {PoolClient} from 'pg';
-import database_pg from '#includes/database/database_pg.ts';
-import log from '#includes/log.ts';
+
+import model_base from '#models/base.ts';
+import model_server_members from '#models/server_members.ts';
+import {fieldTypeInterface} from '../interfaces/fieldInterface.ts';
+import type {fieldInterface} from '../interfaces/fieldInterface.ts';
 
 export type ticTacToeMark = 'X' | 'O' | null;
 export type ticTacToeDifficulty = 'easy' | 'medium' | 'hard';
@@ -38,68 +39,62 @@ type GameRecord = {
     board: ticTacToeMark[];
 };
 
-export default class model_tic_tac_toe
+const ticTacToeFields = {
+    id: {label: 'ID', type: fieldTypeInterface.uuid, minLength: 36, maxLength: 36, pk: true},
+    created_at: {label: 'Created At', type: fieldTypeInterface.datetime},
+    updated_at: {label: 'Updated At', type: fieldTypeInterface.datetime},
+    created_by: {label: 'Created By', type: fieldTypeInterface.string, maxLength: 255},
+    server: {label: 'Server', type: fieldTypeInterface.string, maxLength: 255},
+    user_id: {label: 'User ID', type: fieldTypeInterface.string, maxLength: 255},
+    against: {label: 'Against', type: fieldTypeInterface.string, maxLength: 36},
+    status: {label: 'Status', type: fieldTypeInterface.string, maxLength: 255},
+    win: {label: 'Winner', type: fieldTypeInterface.string, maxLength: 36},
+    level: {label: 'Level', type: fieldTypeInterface.string, maxLength: 255},
+    played_spots: {label: 'Played Spots', type: fieldTypeInterface.text},
+} as const satisfies Record<string, fieldInterface>;
+
+export default class model_tic_tac_toe extends model_base
 {
     table = 'tic_tac_toe';
+    fields: Record<string, fieldInterface> = ticTacToeFields;
 
     async createGame(game: GameRecord): Promise<boolean>
     {
-        let client: PoolClient;
         try {
-            client = await database_pg.createPool().connect();
-        } catch (error) {
-            log.warning(`Could not connect to save tic-tac-toe game ${game.id}: ${error}`);
-            return false;
-        }
+            if (!await new model_server_members().upsertMember(game.serverId, game.userId, game.username)) return false;
+            if (!await this.beginTransaction()) return false;
 
-        try {
-            await client.query('BEGIN');
-            await this.ensureServerMember(client, game.serverId, game.userId, game.username);
-            await client.query(
-                `INSERT INTO tic_tac_toe
-                    (id, created_at, updated_at, created_by, server, user_id, against, status, win, level, played_spots)
-                 VALUES ($1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, $2, $3, $4, $5, 'playing', NULL, $6, $7)`,
-                [game.id, game.userId, game.serverId, game.userId, game.against, game.difficulty, JSON.stringify(game.board)]
-            );
-            await client.query('COMMIT');
-            return true;
-        } catch (error) {
-            try {
-                await client.query('ROLLBACK');
-            } catch (rollbackError) {
-                log.warning(`Could not roll back tic-tac-toe game ${game.id}: ${rollbackError}`);
+            const saved = await this.insert({
+                id: game.id,
+                created_by: game.userId,
+                server: game.serverId,
+                user_id: game.userId,
+                against: game.against,
+                status: 'playing',
+                win: null,
+                level: game.difficulty,
+                played_spots: JSON.stringify(game.board),
+            });
+            if (!saved) {
+                await this.rollBack();
+                return false;
             }
-            log.warning(`Could not create tic-tac-toe game ${game.id}: ${error}`);
+
+            return await this.commit();
+        } catch {
+            await this.rollBack().catch(() => false);
             return false;
-        } finally {
-            client.release();
         }
     }
 
     async updateGame(gameId: string, board: ticTacToeMark[], status: ticTacToeStatus, winnerId: string | null): Promise<boolean>
     {
-        try {
-            const result = await database_pg.query(
-                `UPDATE tic_tac_toe
-                 SET played_spots = $1, status = $2, win = $3, updated_at = CURRENT_TIMESTAMP
-                 WHERE id = $4`,
-                [JSON.stringify(board), status, winnerId, gameId]
-            );
-            return result.rowCount === 1;
-        } catch (error) {
-            log.warning(`Could not update tic-tac-toe game ${gameId}: ${error}`);
-            return false;
-        }
-    }
-
-    private async ensureServerMember(client: PoolClient, serverId: string, userId: string, username: string): Promise<void>
-    {
-        await client.query(
-            `INSERT INTO server_members (id, created_at, updated_at, created_by, server, user_id, username)
-             VALUES ($1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'SYSTEM', $2, $3, $4)
-             ON CONFLICT (server, user_id) DO UPDATE
-             SET username = EXCLUDED.username, updated_at = CURRENT_TIMESTAMP`,
-            [uuidV7(), serverId, userId, username]
-        );
+        const updated = await this.updateWhere({
+            id: gameId,
+            played_spots: JSON.stringify(board),
+            status,
+            win: winnerId,
+        }, 'id = $1', [gameId]);
+        return updated !== false;
     }
 }
