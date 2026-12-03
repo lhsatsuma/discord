@@ -39,6 +39,10 @@ DBIKE BOT is a Discord community bot with a web dashboard. The repository contai
 
 Command modules are grouped by command under `src/app/src/controllers/commands/<name>/`. The main module is `<name>.ts`; optional subcommands live under `subs/`. Shared command, subcommand, and modal behavior is in `src/app/src/includes/commands/`. Events and modals are discovered from their corresponding controller directories. Locale strings are JSON files under `src/app/src/locales/<locale>/`.
 
+### Discord bot models
+
+Models for database is explicit one for table. Every model must use `src/app/src/models/base.ts` as a base model. The base model has multiple functions that can work with every model.
+
 ### Dashboard API
 
 The Laravel application in `src/dashboard/backend/` exposes JSON routes declared in `routes/api.php`; it is not the React page server. `DashboardAuthController` starts and exchanges Discord OAuth, issues dashboard JWT sessions, and exposes public configuration. `DashboardJwtMiddleware` authenticates bearer tokens. `AdminConfigController` verifies that a signed-in Discord user can manage a requested guild before returning or saving its settings. Superadmin-only operations are implemented in `SuperadminController` and related content controllers.
