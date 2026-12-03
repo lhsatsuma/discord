@@ -39,15 +39,17 @@ DBIKE BOT is a Discord community bot with a web dashboard. The repository contai
 
 Command modules are grouped by command under `src/app/src/controllers/commands/<name>/`. The main module is `<name>.ts`; optional subcommands live under `subs/`. Shared command, subcommand, and modal behavior is in `src/app/src/includes/commands/`. Events and modals are discovered from their corresponding controller directories. Locale strings are JSON files under `src/app/src/locales/<locale>/`.
 
+The bot runs TypeScript using Node's built-in type stripping. Keep runtime source to erasable TypeScript syntax: do not use parameter properties, enums, namespaces, or other syntax that requires a TypeScript transform. Declare class properties and assign them in the constructor explicitly.
+
 ### Discord bot models
 
 Use one bot model per database table. Each model owns that table's field definitions, validation metadata, and table-specific queries. Cross-table workflows should call the relevant models instead of copying their field definitions or issuing their queries from another model.
 
-Every bot model extends `src/app/src/models/base.ts`. Use the base model's parameterized CRUD helpers (`select`, `insert`, `update`, and `updateWhere`) instead of calling the PostgreSQL pool directly. Bind values with `bind()` when building a `select()` filter; the base query path clears bind state after each query, so callers should not manually call `resetBind()`. Only interpolate trusted SQL identifiers or fixed clauses. Keep field definitions as allowlists for the columns a model can write.
+Every bot model extends `src/app/src/models/base.ts`. Use the base model's parameterized CRUD helpers (`select`, `insert`, `update`, and `updateWhere`) instead of calling the PostgreSQL pool directly for ordinary CRUD. Bind values with `bind()` when building a `select()` filter; the base query path clears bind state automatically, so callers should not call `resetBind()`. Never interpolate user-provided values into SQL. Only interpolate trusted SQL identifiers or fixed clauses. Keep field definitions as allowlists for the columns a model can write.
 
 Do not switch a model's table to perform CRUD for another table. Use the other table's model so its field definitions, validation, and query behavior stay together.
 
-Transactions are scoped to the model instance that starts them. Use `beginTransaction()`, `commit()`, and `rollBack()` around multi-query writes owned by that model. Queries issued by another model use its own connection and are not covered by the first model's transaction. Do not assume that starting a transaction on one model makes another model's writes atomic with it; design and review cross-table workflows with this boundary in mind.
+Transactions are scoped to the model instance that starts them. Use `beginTransaction()`, `commit()`, and `rollBack()` around multi-query writes owned by that model. Queries issued by another model use its own connection and are not covered by the first model's transaction. Do not assume that starting a transaction on one model makes another model's writes atomic with it; design and review cross-table workflows with this boundary in mind. A `FOR UPDATE` lock is useful only when the locked read and the dependent writes run on the same active transaction connection.
 
 Use the table-specific model for related reads and writes even when a feature method is orchestrated by another model. Keep public model methods focused on domain operations and preserve their established return conventions (`false`, `null`, or a record) for callers.
 
