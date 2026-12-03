@@ -85,11 +85,27 @@ export default class model_community_court
                 [uuidV7(), server, accuserId, accuserName.slice(0, 255), uuidV7(), accusedId, accusedName.slice(0, 255)]
             );
             const id = uuidV7();
-            const inserted = await client.query(
-                `INSERT INTO community_court_cases (id, server, accusation, created_by)
-                 VALUES ($1, $2, $3, $4) RETURNING *`,
-                [id, server, accusation.trim(), accuserId]
+            const [participantA, participantB] = [accuserId, accusedId].sort();
+            const participantColumns = await client.query(
+                `SELECT count(*)::int AS count
+                 FROM information_schema.columns
+                 WHERE table_schema = current_schema()
+                   AND table_name = 'community_court_cases'
+                   AND column_name IN ('participant_a', 'participant_b')`
             );
+            const hasLegacyParticipantColumns = Number(participantColumns.rows[0]?.count) === 2;
+            const inserted = hasLegacyParticipantColumns
+                ? await client.query(
+                    `INSERT INTO community_court_cases
+                        (id, server, accusation, created_by, participant_a, participant_b)
+                     VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+                    [id, server, accusation.trim(), accuserId, participantA, participantB]
+                )
+                : await client.query(
+                    `INSERT INTO community_court_cases (id, server, accusation, created_by)
+                     VALUES ($1, $2, $3, $4) RETURNING *`,
+                    [id, server, accusation.trim(), accuserId]
+                );
             await client.query(
                 `INSERT INTO community_court_case_participants (id, server, user_id, case_id, role, created_by)
                  VALUES ($1, $2, $3, $4, 'accuser', $3), ($5, $2, $6, $4, 'accused', $6)`,
@@ -131,15 +147,31 @@ export default class model_community_court
         try {
             await client.query('BEGIN');
             const caseResult = await client.query(
-                `SELECT c.server,
-                    (SELECT count(*)::int FROM community_court_evidences e WHERE e.case_id = c.id) AS evidence_count
+                `SELECT c.server
                  FROM community_court_cases c
                  WHERE c.id = $1 AND c.status IN ('awaiting_accusation', 'awaiting_defense') AND c.defense IS NULL
                    AND EXISTS (SELECT 1 FROM community_court_case_participants p WHERE p.case_id = c.id AND p.user_id = $2 AND p.role = 'accuser')
                  FOR UPDATE OF c`,
                 [caseId, userId]
             );
-            if (!caseResult.rows[0] || Number(caseResult.rows[0].evidence_count) + evidenceItems.length > 10) {
+            if (!caseResult.rows[0]) {
+                await client.query('ROLLBACK');
+                return null;
+            }
+
+            const evidenceCounts = await client.query(
+                `SELECT count(*) FILTER (WHERE kind IN ('text', 'link'))::int AS text_link_count,
+                        count(*) FILTER (WHERE kind = 'image')::int AS image_count
+                 FROM community_court_evidences
+                 WHERE case_id = $1`,
+                [caseId]
+            );
+            const textLinkCount = evidenceItems.filter(item => item.kind === 'text' || item.kind === 'link').length;
+            const imageCount = evidenceItems.filter(item => item.kind === 'image').length;
+            if (
+                Number(evidenceCounts.rows[0].text_link_count) + textLinkCount > 2
+                || Number(evidenceCounts.rows[0].image_count) + imageCount > 2
+            ) {
                 await client.query('ROLLBACK');
                 return null;
             }
