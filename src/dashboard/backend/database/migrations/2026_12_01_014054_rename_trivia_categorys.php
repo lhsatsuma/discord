@@ -32,9 +32,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (Schema::hasTable('trivia_categorys') && ! Schema::hasTable('games_categorys')) {
-            Schema::rename('trivia_categorys', 'games_categorys');
-        }
+        Schema::rename('trivia_categorys', 'games_categorys');
     }
 
     /**
@@ -42,8 +40,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        if (Schema::hasTable('games_categorys') && ! Schema::hasTable('trivia_categorys')) {
-            Schema::rename('games_categorys', 'trivia_categorys');
-        }
+        Schema::rename('games_categorys', 'trivia_categorys');
     }
 };

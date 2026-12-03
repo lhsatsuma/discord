@@ -62,7 +62,7 @@ class AdminConfigController extends Controller
         return response()->json(['servers' => $guilds]);
     }
 
-    public function show(Request $request, string $serverId, DiscordApi $discordApi, DashboardGuilds $dashboardGuilds, TwitchEventSub $twitchEventSub): JsonResponse
+    public function show(Request $request, string $serverId, DiscordApi $discordApi, DashboardGuilds $dashboardGuilds): JsonResponse
     {
         [$guilds, $error] = $this->verifiedGuilds($request, $dashboardGuilds);
         if ($error) return $error;
@@ -90,16 +90,8 @@ class AdminConfigController extends Controller
                 $config = $serverConfig->get($code);
                 return $config?->long_value ?? $config?->value;
             };
-            $twitchChannels = json_decode($configValue('twitch_broadcaster_channels') ?? 'null', true);
-            if (! is_array($twitchChannels)) {
-                $legacyIds = json_decode($configValue('twitch_broadcasters') ?? '[]', true);
-                try {
-                    $twitchChannels = is_array($legacyIds) ? $twitchEventSub->channelUrlsForBroadcasterIds(array_values(array_filter($legacyIds, 'is_string'))) : [];
-                } catch (Throwable $error) {
-                    Log::warning('Could not resolve legacy Twitch broadcaster IDs for dashboard display.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
-                    $twitchChannels = [];
-                }
-            }
+            $twitchChannels = json_decode($configValue('twitch_broadcaster_channels') ?? '[]', true);
+            $twitchChannels = is_array($twitchChannels) ? array_values(array_filter($twitchChannels, 'is_string')) : [];
             $locale = $configValue('locale');
             $locale = in_array($locale, self::SUPPORTED_LOCALES, true) ? $locale : self::DEFAULT_LOCALE;
             $availableTriviaCategoryIds = TriviaCategory::idsForLocale($locale);

@@ -53,28 +53,15 @@ const TOKEN_KEY = 'guilddesk.jwt'
 const PROFILE_KEY = 'guilddesk.user'
 
 function readAuthValue(key: string): string | null {
-  const persistentValue = localStorage.getItem(key)
-  if (persistentValue) {
-    sessionStorage.removeItem(key)
-    return persistentValue
-  }
-
-  const previousTabValue = sessionStorage.getItem(key)
-  if (previousTabValue) {
-    localStorage.setItem(key, previousTabValue)
-    sessionStorage.removeItem(key)
-  }
-  return previousTabValue
+  return localStorage.getItem(key)
 }
 
 function storeAuthValue(key: string, value: string): void {
   localStorage.setItem(key, value)
-  sessionStorage.removeItem(key)
 }
 
 function removeAuthValue(key: string): void {
   localStorage.removeItem(key)
-  sessionStorage.removeItem(key)
 }
 
 function readStoredUser(): User | null {
