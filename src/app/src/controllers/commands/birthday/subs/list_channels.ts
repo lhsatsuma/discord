@@ -27,6 +27,7 @@ import model_birthday_channels from '#models/birthday_channels.ts';
 
 export default class birthday_list_channels extends appSubCommandBase
 {
+    deferEphemeral = true;
     cooldown = 3;
     parentName = 'birthday';
     name = 'list_channels';

@@ -130,11 +130,23 @@ export default class InteractionCreate
             return;
         }
 
-        await interaction.deferReply();
-        const commandInteraction = this.withDeferredReply(interaction);
+        const shouldDefer = command.deferBeforeExecute !== false;
+        const deferEphemeral = command.deferEphemeral === true;
+        let commandInteraction = interaction;
+        let hasCommandResponse = () => interaction.replied || interaction.deferred;
+        if (shouldDefer) {
+            if (deferEphemeral) {
+                await interaction.deferReply({flags: [MessageFlags.Ephemeral]});
+            } else {
+                await interaction.deferReply();
+            }
+            const deferredResponse = this.withDeferredReply(interaction, deferEphemeral);
+            commandInteraction = deferredResponse.interaction;
+            hasCommandResponse = deferredResponse.hasResponded;
+        }
         try {
             const result = await command.execute(commandInteraction);
-            if (!result) {
+            if (!result && !hasCommandResponse()) {
                 throw new Error('Command failed!');
             }
             if (cooldownSeconds) {
@@ -144,34 +156,52 @@ export default class InteractionCreate
             const errorDetails = error instanceof Error ? error.stack ?? error.message : String(error);
             log.warning('Error executing command: ' + errorDetails);
             try {
-                await commandInteraction.reply({
-                    content: lang.translate('globals', 'CMD_ERROR'),
-                    flags: [MessageFlags.Ephemeral]
-                });
+                if (shouldDefer && !hasCommandResponse()) {
+                    await commandInteraction.reply({
+                        content: lang.translate('globals', 'CMD_ERROR'),
+                        flags: [MessageFlags.Ephemeral]
+                    });
+                } else if (!shouldDefer && !interaction.replied && !interaction.deferred) {
+                    await interaction.reply({
+                        content: lang.translate('globals', 'CMD_ERROR'),
+                        flags: [MessageFlags.Ephemeral]
+                    });
+                }
             } catch (responseError) {
                 log.warning(`Could not send command error response: ${responseError}`);
             }
         }
     }
 
-    private withDeferredReply(interaction: ChatInputCommandInteraction): ChatInputCommandInteraction
+    private withDeferredReply(
+        interaction: ChatInputCommandInteraction,
+        deferredEphemeral: boolean
+    ): {interaction: ChatInputCommandInteraction; hasResponded: () => boolean}
     {
         let response: Awaited<ReturnType<ChatInputCommandInteraction['fetchReply']>> | null = null;
-        let originalDeleted = false;
+        let hasResponded = false;
 
-        return new Proxy(interaction, {
+        const deferredInteraction = new Proxy(interaction, {
             get(target, property) {
                 if (property === 'reply') {
                     return async (options: Parameters<ChatInputCommandInteraction['reply']>[0]) => {
-                        response = await target.followUp(options);
-                        if (!originalDeleted) {
-                            try {
-                                await target.deleteReply();
-                                originalDeleted = true;
-                            } catch (error) {
-                                log.warning(`Could not remove deferred command response ${target.id}: ${error}`);
-                            }
+                        const flags = typeof options === 'object' && options !== null && 'flags' in options
+                            ? options.flags
+                            : undefined;
+                        const ephemeral = flags === MessageFlags.Ephemeral
+                            || (typeof flags === 'number' && (flags & MessageFlags.Ephemeral) !== 0)
+                            || (Array.isArray(flags) && flags.some(flag => flag === MessageFlags.Ephemeral || flag === 'Ephemeral'));
+                        if (deferredEphemeral) {
+                            const editOptions = typeof options === 'object' && options !== null && 'flags' in options
+                                ? Object.fromEntries(Object.entries(options).filter(([key]) => key !== 'flags'))
+                                : options;
+                            response = await target.editReply(editOptions as Parameters<ChatInputCommandInteraction['editReply']>[0]);
+                        } else {
+                            response = ephemeral
+                                ? await target.followUp(options)
+                                : await target.editReply(options as Parameters<ChatInputCommandInteraction['editReply']>[0]);
                         }
+                        hasResponded = true;
                         return response;
                     };
                 }
@@ -179,8 +209,17 @@ export default class InteractionCreate
                     return async () => undefined;
                 }
                 if (property === 'editReply') {
-                    return async (options: Parameters<ChatInputCommandInteraction['editReply']>[0]) =>
-                        response ? response.edit(options) : target.editReply(options);
+                    return async (options: Parameters<ChatInputCommandInteraction['editReply']>[0]) => {
+                        hasResponded = true;
+                        return response ? response.edit(options) : target.editReply(options);
+                    };
+                }
+                if (property === 'followUp') {
+                    return async (options: Parameters<ChatInputCommandInteraction['followUp']>[0]) => {
+                        response = await target.followUp(options);
+                        hasResponded = true;
+                        return response;
+                    };
                 }
                 if (property === 'fetchReply') {
                     return async () => response ?? target.fetchReply();
@@ -193,5 +232,6 @@ export default class InteractionCreate
                 return typeof value === 'function' ? value.bind(target) : value;
             },
         });
+        return {interaction: deferredInteraction, hasResponded: () => hasResponded};
     }
 }

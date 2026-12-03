@@ -26,6 +26,7 @@ import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 import modal_memes_add from '#modals/memes/add.ts';
 export default class memes_add extends appSubCommandBase
 {
+    deferBeforeExecute = false;
     cooldown = 3;
     parentName = 'memes';
     name = 'add';

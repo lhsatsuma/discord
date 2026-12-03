@@ -31,6 +31,8 @@ export default interface appCommandInterface
     name: string;
     hasSubcommands: boolean;
     cooldown: number;
+    deferBeforeExecute: boolean;
+    deferEphemeral: boolean;
     inactive: boolean;
     commandLocaleName: string;
     fullCommandLocaleName: string;

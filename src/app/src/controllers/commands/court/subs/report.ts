@@ -29,6 +29,7 @@ import {postReport} from '#commands/court/courtHelpers.ts';
 
 export default class court_report extends appSubCommandBase
 {
+    deferEphemeral = true;
     parentName = 'court';
     name = 'report';
     cooldown = 20;

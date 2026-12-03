@@ -26,6 +26,7 @@ import model_pickup_lines from '#models/pickup_lines.ts';
 import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 export default class pickup_lines_add extends appSubCommandBase
 {
+    deferEphemeral = true;
     cooldown = 3;
     parentName = 'pickup_lines';
     name = 'add';

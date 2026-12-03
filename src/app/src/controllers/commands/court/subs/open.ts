@@ -29,6 +29,7 @@ import {publishCaseNotice} from '#commands/court/courtHelpers.ts';
 
 export default class court_open extends appSubCommandBase
 {
+    deferEphemeral = true;
     parentName = 'court';
     name = 'open';
     cooldown = 10;

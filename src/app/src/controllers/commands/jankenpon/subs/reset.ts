@@ -27,6 +27,7 @@ import model_jankenpon from '#models/jankenpon.ts';
 
 export default class jankenpon_reset extends appSubCommandBase
 {
+    deferEphemeral = true;
     cooldown = 3;
     parentName = 'jankenpon';
     name = 'reset';

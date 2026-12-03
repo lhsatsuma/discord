@@ -27,6 +27,7 @@ import modelCourt from '#models/community_court.ts';
 
 export default class court_evidence extends appSubCommandBase
 {
+    deferEphemeral = true;
     parentName = 'court';
     name = 'evidence';
 
