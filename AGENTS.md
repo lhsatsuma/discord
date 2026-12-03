@@ -43,11 +43,11 @@ Command modules are grouped by command under `src/app/src/controllers/commands/<
 
 Use one bot model per database table. Each model owns that table's field definitions, validation metadata, and table-specific queries. Cross-table workflows should call the relevant models instead of copying their field definitions or issuing their queries from another model.
 
-Every bot model extends `src/app/src/models/base.ts`. Use the base model's parameterized query and CRUD helpers (`select`, `insert`, `update`, `updateWhere`, `selectFrom`, and `updateFrom`) instead of calling the PostgreSQL pool directly. Bind values as parameters; only interpolate trusted SQL identifiers or fixed clauses. Keep field definitions as allowlists for the columns a model can write.
+Every bot model extends `src/app/src/models/base.ts`. Use the base model's parameterized CRUD helpers (`select`, `insert`, `update`, and `updateWhere`) instead of calling the PostgreSQL pool directly. Bind values with `bind()` when building a `select()` filter; the base query path clears bind state after each query, so callers should not manually call `resetBind()`. Only interpolate trusted SQL identifiers or fixed clauses. Keep field definitions as allowlists for the columns a model can write.
 
-Do not use `withTable()` to make one table's model perform CRUD for another table. Use the other table's model. `withTable()` is for short-lived generic base operations and must restore the original table and field definitions after the operation.
+Do not switch a model's table to perform CRUD for another table. Use the other table's model so its field definitions, validation, and query behavior stay together.
 
-For operations that write to multiple tables, begin the transaction once on the coordinating model. Call other models through `withTransactionFrom()` while that transaction is active so their queries use the same PostgreSQL connection. Commit only after all writes succeed; roll back on failure. Do not start an independent transaction in a participating model.
+Transactions are scoped to the model instance that starts them. Use `beginTransaction()`, `commit()`, and `rollBack()` around multi-query writes owned by that model. Queries issued by another model use its own connection and are not covered by the first model's transaction. Do not assume that starting a transaction on one model makes another model's writes atomic with it; design and review cross-table workflows with this boundary in mind.
 
 Use the table-specific model for related reads and writes even when a feature method is orchestrated by another model. Keep public model methods focused on domain operations and preserve their established return conventions (`false`, `null`, or a record) for callers.
 
