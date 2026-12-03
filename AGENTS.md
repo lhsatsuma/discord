@@ -107,6 +107,8 @@ The React application is in `src/dashboard/frontend/src/`. `router.ts` owns brow
 
 Public pages include `/`, `/user-guide`, `/administrator-guide`, and the legal pages. Signed-in dashboard pages use `/dashboard/...`. When changing a frontend route, update `router.ts` and the navigation or links that point to it. Browser routes and backend `/api` endpoint paths are separate namespaces; do not rename one as if it were the other.
 
+User Guide topics are individual Markdown files under `src/dashboard/frontend/src/content/userCommands/`, one per sidebar topic. `pages/UserGuidePage.tsx` maps those imports to sidebar groups and hash IDs, and displays only the selected topic. Keep each file scoped to its own topic; when adding or renaming a topic, update the import, group entry, ID, and label together. Markdown topic files start with the repository MIT notice in an HTML comment; `lib/renderMarkdown.tsx` strips that leading notice before rendering. Preserve the sidebar hash navigation and ensure IDs match the topic links.
+
 ## Shared data and event flows
 
 - PostgreSQL is shared by the bot and dashboard backend. The bot's models in `src/app/src/models/` issue SQL through `includes/database/database_pg.ts`; they are not Laravel Eloquent models. Laravel migrations and models manage dashboard tables and shared records. Coordinate schema changes across both applications.
