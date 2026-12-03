@@ -41,7 +41,17 @@ Command modules are grouped by command under `src/app/src/controllers/commands/<
 
 ### Discord bot models
 
-Models for database is explicit one for table. Every model must use `src/app/src/models/base.ts` as a base model. The base model has multiple functions that can work with every model.
+Use one bot model per database table. Each model owns that table's field definitions, validation metadata, and table-specific queries. Cross-table workflows should call the relevant models instead of copying their field definitions or issuing their queries from another model.
+
+Every bot model extends `src/app/src/models/base.ts`. Use the base model's parameterized query and CRUD helpers (`select`, `insert`, `update`, `updateWhere`, `selectFrom`, and `updateFrom`) instead of calling the PostgreSQL pool directly. Bind values as parameters; only interpolate trusted SQL identifiers or fixed clauses. Keep field definitions as allowlists for the columns a model can write.
+
+Do not use `withTable()` to make one table's model perform CRUD for another table. Use the other table's model. `withTable()` is for short-lived generic base operations and must restore the original table and field definitions after the operation.
+
+For operations that write to multiple tables, begin the transaction once on the coordinating model. Call other models through `withTransactionFrom()` while that transaction is active so their queries use the same PostgreSQL connection. Commit only after all writes succeed; roll back on failure. Do not start an independent transaction in a participating model.
+
+Use the table-specific model for related reads and writes even when a feature method is orchestrated by another model. Keep public model methods focused on domain operations and preserve their established return conventions (`false`, `null`, or a record) for callers.
+
+Bot commands are localized under `src/app/src/locales/<locale>/`. Add or update command and option strings in every supported locale, including `en-US` and `pt-BR`, when changing slash commands.
 
 ### Dashboard API
 
@@ -51,33 +61,39 @@ Backend business logic is split between `app/Http/Controllers`, `app/Services`, 
 
 
 ### Dashboard migrations
-Every table must have columns:
-```
+
+Every application table must include the shared audit columns:
+
+```php
 $table->uuid('id')->primary();
 $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
 $table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
 $table->string('created_by')->default('SYSTEM');
 ```
 
-If guild and member is required in table, the column must be:
-```
+When a table requires both a guild and a member, use the shared member key and foreign key:
+
+```php
 $table->string('server');
 $table->string('user_id');
 $table->foreign(['server', 'user_id'])->references(['server', 'user_id'])->on('server_members');
 ```
 
-If guild is required in table, the column must be:
-```
+When a table requires a guild but not a member, use the shared server foreign key:
+
+```php
 $table->string('server');
 $table->foreign('server')->references('id')->on('servers');
 ```
-```
+
+Give unique constraints and indexes explicit, stable names where the schema needs them. Keep migration `up()` behavior strict: fail when its expected starting schema is missing rather than silently skipping part of the migration. Add a new migration for schema changes that have already shipped; do not rewrite an applied migration to change a deployed database's history. Make `down()` reverse the specific schema change in the matching migration order.
 
 
 ### Dashboard server config
 
-All configs must be on table `server_config`;
-See migration `src\dashboard\backend\database\migrations\2026_12_02_000001_create_community_court_tables.php` to table definitions;
+All per-server settings belong in `server_config`, not as feature-specific columns on `servers` or in parallel configuration tables. Read and write settings through the existing backend configuration models/services and keep the bot cache invalidation or Redis update event in sync when a setting affects bot behavior.
+
+For shared feature table conventions, see `src/dashboard/backend/database/migrations/2026_12_02_000001_create_community_court_tables.php`.
 
 ### Dashboard frontend
 
@@ -97,7 +113,10 @@ Public pages include `/`, `/user-guide`, `/administrator-guide`, and the legal p
 
 - **New-file license requirement:** Start every new first-party text/source file with the full MIT License notice from the repository's `LICENSE`, in a comment syntax valid for that file type. For PHP, keep `<?php` as the first bytes and put the notice immediately after it. For HTML or Blade templates, use an HTML or Blade comment without moving required document declarations. JSON cannot contain comments; set its supported `license` metadata where applicable rather than making the JSON invalid. Do not add source-file headers to binary assets.
 - For a feature that spans UI, API, and bot behavior, inspect all three layers before changing contracts. Keep API request and response shapes consistent between Laravel controllers and frontend API callers.
+- Validate dashboard input in Laravel and verify the signed-in user's permission to manage the requested guild on every protected server endpoint. Never trust a guild ID or role supplied by the frontend as proof of authorization.
+- When adding a bot interaction, keep its slash command schema, interaction handlers, permissions, and locale strings aligned. Use Discord mentions and `allowedMentions` deliberately so user-visible pings match the intended behavior.
 - Keep credentials and deployment-specific paths in environment configuration. Use the relevant `.env.example` files and installation guide; never add real secrets to source or documentation.
 - Follow the local conventions of each project. Bot dependencies and scripts are in `src/app/package.json`; PHP dependencies and scripts are in `src/dashboard/backend/composer.json`; frontend dependencies and scripts are in `src/dashboard/frontend/package.json`.
+- Use the package's declared build and lint scripts when they help validate a change. Run test scripts when requested. Do not add dependencies or generated/minified artifacts when a source change is sufficient.
 - Read `docs/wiki/Installation.md` for local setup, deployment topology, environment variables, and database/Redis configuration. Read the more specific wiki guides for command behavior before changing user-facing bot features.
 - Keep changes scoped to the requested behavior. Update migrations when database schema changes, and update docs when configuration or deployment requirements change.
