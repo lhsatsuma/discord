@@ -103,7 +103,7 @@ export default class model_trivia_members extends model_base
             );
 
             const usageResult = await this.select(
-                `COUNT(*) FILTER (WHERE answered = true AND created_at >= CURRENT_DATE)::int AS daily_count,
+                `COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE)::int AS daily_count,
                  COUNT(*) FILTER (
                     WHERE answer IS NULL
                       AND answered = false
