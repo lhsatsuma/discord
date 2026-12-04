@@ -46,7 +46,7 @@ Route::middleware(['dashboard.jwt', 'throttle:120,1'])->group(function (): void 
     Route::post('/trivia/categories', [TriviaContentController::class, 'storeLibraryCategory'])->middleware('throttle:10,1');
     Route::post('/games/categories', [TriviaContentController::class, 'storeLibraryCategory'])->middleware('throttle:10,1');
     Route::post('/trivia/questions', [TriviaContentController::class, 'storeLibraryQuestion'])->middleware('throttle:10,1');
-    Route::post('/trivia/questions/import', [TriviaContentController::class, 'importLibraryQuestions'])->middleware('throttle:3,1');
+    Route::post('/trivia/questions/import', [TriviaContentController::class, 'importLibraryQuestions'])->middleware('throttle:10,1');
     Route::get('/hangman/library/words', [HangmanContentController::class, 'libraryWords']);
     Route::post('/hangman/words', [HangmanContentController::class, 'storeWord'])->middleware('throttle:10,1');
     Route::post('/hangman/words/import', [HangmanContentController::class, 'importWords'])->middleware('throttle:3,1');

@@ -126,7 +126,7 @@ class HangmanContentController extends Controller
         }
 
         $data = $request->validate([
-            'words' => ['required', 'array', 'min:1', 'max:20'],
+            'words' => ['required', 'array', 'min:1', 'max:100'],
             'words.*.category' => ['required', 'uuid'],
             'words.*.difficulty' => ['required', 'in:easy,medium,hard'],
             'words.*.word' => ['required', 'string', 'max:255'],
