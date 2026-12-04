@@ -22,6 +22,7 @@
 import { useEffect, useState } from 'react'
 import administratorGuide from '../content/Administrator-Guide.md?raw'
 import courtGuide from '../content/userCommands/Court.md?raw'
+import blackjackGuide from '../content/userCommands/Blackjack.md?raw'
 import hangmanGuide from '../content/userCommands/Hangman.md?raw'
 import jankenponGuide from '../content/userCommands/Jankenpon.md?raw'
 import ticTacToeGuide from '../content/userCommands/Tic-tac-toe.md?raw'
@@ -40,6 +41,7 @@ const emptyLinks: DashboardPublicLinks = { bot_invite: null, support_invite: nul
 
 const userGuideGroups = [
   { title: 'Games', sections: [
+    { label: 'Blackjack', id: 'blackjack', content: blackjackGuide },
     { label: 'Court', id: 'court', content: courtGuide },
     { label: 'Hangman', id: 'hangman', content: hangmanGuide },
     { label: 'Jankenpon', id: 'jankenpon', content: jankenponGuide },

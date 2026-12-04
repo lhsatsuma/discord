@@ -48,6 +48,36 @@ export default class model_game_rankings extends model_base
     table = 'game_rankings';
     fields: Record<string, fieldInterface> = rankingFields;
 
+    async spendPoints(server: string, userId: string, amount: number): Promise<'spent' | 'insufficient' | false>
+    {
+        if (!Number.isFinite(amount) || amount <= 0) return false;
+        try {
+            for (let attempt = 0; attempt < 3; attempt++) {
+                this.resetFields();
+                const selected = await this.select(
+                    'id, points',
+                    [],
+                    `server = ${this.bind(server)} AND user_id = ${this.bind(userId)}`,
+                    '',
+                    1
+                );
+                const current = selected.rows[0] as {id: string; points: string | number} | undefined;
+                if (!current) return 'insufficient';
+                const oldPoints = Number(current.points);
+                if (oldPoints < amount) return 'insufficient';
+                const saved = await this.save(
+                    {id: current.id, points: oldPoints - amount},
+                    {where: {sql: 'points = $1 AND points >= $2', values: [oldPoints, amount]}}
+                );
+                if (saved) return 'spent';
+            }
+            return false;
+        } catch (error) {
+            log.warning(`Could not spend game ranking points for ${server}/${userId}: ${error}`);
+            return false;
+        }
+    }
+
     async addPoints(server: string, userId: string, points: number): Promise<boolean>
     {
         if (!Number.isFinite(points) || points === 0) return true;
