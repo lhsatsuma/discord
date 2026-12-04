@@ -72,7 +72,7 @@ export function DashboardTemplate({ user, active, children, onHome, onUserGuide,
   return <div className="app-shell">
     {showHeader && <header className="topbar">
       <a className="brand" href={routePaths.landing}>
-        <span className="brand-mark"><Icon name="discord" size={23}/></span>
+        <img className="brand-mark" src="/logo.png" alt="DBIKE BOT" />
         <span>guild<span className="brand-soft">desk</span><small>SERVER CONTROL CENTER</small></span>
       </a>
       <nav className="top-nav">
