@@ -35,11 +35,13 @@ import {
     TextInputStyle,
     type ButtonInteraction,
     type ChatInputCommandInteraction,
+    type Message,
     type User,
 } from 'discord.js';
 import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 import lang from '#includes/lang.ts';
 import log from '#includes/log.ts';
+import {safeEditMessage} from '#includes/utils.ts';
 import model_servers from '#models/server.ts';
 import model_hangman_words from '#models/hangman_words.ts';
 import type {hangmanPlayerResult, hangmanWordRecord} from '#models/hangman_words.ts';
@@ -160,7 +162,7 @@ export default class hangman_play extends appSubCommandBase
             allowedMentions: {parse: []},
         });
 
-        const message = await interaction.fetchReply();
+        const message = await interaction.fetchReply() as Message;
         while (!state.endReason) {
             let button: ButtonInteraction;
             try {
@@ -195,7 +197,10 @@ export default class hangman_play extends appSubCommandBase
                 state.hintsRevealed++;
                 actingPlayer.hintsUsed++;
                 this.advanceTurn(state);
-                await message.edit({embeds: [this.renderEmbed(state)], components: this.buildButtons(state)});
+                if (!await safeEditMessage(message, {embeds: [this.renderEmbed(state)], components: this.buildButtons(state)}, 'Hangman game')) {
+                    state.endReason = 'timeout';
+                    break;
+                }
                 continue;
             }
 
@@ -272,7 +277,10 @@ export default class hangman_play extends appSubCommandBase
             }
 
             if (!state.endReason) this.advanceTurn(state);
-            await message.edit({embeds: [this.renderEmbed(state)], components: this.buildButtons(state)});
+            if (!await safeEditMessage(message, {embeds: [this.renderEmbed(state)], components: this.buildButtons(state)}, 'Hangman game')) {
+                if (!state.endReason) state.endReason = 'timeout';
+                break;
+            }
         }
 
         const results = state.players.map(player => ({
@@ -286,11 +294,11 @@ export default class hangman_play extends appSubCommandBase
         const saved = await new model_hangman_words().recordResults(serverId, word.id, results);
         if (!saved) log.warning(`Could not save the result of hangman game ${state.id}.`);
 
-        await message.edit({
+        await safeEditMessage(message, {
             embeds: [this.renderEmbed(state, !saved)],
             components: [],
             allowedMentions: {parse: []},
-        });
+        }, 'Hangman game');
         return true;
     }
 
