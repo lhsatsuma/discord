@@ -110,60 +110,33 @@ export default class model_trivia_members extends model_base
                 return {status: 'active_question'};
             }
 
-            const freshDifficulties = await this.query(
+            const availableDifficultyRows = await this.query(
                 `SELECT q.difficulty::int AS difficulty
                  FROM trivia_questions AS q
                  INNER JOIN games_categorys AS c ON c.id = q.category
                  WHERE c.locale = $1 AND c.approved = true AND q.approved = true
                    AND q.category = ANY($2::uuid[])
-                   AND NOT EXISTS (
-                       SELECT 1
-                       FROM ${this.table} AS member
-                       WHERE member.server = $3
-                         AND member.user_id = $4
-                         AND member.question = q.id
-                         AND member.answered = true
-                   )
                  GROUP BY q.difficulty
                  ORDER BY q.difficulty`,
-                [fields.locale, fields.categoryIds, fields.server, fields.user_id]
+                [fields.locale, fields.categoryIds]
             );
-            const availableDifficulties = freshDifficulties.rows.map(row => Number(row.difficulty));
+            const availableDifficulties = availableDifficultyRows.rows.map(row => Number(row.difficulty));
 
             if (availableDifficulties.length && !availableDifficulties.includes(fields.difficulty)) {
                 await this.commit();
                 return {status: 'difficulty_unavailable', availableDifficulties};
             }
 
-            const questionResult = availableDifficulties.length
-                ? await this.query(
-                    `SELECT q.id, q.question, q.explanation, q.category, q.difficulty, c.description AS category_name
-                     FROM trivia_questions AS q
-                     INNER JOIN games_categorys AS c ON c.id = q.category
-                     WHERE c.locale = $1 AND c.approved = true AND q.approved = true
-                       AND q.difficulty = $2
-                       AND q.category = ANY($3::uuid[])
-                       AND NOT EXISTS (
-                           SELECT 1
-                           FROM ${this.table} AS member
-                           WHERE member.server = $4
-                             AND member.user_id = $5
-                             AND member.question = q.id
-                             AND member.answered = true
-                       )
-                     ORDER BY random()
-                     LIMIT 1`,
-                    [fields.locale, fields.difficulty, fields.categoryIds, fields.server, fields.user_id]
-                )
-                : await this.query(
-                    `SELECT q.id, q.question, q.explanation, q.category, q.difficulty, c.description AS category_name
-                     FROM trivia_questions AS q
-                     INNER JOIN games_categorys AS c ON c.id = q.category
-                     WHERE c.locale = $1 AND c.approved = true AND q.approved = true AND q.difficulty = $2 AND q.category = ANY($3::uuid[])
-                     ORDER BY random()
-                     LIMIT 1`,
-                    [fields.locale, fields.difficulty, fields.categoryIds]
-                );
+            const questionResult = await this.query(
+                `SELECT q.id, q.question, q.explanation, q.category, q.difficulty, c.description AS category_name
+                 FROM trivia_questions AS q
+                 INNER JOIN games_categorys AS c ON c.id = q.category
+                 WHERE c.locale = $1 AND c.approved = true AND q.approved = true
+                   AND q.difficulty = $2 AND q.category = ANY($3::uuid[])
+                 ORDER BY random()
+                 LIMIT 1`,
+                [fields.locale, fields.difficulty, fields.categoryIds]
+            );
             const selected = questionResult.rows[0] as {
                 id: string;
                 question: string;
