@@ -20,9 +20,23 @@
  * SOFTWARE.
  */
 
-import {EmbedBuilder} from 'discord.js';
+import {EmbedBuilder, type Message, type MessageEditOptions} from 'discord.js';
 import log from '#includes/log.ts';
 import config from '#includes/config.ts';
+
+export async function safeEditMessage(message: Message, options: MessageEditOptions, context: string): Promise<boolean>
+{
+	try {
+		await message.edit(options);
+		return true;
+	} catch (error) {
+		if (typeof error === 'object' && error !== null && 'code' in error && error.code === 10008) {
+			log.debug(`${context}: Discord message ${message.id} was deleted before it could be updated.`);
+			return false;
+		}
+		throw error;
+	}
+}
 
 declare const bot_cfg: {HEARTBEAT: number; BOT_DESCRIPTION: string; ADMIN_CHANNEL_ID: string};
 declare const client: any;

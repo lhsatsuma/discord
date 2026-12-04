@@ -151,6 +151,22 @@ export default class trivia_play extends appSubCommandBase
         return this.askQuestion(interaction, round.question);
     }
 
+    private async editQuestionReply(
+        interaction: ChatInputCommandInteraction,
+        options: Parameters<ChatInputCommandInteraction['editReply']>[0]
+    ): Promise<void>
+    {
+        try {
+            await interaction.editReply(options);
+        } catch (error) {
+            if (typeof error === 'object' && error !== null && 'code' in error && error.code === 10008) {
+                log.debug(`Trivia response ${interaction.id} was deleted before it could be updated.`);
+                return;
+            }
+            throw error;
+        }
+    }
+
     private async askQuestion(interaction: ChatInputCommandInteraction, question: triviaQuestionRecord): Promise<boolean>
     {
         const difficulty = lang.translate(this.parentName, `DIFFICULTY_${difficultyNames[question.difficulty - 1]}`);
@@ -210,7 +226,7 @@ export default class trivia_play extends appSubCommandBase
                         ?? lang.translate(this.parentName, 'PLAY_UNKNOWN_ANSWER'),
                     inline: false,
                 });
-            await interaction.editReply({embeds: [timeoutEmbed], components: []});
+            await this.editQuestionReply(interaction, {embeds: [timeoutEmbed], components: []});
             return true;
         }
 
@@ -218,7 +234,7 @@ export default class trivia_play extends appSubCommandBase
         const selectedAnswerId = answerInteraction.values[0];
         const selectedAnswer = question.alternatives.find(alternative => alternative.id === selectedAnswerId);
         if (!selectedAnswer) {
-            await interaction.editReply({content: lang.translate('globals', 'CMD_ERROR'), embeds: [], components: []});
+            await this.editQuestionReply(interaction, {content: lang.translate('globals', 'CMD_ERROR'), embeds: [], components: []});
             return true;
         }
 
@@ -242,7 +258,7 @@ export default class trivia_play extends appSubCommandBase
 
         if (saved === false) {
             log.warning(`Could not save trivia answer for ${interaction.guildId}/${interaction.user.id}.`);
-            await interaction.editReply({content: lang.translate('globals', 'DB_ERROR'), embeds: [], components: []});
+            await this.editQuestionReply(interaction, {content: lang.translate('globals', 'DB_ERROR'), embeds: [], components: []});
             return true;
         }
 
@@ -277,7 +293,7 @@ export default class trivia_play extends appSubCommandBase
         });
         resultEmbed.addFields(...answerFields);
 
-        await interaction.editReply({embeds: [resultEmbed], components: []});
+        await this.editQuestionReply(interaction, {embeds: [resultEmbed], components: []});
         const channel = interaction.channel;
         if (channel?.isSendable()) {
             try {

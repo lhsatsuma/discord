@@ -268,7 +268,7 @@ class TriviaContentController extends Controller
         }
 
         $data = $request->validate([
-            'questions' => ['required', 'array', 'min:1', 'max:20'],
+            'questions' => ['required', 'array', 'min:1', 'max:100'],
             'questions.*.category' => ['required', 'uuid'],
             'questions.*.difficulty' => ['required', 'in:easy,medium,hard'],
             'questions.*.question' => ['required', 'string', 'max:4096'],
