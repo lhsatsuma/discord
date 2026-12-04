@@ -127,7 +127,7 @@ export function TriviaContentPage({ token, onBack, mode = 'all' }: Props) {
     try {
       const parsed: unknown = JSON.parse(await file.text())
       if (!Array.isArray(parsed)) throw new Error('The JSON file must contain an array of questions.')
-      if (parsed.length < 1 || parsed.length > 20) throw new Error('Import between 1 and 20 questions at a time.')
+      if (parsed.length < 1 || parsed.length > 100) throw new Error('Import between 1 and 100 questions at a time.')
       setImportQuestions(parsed)
     } catch (reason) {
       console.error('Could not read trivia JSON file.', reason)
@@ -182,7 +182,7 @@ export function TriviaContentPage({ token, onBack, mode = 'all' }: Props) {
     try {
       const parsed: unknown = JSON.parse(await file.text())
       if (!Array.isArray(parsed)) throw new Error('The JSON file must contain an array of Hangman words.')
-      if (parsed.length < 1 || parsed.length > 20) throw new Error('Import between 1 and 20 words at a time.')
+      if (parsed.length < 1 || parsed.length > 100) throw new Error('Import between 1 and 100 words at a time.')
       setImportWords(parsed)
     } catch (reason) {
       console.error('Could not read Hangman JSON file.', reason)
@@ -299,7 +299,7 @@ export function TriviaContentPage({ token, onBack, mode = 'all' }: Props) {
     </section>}
 
     {(mode === 'all' || mode === 'trivia') && <section className="settings-card">
-      <div className="card-heading"><span className="card-icon violet"><Icon name="spark"/></span><div><h2>Import questions from JSON</h2><p>Select a JSON file containing up to 20 questions in the documented format.</p></div></div>
+      <div className="card-heading"><span className="card-icon violet"><Icon name="spark"/></span><div><h2>Import questions from JSON</h2><p>Select a JSON file containing up to 100 questions in the documented format.</p></div></div>
       <div className="card-fields">
         <label className="field"><span>JSON file</span><input id="trivia-json-file" type="file" accept=".json,application/json" onChange={event => { void selectImportFile(event.target.files?.[0]) }}/></label>
         <small>Every category ID must belong to an approved category. All imported questions remain pending until approved.</small>
