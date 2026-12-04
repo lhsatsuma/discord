@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -23,8 +24,8 @@
 
 namespace App\Services;
 
-use Illuminate\Support\Facades\Http;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
@@ -41,7 +42,9 @@ class TwitchEventSub
             $login = strtolower($matches[1]);
             $logins[$login] = 'https://www.twitch.tv/'.$login;
         }
-        if ($logins === []) return [];
+        if ($logins === []) {
+            return [];
+        }
 
         $headers = $this->appHeaders();
         $query = implode('&', array_map(static fn (string $login): string => 'login='.rawurlencode($login), array_keys($logins)));
@@ -54,22 +57,30 @@ class TwitchEventSub
         }
         $result = [];
         foreach ($logins as $login => $url) {
-            if (! isset($resolved[$login])) throw new RuntimeException('Twitch channel not found: '.$url);
+            if (! isset($resolved[$login])) {
+                throw new RuntimeException('Twitch channel not found: '.$url);
+            }
             $result[$url] = $resolved[$login];
         }
+
         return $result;
     }
 
     /** @return array{title: string, game_name: string, thumbnail_url: string, stream_id: string}|null */
     public function liveStreamDetails(string $broadcasterId): ?array
     {
-        if (! preg_match('/^[0-9]{1,20}$/', $broadcasterId)) return null;
+        if (! preg_match('/^[0-9]{1,20}$/', $broadcasterId)) {
+            return null;
+        }
         $headers = $this->appHeaders(3);
         $response = $this->http(3)->withHeaders($headers)
             ->get('https://api.twitch.tv/helix/streams?user_id='.rawurlencode($broadcasterId))
             ->throw()->json();
         $stream = $response['data'][0] ?? null;
-        if (! is_array($stream) || (string) ($stream['user_id'] ?? '') !== $broadcasterId) return null;
+        if (! is_array($stream) || (string) ($stream['user_id'] ?? '') !== $broadcasterId) {
+            return null;
+        }
+
         return [
             'title' => (string) ($stream['title'] ?? ''),
             'game_name' => (string) ($stream['game_name'] ?? ''),
@@ -94,7 +105,9 @@ class TwitchEventSub
         $cursor = null;
         do {
             $query = ['type' => 'stream.online', 'first' => 100];
-            if ($cursor) $query['after'] = $cursor;
+            if ($cursor) {
+                $query['after'] = $cursor;
+            }
             $response = $this->http()->withHeaders($headers)->get('https://api.twitch.tv/helix/eventsub/subscriptions', $query)->throw()->json();
             foreach (($response['data'] ?? []) as $subscription) {
                 $condition = $subscription['condition'] ?? [];
@@ -128,7 +141,9 @@ class TwitchEventSub
             }
         }
         foreach ($desiredIds as $broadcasterId) {
-            if (isset($existing['id:'.$broadcasterId])) continue;
+            if (isset($existing['id:'.$broadcasterId])) {
+                continue;
+            }
             $this->http()->withHeaders($headers)->post('https://api.twitch.tv/helix/eventsub/subscriptions', [
                 'type' => 'stream.online',
                 'version' => '1',
@@ -143,14 +158,19 @@ class TwitchEventSub
     {
         $clientId = (string) config('services.twitch.client_id', '');
         $clientSecret = (string) config('services.twitch.client_secret', '');
-        if ($clientId === '' || $clientSecret === '') throw new RuntimeException('Twitch application credentials are not configured.');
+        if ($clientId === '' || $clientSecret === '') {
+            throw new RuntimeException('Twitch application credentials are not configured.');
+        }
         $tokenResponse = $this->http($timeoutSeconds)->asForm()->post('https://id.twitch.tv/oauth2/token', [
             'client_id' => $clientId,
             'client_secret' => $clientSecret,
             'grant_type' => 'client_credentials',
         ])->throw()->json();
         $token = $tokenResponse['access_token'] ?? null;
-        if (! is_string($token) || $token === '') throw new RuntimeException('Twitch did not return an app access token.');
+        if (! is_string($token) || $token === '') {
+            throw new RuntimeException('Twitch did not return an app access token.');
+        }
+
         return ['Client-Id' => $clientId, 'Authorization' => 'Bearer '.$token];
     }
 
@@ -163,7 +183,9 @@ class TwitchEventSub
                 $method = $request->getMethod();
                 $url = (string) $request->getUri();
                 $requestBody = (string) $request->getBody();
-                if ($request->getBody()->isSeekable()) $request->getBody()->rewind();
+                if ($request->getBody()->isSeekable()) {
+                    $request->getBody()->rewind();
+                }
                 Log::info('Twitch API request.', [
                     'method' => $method,
                     'url' => $url,
@@ -174,7 +196,9 @@ class TwitchEventSub
                 return $handler($request, $options)->then(
                     static function ($response) use ($method, $url) {
                         $responseBody = (string) $response->getBody();
-                        if ($response->getBody()->isSeekable()) $response->getBody()->rewind();
+                        if ($response->getBody()->isSeekable()) {
+                            $response->getBody()->rewind();
+                        }
                         Log::info('Twitch API response.', [
                             'method' => $method,
                             'url' => $url,
@@ -182,6 +206,7 @@ class TwitchEventSub
                             'headers' => self::redactHeaders($response->getHeaders()),
                             'body' => self::redactBody($responseBody, $response->getHeaderLine('Content-Type')),
                         ]);
+
                         return $response;
                     },
                     static function ($error) use ($method, $url) {
@@ -206,26 +231,34 @@ class TwitchEventSub
                 ? '[REDACTED]'
                 : $values;
         }
+
         return $redacted;
     }
 
     private static function redactBody(string $body, string $contentType): mixed
     {
-        if ($body === '') return null;
+        if ($body === '') {
+            return null;
+        }
         if (str_contains(strtolower($contentType), 'json')) {
             $decoded = json_decode($body, true);
+
             return json_last_error() === JSON_ERROR_NONE ? self::redactValues($decoded) : '[unparseable JSON body]';
         }
         if (str_contains(strtolower($contentType), 'application/x-www-form-urlencoded')) {
             parse_str($body, $decoded);
+
             return self::redactValues($decoded);
         }
+
         return $body;
     }
 
     private static function redactValues(mixed $value): mixed
     {
-        if (! is_array($value)) return $value;
+        if (! is_array($value)) {
+            return $value;
+        }
         $redacted = [];
         foreach ($value as $key => $item) {
             $normalizedKey = strtolower((string) $key);
@@ -233,6 +266,7 @@ class TwitchEventSub
                 ? '[REDACTED]'
                 : self::redactValues($item);
         }
+
         return $redacted;
     }
 }

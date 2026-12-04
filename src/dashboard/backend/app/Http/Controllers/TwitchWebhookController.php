@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -23,15 +24,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ServerConfig;
+use App\Services\TwitchEventSub;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
-use App\Models\ServerConfig;
-use App\Services\TwitchEventSub;
-use RuntimeException;
 use JsonException;
+use RuntimeException;
 
 class TwitchWebhookController extends Controller
 {
@@ -51,12 +52,14 @@ class TwitchWebhookController extends Controller
         $secret = (string) config('services.twitch.eventsub_secret', '');
         if (strlen($secret) < 10 || strlen($secret) > 100 || $messageId === '' || $timestamp === '' || ! preg_match('/^sha256=[a-f0-9]{64}$/i', $signature)) {
             Log::warning('Rejected malformed Twitch EventSub request.', ['message_id' => $messageId ?: null]);
+
             return response()->json(['message' => 'Invalid EventSub request.'], 403);
         }
 
         $expected = 'sha256='.hash_hmac('sha256', $messageId.$timestamp.$rawBody, $secret);
         if (! hash_equals($expected, $signature)) {
             Log::warning('Rejected Twitch EventSub request with invalid signature.', ['message_id' => $messageId]);
+
             return response()->json(['message' => 'Invalid EventSub signature.'], 403);
         }
 
@@ -64,12 +67,14 @@ class TwitchWebhookController extends Controller
             $payload = json_decode($rawBody, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             Log::warning('Rejected invalid JSON from Twitch EventSub.', ['message_id' => $messageId]);
+
             return response()->json(['message' => 'Invalid JSON.'], 400);
         }
 
         if ($messageType === 'webhook_callback_verification' && is_string($payload['challenge'] ?? null)) {
             $challenge = $payload['challenge'];
             Log::info('Responding to Twitch EventSub callback verification.', ['message_id' => $messageId]);
+
             return response($challenge, 200, [
                 'Content-Type' => 'text/plain; charset=utf-8',
                 'Content-Length' => (string) strlen($challenge),
@@ -82,12 +87,14 @@ class TwitchWebhookController extends Controller
                 'subscription_type' => $payload['subscription']['type'] ?? null,
                 'status' => $payload['subscription']['status'] ?? null,
             ]);
+
             return response()->noContent();
         }
 
         if ($messageType !== 'notification' || ($payload['subscription']['type'] ?? null) !== 'stream.online'
             || ! is_array($payload['event'] ?? null) || ! is_string($payload['event']['broadcaster_user_id'] ?? null)) {
             Log::info('Ignored unsupported Twitch EventSub message.', ['message_id' => $messageId, 'message_type' => $messageType]);
+
             return response()->noContent();
         }
 
@@ -119,6 +126,7 @@ class TwitchWebhookController extends Controller
             $dedupeKey = 'discord-bot:twitch-eventsub:'.$messageId;
             if (! $redis->setnx($dedupeKey, '1')) {
                 Log::info('Ignored duplicate Twitch EventSub delivery.', ['message_id' => $messageId]);
+
                 return response()->noContent();
             }
             $redis->expire($dedupeKey, 86400);
@@ -126,10 +134,14 @@ class TwitchWebhookController extends Controller
             $configs = ServerConfig::query()->where('config_code', 'twitch_broadcasters')->get();
             foreach ($configs as $config) {
                 $ids = json_decode((string) ($config->long_value ?? $config->value ?? '[]'), true);
-                if (! is_array($ids) || ! in_array($event['broadcaster_user_id'], $ids, true)) continue;
+                if (! is_array($ids) || ! in_array($event['broadcaster_user_id'], $ids, true)) {
+                    continue;
+                }
                 $channelConfig = ServerConfig::query()->where('server_id', $config->server_id)->where('config_code', 'twitch_channel_id')->first();
                 $channelId = (string) ($channelConfig?->value ?? $channelConfig?->long_value ?? '');
-                if (! preg_match('/^[0-9]{17,20}$/', $channelId)) continue;
+                if (! preg_match('/^[0-9]{17,20}$/', $channelId)) {
+                    continue;
+                }
                 $messageConfig = ServerConfig::query()->where('server_id', $config->server_id)->where('config_code', 'twitch_notification_message')->first();
                 $roleConfig = ServerConfig::query()->where('server_id', $config->server_id)->where('config_code', 'twitch_mention_role_id')->first();
                 $targets['server:'.$config->server_id] = [
@@ -160,14 +172,18 @@ class TwitchWebhookController extends Controller
                     'broadcaster_user_id' => $event['broadcaster_user_id'],
                 ]);
             }
+
             return response()->noContent();
         } catch (\Throwable $error) {
-            if (isset($redis, $dedupeKey)) $redis->del($dedupeKey);
+            if (isset($redis, $dedupeKey)) {
+                $redis->del($dedupeKey);
+            }
             Log::error('Could not forward Twitch EventSub event to BotApp.', [
                 'message_id' => $messageId,
                 'broadcaster_user_id' => $event['broadcaster_user_id'],
                 'message' => $error->getMessage(),
             ]);
+
             return response()->json(['message' => 'Event delivery is temporarily unavailable.'], 503);
         }
     }

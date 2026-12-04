@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -62,7 +63,9 @@ trait SynchronizesServerChannels
             $channelIds,
             static fn (string $id): bool => ! isset($existing[$id])
         ));
-        if ($addedIds === []) return;
+        if ($addedIds === []) {
+            return;
+        }
 
         $now = now();
         static::query()->insert(array_map(static fn (string $channelId): array => [

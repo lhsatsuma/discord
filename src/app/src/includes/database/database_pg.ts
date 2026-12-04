@@ -95,6 +95,10 @@ class database_pg
 			const querySummary = text.replace(/\s+/g, ' ').trim().slice(0, 240);
 			log.warning(`[DataBase] Slow query (${durationMs.toFixed(0)}ms, ${res.rowCount ?? 0} rows): ${querySummary}`);
 		}
+
+		if(config.LOG_QUERY){
+			log.debug('[SQL][rowCount] '+res.rowCount);
+		}
 		return res;
 	}
 

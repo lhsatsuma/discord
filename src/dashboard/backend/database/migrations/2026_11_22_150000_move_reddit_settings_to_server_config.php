@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -88,7 +89,9 @@ return new class extends Migration
                 ];
 
                 foreach ($legacyValues as $configCode => [$type, $value, $isCustom]) {
-                    if (! $isCustom) continue;
+                    if (! $isCustom) {
+                        continue;
+                    }
 
                     $value = (string) $value;
                     $isShortValue = mb_strlen($value) <= 255;
@@ -133,15 +136,33 @@ return new class extends Migration
 
         if ($missingColumns !== []) {
             Schema::table('servers', function (Blueprint $table) use ($missingColumns): void {
-                if (in_array('reddit_odd_memes', $missingColumns, true)) $table->integer('reddit_odd_memes')->default(5);
-                if (in_array('subreddits_memes', $missingColumns, true)) $table->text('subreddits_memes')->nullable();
-                if (in_array('autoban_del_period', $missingColumns, true)) $table->decimal('autoban_del_period', 5, 0)->default(60);
-                if (in_array('autoban_punishment', $missingColumns, true)) $table->string('autoban_punishment', 10)->default('ban');
-                if (in_array('autoban_mute_days', $missingColumns, true)) $table->integer('autoban_mute_days')->default(7);
-                if (in_array('send_voice_update', $missingColumns, true)) $table->boolean('send_voice_update')->default(false);
-                if (in_array('welcome_message_active', $missingColumns, true)) $table->boolean('welcome_message_active')->default(false);
-                if (in_array('welcome_channel_id', $missingColumns, true)) $table->string('welcome_channel_id')->nullable();
-                if (in_array('welcome_message', $missingColumns, true)) $table->text('welcome_message')->nullable();
+                if (in_array('reddit_odd_memes', $missingColumns, true)) {
+                    $table->integer('reddit_odd_memes')->default(5);
+                }
+                if (in_array('subreddits_memes', $missingColumns, true)) {
+                    $table->text('subreddits_memes')->nullable();
+                }
+                if (in_array('autoban_del_period', $missingColumns, true)) {
+                    $table->decimal('autoban_del_period', 5, 0)->default(60);
+                }
+                if (in_array('autoban_punishment', $missingColumns, true)) {
+                    $table->string('autoban_punishment', 10)->default('ban');
+                }
+                if (in_array('autoban_mute_days', $missingColumns, true)) {
+                    $table->integer('autoban_mute_days')->default(7);
+                }
+                if (in_array('send_voice_update', $missingColumns, true)) {
+                    $table->boolean('send_voice_update')->default(false);
+                }
+                if (in_array('welcome_message_active', $missingColumns, true)) {
+                    $table->boolean('welcome_message_active')->default(false);
+                }
+                if (in_array('welcome_channel_id', $missingColumns, true)) {
+                    $table->string('welcome_channel_id')->nullable();
+                }
+                if (in_array('welcome_message', $missingColumns, true)) {
+                    $table->text('welcome_message')->nullable();
+                }
             });
         }
 
@@ -157,7 +178,9 @@ return new class extends Migration
 
                 foreach (self::CONFIG_CODES as $configCode) {
                     $config = $configs->get($configCode);
-                    if (! $config) continue;
+                    if (! $config) {
+                        continue;
+                    }
 
                     $value = $config->long_value ?? $config->value;
                     $values[$configCode] = match ($configCode) {

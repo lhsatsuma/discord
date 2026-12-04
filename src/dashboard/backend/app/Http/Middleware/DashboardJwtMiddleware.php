@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -41,6 +42,7 @@ class DashboardJwtMiddleware
 
         $request->attributes->set('dashboard.session', $session);
         $request->attributes->set('dashboard.token', $token);
+
         return $next($request);
     }
 }

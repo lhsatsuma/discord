@@ -277,18 +277,17 @@ export default class trivia_play extends appSubCommandBase
                 inline: true,
             });
 
-        const answerFields = [];
-        if (!correct) {
-            answerFields.push({
-                name: lang.translate(this.parentName, 'PLAY_CORRECT_ANSWER'),
-                value: question.alternatives.find(alternative => alternative.correct_answer)?.description
-                    ?.slice(0, 1024) ?? lang.translate(this.parentName, 'PLAY_UNKNOWN_ANSWER'),
-                inline: false,
-            });
-        }
+        const correctAnswer = question.alternatives.find(alternative => alternative.correct_answer)?.description
+            ?.slice(0, 1024) ?? lang.translate(this.parentName, 'PLAY_UNKNOWN_ANSWER');
+        const explanation = question.explanation?.slice(0, 1024) || lang.translate(this.parentName, 'PLAY_NO_EXPLANATION');
+        const answerFields = [{
+            name: lang.translate(this.parentName, 'PLAY_CORRECT_ANSWER'),
+            value: correctAnswer,
+            inline: false,
+        }];
         answerFields.push({
             name: lang.translate(this.parentName, 'PLAY_EXPLANATION'),
-            value: question.explanation?.slice(0, 1024) || lang.translate(this.parentName, 'PLAY_NO_EXPLANATION'),
+            value: explanation,
             inline: false,
         });
         resultEmbed.addFields(...answerFields);
@@ -304,7 +303,16 @@ export default class trivia_play extends appSubCommandBase
                     .setTitle(lang.translate(this.parentName, correct ? 'PUBLIC_CORRECT_TITLE' : 'PUBLIC_WRONG_TITLE', [interaction.user.username, saved.points]))
                     .setDescription(correct
                         ? lang.translate(this.parentName, 'PUBLIC_CORRECT_DESCRIPTION', [playCommand])
-                        : lang.translate(this.parentName, 'PUBLIC_WRONG_DESCRIPTION', [playCommand]));
+                        : lang.translate(this.parentName, 'PUBLIC_WRONG_DESCRIPTION', [playCommand]))
+                    .addFields({
+                        name: lang.translate(this.parentName, 'PLAY_CORRECT_ANSWER'),
+                        value: correctAnswer,
+                        inline: false,
+                    }, {
+                        name: lang.translate(this.parentName, 'PLAY_EXPLANATION'),
+                        value: explanation,
+                        inline: false,
+                    });
 
                 await channel.send({
                     embeds: [publicResultEmbed],

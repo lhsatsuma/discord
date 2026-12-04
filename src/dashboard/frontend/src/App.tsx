@@ -135,9 +135,13 @@ function App() {
     setSessionCheckError('')
     setUser(null)
     setServers([])
-    navigate(routePaths.login, true)
-    setError('Your session expired. Please sign in with Discord again.')
-  }, [navigate])
+    if (isPublicDocument) {
+      setError('')
+    } else {
+      navigate(routePaths.login, true)
+      setError('Your session expired. Please sign in with Discord again.')
+    }
+  }, [navigate, isPublicDocument])
 
   useEffect(() => {
     window.addEventListener(SESSION_EXPIRED_EVENT, expireSession)
@@ -291,8 +295,7 @@ function App() {
   }, [page, navigate])
 
   useEffect(() => {
-    if (isPublicDocument) return
-    if (!token) return
+    if (page === 'callback' || !token) return
     if (validatedToken === token) {
       return
     }
@@ -315,7 +318,7 @@ function App() {
         }
       })
     return () => { active = false }
-  }, [token, validatedToken, sessionCheckAttempt, expireSession, isPublicDocument])
+  }, [page, token, validatedToken, sessionCheckAttempt, expireSession])
 
   useEffect(() => {
     if (page !== 'home' || !sessionVerified || !token || loadedServersToken.current === token) return
@@ -453,9 +456,10 @@ function App() {
   if (page === 'callback') return <CallbackPage/>
 
   const isVerifyingSession = Boolean(token && page !== 'login' && !isPublicDocument && !sessionVerified)
+  const visibleUser = sessionVerified ? user : null
 
   return <DashboardTemplate
-    user={user}
+    user={visibleUser}
     active={page}
     showHeader
     onHome={() => navigate(token ? routePaths.home : routePaths.login)}
@@ -473,7 +477,8 @@ function App() {
     {page === 'landing' && <LandingPage/>}
     {page === 'privacy-policy' && <MarkdownPage document="privacy-policy"/>}
     {page === 'terms-of-service' && <MarkdownPage document="terms-of-service"/>}
-    {page === 'user-guide' && <UserGuidePage section="user-commands"/>}
+    {page === 'user-guide' && <UserGuidePage section="overview"/>}
+    {page === 'command-guide' && <UserGuidePage section="user-commands"/>}
     {page === 'administrator-guide' && <UserGuidePage section="administrator-guide"/>}
     {page === 'game-categories' && <GameCategoriesPage token={token} isSuperadmin={Boolean(user?.is_superadmin)}/>}
     {page === 'trivia-questions' && <TriviaQuestionsPage token={token} isSuperadmin={Boolean(user?.is_superadmin)}/>}

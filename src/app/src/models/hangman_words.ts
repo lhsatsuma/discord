@@ -24,6 +24,7 @@ import log from '#includes/log.ts';
 import model_base from '#models/base.ts';
 import model_server_members from '#models/server_members.ts';
 import model_hangman_members from '#models/hangman_members.ts';
+import model_game_rankings from '#models/game_rankings.ts';
 
 export interface hangmanWordRecord
 {
@@ -79,12 +80,11 @@ export default class model_hangman_words extends model_base
             const serverMembers = new model_server_members();
             if (!await hangmanMembers.beginTransaction()) return false;
             for (const player of players) {
-                const memberSaved = await serverMembers.save({
-                    server: serverId,
-                    user_id: player.userId,
-                    username: player.username.slice(0, 255),
-                    created_by: player.userId,
-                });
+                const memberSaved = await serverMembers.upsertMember(
+                    serverId,
+                    player.userId,
+                    player.username
+                );
                 if (!memberSaved) throw new Error(`Could not save server member ${player.userId}.`);
                 const resultSaved = await hangmanMembers.save({
                     created_by: player.userId,
@@ -96,7 +96,12 @@ export default class model_hangman_words extends model_base
                 });
                 if (!resultSaved) throw new Error(`Could not save Hangman result for ${player.userId}.`);
             }
-            return await hangmanMembers.commit();
+            if (!await hangmanMembers.commit()) return false;
+            const rankings = new model_game_rankings();
+            for (const player of players) {
+                if (player.points && !await rankings.addPoints(serverId, player.userId, player.points)) return false;
+            }
+            return true;
         } catch (error) {
             await hangmanMembers.rollBack().catch(() => false);
             log.warning(`Could not save hangman results for server ${serverId}: ${error}`);

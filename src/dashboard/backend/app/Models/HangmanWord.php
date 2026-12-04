@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -52,5 +53,4 @@ class HangmanWord extends Model
     {
         return $this->hasMany(HangmanHint::class, 'word', 'id')->orderBy('position');
     }
-
 }

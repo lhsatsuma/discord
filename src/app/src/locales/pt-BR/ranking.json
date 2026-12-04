@@ -1,0 +1,10 @@
+{
+  "CMD_RANKING_NAME": "ranking",
+  "CMD_RANKING_DESCRIPTION": "Veja o ranking de pontos dos jogos do servidor",
+  "RANKING_SERVER_ONLY": "O ranking só está disponível dentro de um servidor.",
+  "RANKING_TITLE": "Ranking de Jogos do Servidor",
+  "RANKING_TOP_FOOTER": "10 membros com mais pontos em todos os jogos",
+  "RANKING_YOUR_POSITION": "Sua posição: nº {0} · {1} pontos",
+  "RANKING_POINTS": "pontos",
+  "RANKING_EMPTY": "Ninguém ganhou pontos nos jogos ainda. Seja o primeiro a jogar!"
+}

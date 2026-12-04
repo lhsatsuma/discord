@@ -34,4 +34,19 @@ SOFTWARE.
 | `/court cancel` | Cancel a case you opened; server administrators can also cancel abusive cases. |
 | `/court close` | End an active trial early as the accuser or a server administrator. The verdict is calculated from votes already cast. |
 
-Cases are public from opening, including the initial summary. The accuser can add arguments and evidence, and the accused can respond or decline. Voting starts only after both sides contribute. The accused and accuser cannot vote, and each other member can vote once. Voting appears as buttons on the case post and ends after the period configured by a server administrator. Ties have no majority. Court verdicts never apply moderation punishments. Reports are posted to the configured Community Court channel, so people with access to that channel can see them.
+### Case process
+
+1. The case and its initial summary are public as soon as it opens.
+2. The accuser adds arguments and evidence; the accused can respond or decline.
+3. Voting starts after both sides contribute. It ends after the period set by a server administrator.
+4. Members vote with buttons on the case post. A tie has no majority.
+
+### Who can vote
+
+- The accuser and accused cannot vote.
+- Each other member can vote once.
+
+### Visibility and verdicts
+
+- Court verdicts never apply moderation punishments.
+- Reports are posted in the configured Court channel and visible to everyone who can access it.

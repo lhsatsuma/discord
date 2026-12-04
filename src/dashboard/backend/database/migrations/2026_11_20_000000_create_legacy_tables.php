@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -23,9 +24,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
-
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -34,7 +34,7 @@ return new class extends Migration
         Schema::create('servers', function (Blueprint $table) {
             $table->string('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
-			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+            $table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
             $table->string('created_by')->default('SYSTEM');
             $table->boolean('active')->nullable()->default(true);
             $table->string('name')->nullable();
@@ -52,7 +52,7 @@ return new class extends Migration
         Schema::create('admin_channels', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
-			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+            $table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
             $table->string('created_by')->nullable()->default('SYSTEM');
             $table->string('server');
             $table->string('channel_id');
@@ -63,7 +63,7 @@ return new class extends Migration
         Schema::create('server_members', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
-			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+            $table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
             $table->string('created_by')->default('SYSTEM');
             $table->string('server')->nullable();
             $table->string('user_id')->nullable();
@@ -77,7 +77,7 @@ return new class extends Migration
         Schema::create('channels_forbidden', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
-			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+            $table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
             $table->string('created_by')->nullable()->default('SYSTEM');
             $table->string('server');
             $table->string('channel_id');
@@ -88,7 +88,7 @@ return new class extends Migration
         Schema::create('birthday_channels', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
-			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+            $table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
             $table->string('created_by')->nullable()->default('SYSTEM');
             $table->string('server');
             $table->string('channel_id');
@@ -99,7 +99,7 @@ return new class extends Migration
         Schema::create('hangman', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
-			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+            $table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
             $table->string('created_by')->default('SYSTEM');
             $table->string('server', 36)->nullable();
             $table->string('user_id', 36)->nullable();
@@ -119,7 +119,7 @@ return new class extends Migration
         Schema::create('jankenpon', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
-			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+            $table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
             $table->string('created_by')->default('SYSTEM');
             $table->string('server');
             $table->string('user_id');
@@ -133,7 +133,7 @@ return new class extends Migration
         Schema::create('jokes', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
-			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+            $table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
             $table->string('created_by')->nullable()->default('SYSTEM');
             $table->string('locale', 10);
             $table->string('server')->nullable();
@@ -145,7 +145,7 @@ return new class extends Migration
         Schema::create('memes', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
-			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+            $table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
             $table->string('created_by')->default('SYSTEM');
             $table->string('server')->nullable();
             $table->integer('order_id')->nullable();
@@ -158,7 +158,7 @@ return new class extends Migration
         Schema::create('pickup_lines', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
-			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+            $table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
             $table->string('created_by')->nullable()->default('SYSTEM');
             $table->string('locale', 10);
             $table->string('server')->nullable();
@@ -170,7 +170,7 @@ return new class extends Migration
         Schema::create('tic_tac_toe', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
-			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+            $table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
             $table->string('created_by')->default('SYSTEM');
             $table->string('server')->nullable();
             $table->string('user_id')->nullable();

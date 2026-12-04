@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -49,7 +50,7 @@ Route::middleware(['dashboard.jwt', 'throttle:120,1'])->group(function (): void 
     Route::post('/trivia/questions/import', [TriviaContentController::class, 'importLibraryQuestions'])->middleware('throttle:10,1');
     Route::get('/hangman/library/words', [HangmanContentController::class, 'libraryWords']);
     Route::post('/hangman/words', [HangmanContentController::class, 'storeWord'])->middleware('throttle:10,1');
-    Route::post('/hangman/words/import', [HangmanContentController::class, 'importWords'])->middleware('throttle:3,1');
+    Route::post('/hangman/words/import', [HangmanContentController::class, 'importWords'])->middleware('throttle:10,1');
     Route::get('/servers', [AdminConfigController::class, 'servers']);
     Route::get('/servers/{serverId}/config', [AdminConfigController::class, 'show']);
     Route::put('/servers/{serverId}/config', [AdminConfigController::class, 'update']);

@@ -19,9 +19,11 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
+import { useState } from 'react'
 import { Icon } from '../components/Icon'
 
 export function LoginPage({ error }: { error: string }) {
+  const [rememberLogin, setRememberLogin] = useState(false)
   return <section className="login-layout">
     <div className="login-copy">
       <div className="eyebrow"><span className="eyebrow-line"/>THE CONTROL ROOM FOR YOUR COMMUNITY</div>
@@ -38,7 +40,8 @@ export function LoginPage({ error }: { error: string }) {
       <h2>Sign in to continue</h2>
       <p>Use your Discord account to manage the servers where you have admin access.</p>
       {error && <div className="alert error" role="alert">{error}</div>}
-      <a className="discord-button" href="/api/auth/discord"><Icon name="discord" size={20}/> Continue with Discord <Icon name="arrow" size={17}/></a>
+      <label className="remember-login"><input type="checkbox" checked={rememberLogin} onChange={event => setRememberLogin(event.target.checked)}/><span>Remember my login<small>Keep me signed in for up to 7 days.</small></span></label>
+      <a className="discord-button" href={`/api/auth/discord?remember=${rememberLogin ? '1' : '0'}`}><Icon name="discord" size={20}/> Continue with Discord <Icon name="arrow" size={17}/></a>
       <div className="trust-note"><Icon name="lock" size={14}/> We never ask for your Discord password</div>
     </div>
     <div className="login-stamp"><span>01</span><i/> PRIVATE BY DESIGN</div>

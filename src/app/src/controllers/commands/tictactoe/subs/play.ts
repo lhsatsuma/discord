@@ -147,7 +147,7 @@ export default class tictactoe_play extends appSubCommandBase
         while (state.status === 'playing') {
             if (state.botDifficulty && state.currentPlayer === 1) {
                 this.makeBotMove(state);
-                saveFailed = !await new model_tic_tac_toe().updateGame(state.id, state.board, state.status, state.winnerId) || saveFailed;
+                saveFailed = !await new model_tic_tac_toe().updateGame(state.id, state.board, state.status, state.winnerId, Object.fromEntries(state.players.map(player => [player.id, player.username]))) || saveFailed;
                 const updated = await safeEditMessage(message, {embeds: [this.renderEmbed(state, saveFailed)], components: this.buildBoard(state), allowedMentions: {parse: []}}, 'Tic-Tac-Toe game');
                 if (!updated) {
                     state.status = 'timeout';
@@ -192,7 +192,7 @@ export default class tictactoe_play extends appSubCommandBase
             else if (state.status === 'playing' && state.botDifficulty) state.currentPlayer = 1;
 
             // Bot moves on the next loop iteration. Save the human move first.
-            saveFailed = !await new model_tic_tac_toe().updateGame(state.id, state.board, state.status, state.winnerId) || saveFailed;
+            saveFailed = !await new model_tic_tac_toe().updateGame(state.id, state.board, state.status, state.winnerId, Object.fromEntries(state.players.map(player => [player.id, player.username]))) || saveFailed;
             const updated = await safeEditMessage(message, {embeds: [this.renderEmbed(state, saveFailed)], components: this.buildBoard(state), allowedMentions: {parse: []}}, 'Tic-Tac-Toe game');
             if (!updated) {
                 if (state.status === 'playing') state.status = 'timeout';
@@ -200,7 +200,7 @@ export default class tictactoe_play extends appSubCommandBase
             }
         }
 
-        saveFailed = !await new model_tic_tac_toe().updateGame(state.id, state.board, state.status, state.winnerId) || saveFailed;
+        saveFailed = !await new model_tic_tac_toe().updateGame(state.id, state.board, state.status, state.winnerId, Object.fromEntries(state.players.map(player => [player.id, player.username]))) || saveFailed;
         await safeEditMessage(message, {embeds: [this.renderEmbed(state, saveFailed)], components: this.buildBoard(state, true), allowedMentions: {parse: []}}, 'Tic-Tac-Toe game');
         return true;
     }
