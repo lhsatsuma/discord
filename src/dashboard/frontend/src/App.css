@@ -23,7 +23,7 @@
 .app-shell { min-height: 100vh; display: flex; flex-direction: column; }
 .topbar { height: 76px; padding: 0 max(5.2vw, calc((100vw - 1320px) / 2)); display: flex; align-items: center; border-bottom: 1px solid #e9ebf0; background: rgba(255,255,255,.94); position: relative; z-index: 2; }
 .brand { display: flex; align-items: center; gap: 11px; text-decoration: none; color: #252b38; font: 800 19px/1 'Manrope', sans-serif; letter-spacing: -.8px; }
-.brand-mark { width: 38px; height: 38px; display: grid; place-items: center; color: white; background: #6652dc; border-radius: 12px; box-shadow: 0 5px 14px #6652dc30; }
+.brand-mark { width: 38px; height: 38px; display: grid; place-items: center; color: white; background: #6652dc; border-radius: 12px; box-shadow: 0 5px 14px #6652dc30; object-fit: cover; }
 .brand-soft { color: #7664dc; }
 .brand small { display: block; color: #9a9eaa; font: 700 8px/1.5 'DM Sans',sans-serif; letter-spacing: 1.35px; margin-top: 4px; }
 .top-nav { display: flex; height: 100%; align-items: center; gap: 23px; margin-left: 92px; }
