@@ -146,6 +146,10 @@
 .login-card .eyebrow { font-size:8px; letter-spacing:1.3px; }
 .login-card h2 { margin:10px 0 8px; font:700 22px 'Manrope',sans-serif; letter-spacing:-.65px; color:#292e3a; }
 .login-card>p { margin:0; color:#858b99; font-size:12px; line-height:1.75; }
+.remember-login { display:flex; align-items:flex-start; gap:9px; margin-top:20px; color:#555c6a; font-size:11px; font-weight:700; cursor:pointer; }
+.remember-login input { width:15px; height:15px; margin:1px 0 0; accent-color:#6753dc; }
+.remember-login span { display:grid; gap:4px; }
+.remember-login small { color:#9297a4; font-size:10px; font-weight:400; }
 .discord-button { display:flex; height:48px; justify-content:center; align-items:center; gap:10px; margin-top:25px; color:#fff; background:#5865f2; border-radius:8px; text-decoration:none; font-size:12px; font-weight:700; transition:background .2s,transform .2s; }
 .discord-button svg:last-child { margin-left:auto; margin-right:14px; opacity:.78; }
 .discord-button svg:first-child { margin-left:auto; }

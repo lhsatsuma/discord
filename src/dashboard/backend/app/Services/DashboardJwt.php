@@ -28,29 +28,33 @@ use Illuminate\Support\Str;
 
 class DashboardJwt
 {
+    private const DEFAULT_TTL_SECONDS = 3600;
+    private const REMEMBER_TTL_SECONDS = 604800;
+
     private function secret(): string
     {
         $key = (string) config('app.key');
         return str_starts_with($key, 'base64:') ? (string) base64_decode(substr($key, 7)) : $key;
     }
 
-    public function issue(array $identity, array $oauth, array $guilds = []): string
+    public function issue(array $identity, array $oauth, array $guilds = [], bool $remember = false): string
     {
         $jti = (string) Str::uuid();
         $now = time();
+        $ttlSeconds = $remember ? self::REMEMBER_TTL_SECONDS : self::DEFAULT_TTL_SECONDS;
         $header = $this->encode(['alg' => 'HS256', 'typ' => 'JWT']);
         $payload = $this->encode([
             'sub' => (string) $identity['id'],
             'jti' => $jti,
             'iat' => $now,
-            'exp' => $now + 3600,
+            'exp' => $now + $ttlSeconds,
         ]);
         $unsigned = $header.'.'.$payload;
         Cache::put('dashboard:oauth:'.$jti, [
             'identity' => $identity,
             'guilds' => $guilds,
             'access_token' => $oauth['access_token'],
-        ], now()->addHour());
+        ], now()->addSeconds($ttlSeconds));
         return $unsigned.'.'.rtrim(strtr(base64_encode(hash_hmac('sha256', $unsigned, $this->secret(), true)), '+/', '-_'), '=');
     }
 

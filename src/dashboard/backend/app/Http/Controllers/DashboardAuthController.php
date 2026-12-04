@@ -122,7 +122,7 @@ class DashboardAuthController extends Controller
         ]])->all();
     }
 
-    public function redirect(DiscordApi $discordApi)
+    public function redirect(Request $request, DiscordApi $discordApi)
     {
         $clientId = (string) config('services.discord.client_id');
         $redirectUri = (string) config('services.discord.redirect');
@@ -133,7 +133,7 @@ class DashboardAuthController extends Controller
         }
 
         $state = Str::random(48);
-        Cache::put('dashboard:oauth-state:'.$state, true, now()->addMinutes(5));
+        Cache::put('dashboard:oauth-state:'.$state, ['remember' => $request->boolean('remember')], now()->addMinutes(5));
 
         return Redirect::away($discordApi->authorizationUrl($state))->withCookie(cookie(
             'dashboard_oauth_state',
@@ -217,9 +217,11 @@ class DashboardAuthController extends Controller
         if ($cookieState === '' || ! hash_equals($cookieState, $state)) {
             throw new \UnexpectedValueException('Discord OAuth state was not bound to this browser.');
         }
-        if ($state === '' || ! Cache::pull('dashboard:oauth-state:'.$state)) {
+        $oauthState = $state === '' ? null : Cache::pull('dashboard:oauth-state:'.$state);
+        if (! $oauthState) {
             throw new \UnexpectedValueException('Discord OAuth state was invalid or expired.');
         }
+        $remember = is_array($oauthState) && ($oauthState['remember'] ?? false) === true;
         $tokenResponse = $discordApi->exchangeAuthorizationCode($code);
         $user = $discordApi->currentUser($tokenResponse['access_token']);
         if (! is_array($user) || ! isset($user['id'])) {
@@ -242,7 +244,7 @@ class DashboardAuthController extends Controller
             $identity['avatar']
         );
 
-        return [$identity, $jwt->issue($identity, $tokenResponse, $guilds)];
+        return [$identity, $jwt->issue($identity, $tokenResponse, $guilds, $remember)];
     }
 
     private function frontendUrl(): string
