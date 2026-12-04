@@ -24,7 +24,7 @@ import { getDashboardPublicLinks, type DashboardPublicLinks } from '../lib/publi
 import { routePaths } from '../router'
 
 export function LandingPage() {
-  const [publicInfo, setPublicInfo] = useState<DashboardPublicLinks>({ bot_invite: null, support_invite: null, bot_status: 'unknown', total_servers: null })
+  const [publicInfo, setPublicInfo] = useState<DashboardPublicLinks>({ bot_invite: null, support_invite: null, bot_status: 'unknown', bot_version: null, total_servers: null, game_content: null })
   useEffect(() => {
     let active = true
     getDashboardPublicLinks().then(info => { if (active) setPublicInfo(info) })
@@ -46,5 +46,24 @@ export function LandingPage() {
       <article><span className="landing-number">03</span><h2>Keep your community moving</h2><p>Members can use bot commands while routine tasks and updates happen automatically.</p></article>
     </section>
     <section className="landing-stats" aria-label="Service information"><div><i className={publicInfo.bot_status === 'offline' ? 'offline' : publicInfo.bot_status === 'unknown' ? 'unknown' : ''}/> Bot Status <b>{publicInfo.bot_status[0].toUpperCase() + publicInfo.bot_status.slice(1)}</b></div><div>Total Servers <b>{publicInfo.total_servers?.toLocaleString() ?? '—'}</b></div><div>Dashboard <b>Available</b></div></section>
+    <section className="landing-live-stats" aria-label="Bot version">
+      <div>Bot Version <b>{publicInfo.bot_version ?? 'Unavailable'}</b></div>
+    </section>
+    <section className="landing-game-stats" aria-labelledby="landing-game-stats-title">
+      <h2 id="landing-game-stats-title">Game content library</h2>
+      <div className="landing-game-stats-grid">
+        {([
+          ['en-US', 'English (United States)'],
+          ['pt-BR', 'Português (Brasil)'],
+        ] as const).map(([locale, label]) => <article key={locale}>
+          <h3>{label}</h3>
+          <dl>
+            <div><dt>Game Categories</dt><dd>{publicInfo.game_content?.[locale].game_categories.toLocaleString() ?? '—'}</dd></div>
+            <div><dt>Trivia Questions</dt><dd>{publicInfo.game_content?.[locale].trivia_questions.toLocaleString() ?? '—'}</dd></div>
+            <div><dt>Hangman Words</dt><dd>{publicInfo.game_content?.[locale].hangman_words.toLocaleString() ?? '—'}</dd></div>
+          </dl>
+        </article>)}
+      </div>
+    </section>
   </div>
 }

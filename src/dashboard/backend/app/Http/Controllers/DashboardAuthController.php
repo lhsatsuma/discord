@@ -43,26 +43,41 @@ class DashboardAuthController extends Controller
     public function publicConfig(): JsonResponse
     {
         $totalServers = null;
+        $gameContent = null;
         try {
             $totalServers = (int) DB::table('servers')->where('active', true)->count();
         } catch (Throwable $error) {
             Log::warning('Could not load public dashboard server count.', ['message' => $error->getMessage()]);
         }
 
+        try {
+            $gameContent = Cache::store('redis')->remember(
+                'dashboard:public:game-content-stats:v1',
+                now()->addMinutes(5),
+                fn (): array => $this->loadPublicGameContentStats()
+            );
+        } catch (Throwable $cacheError) {
+            Log::warning('Could not read public game content totals from Redis.', ['message' => $cacheError->getMessage()]);
+        }
+
         $appPath = realpath((string) config('services.bot_app_path', ''));
         $pidFile = $appPath ? $appPath.DIRECTORY_SEPARATOR.'pids'.DIRECTORY_SEPARATOR.'app.json' : '';
         $botStatus = 'unknown';
+        $botVersion = null;
         if ($pidFile !== '' && is_readable($pidFile)) {
             try {
                 $process = json_decode((string) file_get_contents($pidFile), true, 512, JSON_THROW_ON_ERROR);
                 $heartbeat = is_array($process) ? strtotime((string) ($process['lastHeartbeatAt'] ?? '')) : false;
                 $pid = is_array($process) ? filter_var($process['pid'] ?? null, FILTER_VALIDATE_INT) : false;
+                $appVersion = is_array($process) ? $process['appVersion'] ?? null : null;
+                $botVersion = is_string($appVersion) && $appVersion !== '' ? $appVersion : null;
                 $processExists = $pid !== false && $pid !== null && $pid > 0
                     && (is_dir('/proc/'.$pid) || (function_exists('posix_kill') && @posix_kill($pid, 0)));
                 $heartbeatIsFresh = $heartbeat !== false && $heartbeat >= time() - 45;
                 $botStatus = $processExists || $heartbeatIsFresh ? 'online' : 'offline';
             } catch (Throwable) {
                 $botStatus = 'unknown';
+                $botVersion = null;
             }
         } elseif ($pidFile !== '') {
             $botStatus = 'offline';
@@ -73,8 +88,38 @@ class DashboardAuthController extends Controller
                 'bot_invite' => $this->httpsUrl(config('services.discord.bot_invite_url')),
                 'support_invite' => $this->httpsUrl(config('services.discord.support_invite_url')),
             ],
-            'stats' => ['bot_status' => $botStatus, 'total_servers' => $totalServers],
+            'stats' => [
+                'bot_status' => $botStatus,
+                'bot_version' => $botVersion,
+                'total_servers' => $totalServers,
+                'game_content' => $gameContent,
+            ],
         ]);
+    }
+
+    /** @return array<string, array{game_categories: int, trivia_questions: int, hangman_words: int}> */
+    private function loadPublicGameContentStats(): array
+    {
+        $locales = ['en-US', 'pt-BR'];
+        $categories = DB::table('games_categorys')
+            ->select('locale')->selectRaw('COUNT(*) AS total')
+            ->whereIn('locale', $locales)->groupBy('locale')->pluck('total', 'locale');
+        $questions = DB::table('trivia_questions')
+            ->join('games_categorys', 'games_categorys.id', '=', 'trivia_questions.category')
+            ->select('games_categorys.locale')->selectRaw('COUNT(*) AS total')
+            ->whereIn('games_categorys.locale', $locales)->groupBy('games_categorys.locale')
+            ->pluck('total', 'games_categorys.locale');
+        $words = DB::table('hangman_words')
+            ->join('games_categorys', 'games_categorys.id', '=', 'hangman_words.category')
+            ->select('games_categorys.locale')->selectRaw('COUNT(*) AS total')
+            ->whereIn('games_categorys.locale', $locales)->groupBy('games_categorys.locale')
+            ->pluck('total', 'games_categorys.locale');
+
+        return collect($locales)->mapWithKeys(static fn (string $locale): array => [$locale => [
+            'game_categories' => (int) ($categories[$locale] ?? 0),
+            'trivia_questions' => (int) ($questions[$locale] ?? 0),
+            'hangman_words' => (int) ($words[$locale] ?? 0),
+        ]])->all();
     }
 
     public function redirect(DiscordApi $discordApi)
