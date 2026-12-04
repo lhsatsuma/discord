@@ -16,7 +16,7 @@
   "HELP_DIFFICULTY_2": "**2 — Medium:** Requires some knowledge of the topic.",
   "HELP_DIFFICULTY_3": "**3 — Hard:** Tests more detailed knowledge.",
   "HELP_POINTS_TITLE": "Points",
-  "HELP_POINTS_VALUE": "The maximum points are the difficulty multiplied by 100. A correct answer earns at least half of that maximum, plus a speed bonus based on time remaining. The 5-second minimum scoring time lets a fast answer earn the full maximum; the speed bonus scales across the remaining 50 seconds. The timer starts as soon as the question is sent.",
+  "HELP_POINTS_VALUE": "• Maximum score: difficulty times 100.\n• A correct answer earns at least half the maximum.\n• A speed bonus increases your score; answers within 5 seconds earn the maximum.\n• The 60-second timer starts when the question is sent.",
   "HELP_SERVER_ONLY": "Trivia is only available inside a server.",
   "SUBCMD_PLAY_NAME": "play",
   "SUBCMD_PLAY_DESCRIPTION": "Answer a trivia question",

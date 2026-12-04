@@ -26,6 +26,22 @@ SOFTWARE.
 | `/trivia play` | Answer a random question at the difficulty you choose. |
 | `/ranking` | Show the server's top 10 members by points across all games, plus your position and points when you are outside the top 10. |
 
-Each question has a 60-second timer that starts as soon as the question is sent. Maximum points equal the difficulty multiplied by 100. A correct answer earns at least half that maximum, with a speed bonus that scales across the 55 seconds after the 5-second minimum scoring time. A fast answer can earn the full maximum. The answer result shows points earned and the maximum possible points. After a member answers, everyone in the channel can see whether they were right, the correct answer, and its explanation. Timed-out questions count as completed, do not award points, and show the correct answer privately to the member who started the question.
+### Scoring and timer
 
-Earned Trivia points contribute to the server-wide game ranking shown with `/ranking`. The server administrator chooses the question categories and a daily limit of 1 to 20 questions per player in the dashboard. Questions are selected randomly from the enabled categories and can repeat even if the player has already answered them. If the selected difficulty has no questions in those categories, the bot lists the available difficulties.
+- Each question has a **60-second** timer that starts when it is sent.
+- Maximum points are **difficulty times 100**.
+- A correct answer earns at least half the maximum, plus a speed bonus. Answers within five seconds earn the maximum.
+- The result shows the points earned and the maximum possible points.
+- Wrong answers earn zero points.
+
+### Results
+
+- After an answer, everyone in the channel can see whether it was correct, the correct answer, and its explanation.
+- A timed-out question counts toward the daily limit, awards no points, and shows the correct answer privately to the player.
+
+### Server settings
+
+- Trivia points contribute to the server-wide `/ranking`.
+- An administrator chooses enabled categories and a daily limit of 1 to 20 questions per player in the dashboard.
+- Questions are selected randomly from enabled categories and may repeat.
+- If a difficulty has no questions in the enabled categories, the bot lists the available difficulties.
