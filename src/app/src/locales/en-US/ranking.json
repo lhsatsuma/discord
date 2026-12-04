@@ -1,0 +1,10 @@
+{
+  "CMD_RANKING_NAME": "ranking",
+  "CMD_RANKING_DESCRIPTION": "See the server's game points leaderboard",
+  "RANKING_SERVER_ONLY": "The ranking is only available inside a server.",
+  "RANKING_TITLE": "Server Game Ranking",
+  "RANKING_TOP_FOOTER": "Top 10 members by points across all games",
+  "RANKING_YOUR_POSITION": "Your position: #{0} · {1} points",
+  "RANKING_POINTS": "points",
+  "RANKING_EMPTY": "No one has earned game points yet. Be the first to play!"
+}

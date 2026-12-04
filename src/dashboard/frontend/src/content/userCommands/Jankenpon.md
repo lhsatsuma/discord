@@ -25,3 +25,5 @@ SOFTWARE.
 | `/jankenpon play` | Play rock-paper-scissors against the bot. |
 | `/jankenpon status` | See your wins, losses, and draws in this server. |
 | `/jankenpon reset` | Reset your Jankenpon statistics in this server. |
+
+Each win earns 10 points, each loss removes 5 points, and a draw has no point effect. The total contributes to the server-wide `/ranking`.

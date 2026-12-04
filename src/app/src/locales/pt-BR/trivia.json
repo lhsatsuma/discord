@@ -48,12 +48,6 @@
   "PUBLIC_CORRECT_DESCRIPTION": "Mandou bem! Experimente a trivia com **{0}**!",
   "PUBLIC_WRONG_TITLE": "🙌 {0} encarou o desafio!",
   "PUBLIC_WRONG_DESCRIPTION": "Não foi dessa vez, mas valeu a tentativa! Toda pergunta é uma chance de aprender - quem vai ser o próximo? Jogue em **{0}**!",
-  "SUBCMD_RANK_NAME": "ranking",
-  "SUBCMD_RANK_DESCRIPTION": "Veja os melhores jogadores de trivia deste servidor",
-  "RANK_TITLE": "Ranking de Trivia",
-  "RANK_FOOTER": "10 melhores jogadores por pontuação total",
-  "RANK_POINTS": "pontos",
-  "RANK_EMPTY": "Ninguém ganhou pontos na trivia ainda. Seja o primeiro a jogar com **/trivia jogar**!",
   "PLAY_TOTAL_POINTS": "Pontos ganhos",
   "PLAY_MAX_POINTS": "Pontuação máxima possível",
   "PLAY_DIFFICULTY_UNAVAILABLE": "Não há mais perguntas sem resposta nessa dificuldade. Escolha uma dificuldade que ainda tenha perguntas: **{0}**."

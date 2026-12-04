@@ -31,6 +31,8 @@ DBIKE BOT is a Discord community bot with a web dashboard. The repository contai
 
 The bot, dashboard API, and dashboard frontend have independent version numbers and deployment artifacts. Read `src/app/package.json`, `src/dashboard/backend/composer.json`, and `src/dashboard/frontend/package.json` for their versions; do not assume they always share a version.
 
+All systems cannot have duplicated codes; Make a lib, interface, model or even a controller to make things reusable on every part of the system;
+
 ## Feature map
 
 Use this section to find the owning layer before making a cross-project change. The detailed user-facing behavior belongs in the dashboard guides and command documentation, not duplicated here.
