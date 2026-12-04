@@ -50,9 +50,9 @@ class log
 		process.once('SIGTERM', this.flushBeforeExit);
     }
 
-	private flushBeforeExit = (): void => {
-		this.flushWrites();
-		void this.writeQueue.finally(() => process.exit(0));
+	private flushBeforeExit = (signal: NodeJS.Signals): void => {
+		this.fatal(`Process is shutting down after receiving ${signal}.`);
+		void this.flush().finally(() => process.exit(signal === 'SIGINT' ? 130 : 143));
 	};
 
     getDatePath()
