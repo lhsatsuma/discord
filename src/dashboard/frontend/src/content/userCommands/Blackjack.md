@@ -25,4 +25,23 @@ SOFTWARE.
 | `/blackjack help` | Show the blackjack instructions and payouts. |
 | `/blackjack play` | Play blackjack against the dealer using 100, 250, or 500 ranking points. |
 
-Your wager is deducted before the hand starts. Choose **Hit** to draw or **Stand** to let the dealer play. The dealer hits soft 17 and stands on hard 17. A regular win returns twice your wager; a natural blackjack pays 2.5 times your wager. A push returns your wager, and a loss or a hand that times out forfeits it. You need enough points to cover the selected wager. All point changes appear in the server's `/ranking`.
+### Place a bet
+
+- Choose **100**, **250**, or **500** points with `/blackjack play`.
+- You need enough points to cover the bet. It is deducted before the hand starts.
+
+### Play a hand
+
+- Select **Hit** to draw a card or **Stand** to keep your hand.
+- The dealer stands on hard 17 and hits soft 17.
+- Try to get closer to 21 than the dealer without going over.
+- You have five minutes to finish. If the hand times out, the bet is forfeited.
+
+### Payouts
+
+- Regular win: returns **2x** your bet.
+- Natural blackjack (21 in your first two cards): returns **2.5x** your bet.
+- Push: returns your bet.
+- Loss: forfeits your bet.
+
+Point changes appear in the server's `/ranking`. Use `/blackjack help` for these instructions in Discord.

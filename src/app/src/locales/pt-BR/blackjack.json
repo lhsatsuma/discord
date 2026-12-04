@@ -29,11 +29,11 @@
   "HELP_TITLE": "Como jogar Blackjack",
   "HELP_DESCRIPTION": "Jogue contra o dealer usando seus pontos do ranking do servidor.",
   "HELP_BETS_TITLE": "Escolha sua aposta",
-  "HELP_BETS_VALUE": "Use `/blackjack jogar` e escolha 100, 250 ou 500 pontos. Você precisa ter pontos suficientes para cobrir a aposta; ela é descontada antes do início da partida.",
+  "HELP_BETS_VALUE": "Use `/blackjack jogar` e escolha **100**, **250** ou **500** pontos.\nA aposta é descontada antes do início da partida.",
   "HELP_TURN_TITLE": "Sua vez",
-  "HELP_TURN_VALUE": "Use **Pedir** para comprar outra carta ou **Parar** para manter sua mão. Cartas numéricas valem seu número, figuras valem 10 e ases valem 1 ou 11. O dealer compra no soft 17. Chegue mais perto de 21 que o dealer sem ultrapassar.",
+  "HELP_TURN_VALUE": "**Suas ações**\n• **Pedir** — compre outra carta.\n• **Parar** — mantenha sua mão e deixe o dealer jogar.\n\n**Valores das cartas**\n• Cartas numéricas valem seu número; figuras valem 10.\n• Um ás vale 1 ou 11.\n\n**Objetivo**\nChegue mais perto de 21 que o dealer sem ultrapassar. O dealer compra no soft 17.",
   "HELP_PAYOUT_TITLE": "Prêmios",
-  "HELP_PAYOUT_VALUE": "Uma vitória normal retorna 2× sua aposta. Um blackjack de duas cartas retorna 2,5×. Em um empate, sua aposta é devolvida. Em uma derrota ou expiração, ela é perdida. Os pontos atualizam o `/ranking` do servidor.",
+  "HELP_PAYOUT_VALUE": "• Vitória normal: retorna o dobro da aposta.\n• Blackjack de duas cartas: retorna 2,5 vezes a aposta.\n• Empate: sua aposta é devolvida.\n• Derrota ou expiração: a aposta é perdida.\n\nAs alterações aparecem no `/ranking`.",
   "HELP_TIMEOUT_TITLE": "Tempo limite",
   "HELP_TIMEOUT_VALUE": "Você tem cinco minutos para terminar a partida. Se o tempo acabar, a aposta é perdida."
 }

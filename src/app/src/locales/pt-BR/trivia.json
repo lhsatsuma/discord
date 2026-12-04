@@ -16,7 +16,7 @@
   "HELP_DIFFICULTY_2": "**2 — Média:** Exige algum conhecimento do assunto.",
   "HELP_DIFFICULTY_3": "**3 — Difícil:** Testa conhecimentos mais detalhados.",
   "HELP_POINTS_TITLE": "Pontuação",
-  "HELP_POINTS_VALUE": "A pontuação máxima é a dificuldade multiplicada por 100. Uma resposta correta recebe pelo menos metade desse máximo, mais um bônus de velocidade baseado no tempo restante. O tempo mínimo de 5 segundos permite que uma resposta rápida alcance a pontuação máxima; o bônus de velocidade varia ao longo dos 50 segundos restantes. O cronômetro começa assim que a pergunta é enviada.",
+  "HELP_POINTS_VALUE": "• Pontuação máxima: dificuldade vezes 100.\n• Uma resposta correta recebe pelo menos metade do máximo.\n• O bônus de velocidade aumenta a pontuação; respostas em até 5 segundos recebem o máximo.\n• O cronômetro de 60 segundos começa quando a pergunta é enviada.",
   "HELP_SERVER_ONLY": "A Trivia só pode ser usada dentro de um servidor.",
   "SUBCMD_PLAY_NAME": "jogar",
   "SUBCMD_PLAY_DESCRIPTION": "Responda a uma pergunta de trivia",

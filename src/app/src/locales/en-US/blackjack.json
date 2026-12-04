@@ -29,11 +29,11 @@
   "HELP_TITLE": "How to play Blackjack",
   "HELP_DESCRIPTION": "Play against the dealer using your server ranking points.",
   "HELP_BETS_TITLE": "Choose your bet",
-  "HELP_BETS_VALUE": "Use `/blackjack play` and choose 100, 250, or 500 points. You need enough points to cover the bet; it is deducted before the hand starts.",
+  "HELP_BETS_VALUE": "Run `/blackjack play` and choose **100**, **250**, or **500** points.\nYour bet is deducted before the hand starts.",
   "HELP_TURN_TITLE": "Your turn",
-  "HELP_TURN_VALUE": "Use **Hit** to draw another card or **Stand** to keep your hand. Number cards count as their number, face cards as 10, and aces as 1 or 11. The dealer hits soft 17. Get closer to 21 than the dealer without going over.",
+  "HELP_TURN_VALUE": "**Your actions**\n• **Hit** — draw another card.\n• **Stand** — keep your hand and let the dealer play.\n\n**Card values**\n• Number cards count as shown; face cards count as 10.\n• An ace counts as 1 or 11.\n\n**Goal**\nGet closer to 21 than the dealer without going over. The dealer hits soft 17.",
   "HELP_PAYOUT_TITLE": "Payouts",
-  "HELP_PAYOUT_VALUE": "A regular win returns 2× your bet. A two-card blackjack returns 2.5×. A push returns your bet. A loss or timeout forfeits it. Points update your server `/ranking`.",
+  "HELP_PAYOUT_VALUE": "• Regular win: **2x** your bet.\n• Two-card blackjack: **2.5x** your bet.\n• Push: your bet is returned.\n• Loss or timeout: your bet is forfeited.\n\nAll point changes appear in `/ranking`.",
   "HELP_TIMEOUT_TITLE": "Timeout",
   "HELP_TIMEOUT_VALUE": "You have five minutes to finish the hand. If it times out, the wager is forfeited."
 }
