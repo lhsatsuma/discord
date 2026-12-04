@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -23,11 +24,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\HangmanHint;
+use App\Models\HangmanWord;
 use App\Models\TriviaAlternative;
 use App\Models\TriviaCategory;
 use App\Models\TriviaQuestion;
-use App\Models\HangmanHint;
-use App\Models\HangmanWord;
 use App\Services\DashboardSuperadmin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -41,11 +42,15 @@ class SuperadminController extends Controller
 
     public function status(Request $request): JsonResponse
     {
-        if ($response = $this->authorizeSuperadmin($request)) return $response;
+        if ($response = $this->authorizeSuperadmin($request)) {
+            return $response;
+        }
 
         try {
             $appPath = $this->botAppPath();
-            if (! $appPath) return response()->json(['message' => 'Bot application files are not available.'], 503);
+            if (! $appPath) {
+                return response()->json(['message' => 'Bot application files are not available.'], 503);
+            }
 
             return response()->json([
                 'checked_at' => now()->toIso8601String(),
@@ -56,20 +61,25 @@ class SuperadminController extends Controller
             ]);
         } catch (Throwable $error) {
             Log::error('Could not load bot process status for dashboard superadmin.', ['message' => $error->getMessage()]);
+
             return response()->json(['message' => 'Could not load bot process status.'], 500);
         }
     }
 
     public function logs(Request $request, string $process): JsonResponse
     {
-        if ($response = $this->authorizeSuperadmin($request)) return $response;
+        if ($response = $this->authorizeSuperadmin($request)) {
+            return $response;
+        }
         if (! in_array($process, ['app', 'scheduler'], true)) {
             return response()->json(['message' => 'Choose a valid bot process.'], 422);
         }
 
         try {
             $appPath = $this->botAppPath();
-            if (! $appPath) return response()->json(['message' => 'Bot application files are not available.'], 503);
+            if (! $appPath) {
+                return response()->json(['message' => 'Bot application files are not available.'], 503);
+            }
 
             $configuredLogDir = trim((string) config('services.bot_log_dir', 'logs')) ?: 'logs';
             $logRoot = realpath($appPath.DIRECTORY_SEPARATOR.$configuredLogDir);
@@ -85,8 +95,12 @@ class SuperadminController extends Controller
 
             foreach ($dateDirectories as $dateDirectory) {
                 $candidate = realpath($dateDirectory.DIRECTORY_SEPARATOR.$process.'.log');
-                if (! $candidate || ! is_file($candidate) || ! is_readable($candidate)) continue;
-                if (! str_starts_with($candidate, $logRoot.DIRECTORY_SEPARATOR)) continue;
+                if (! $candidate || ! is_file($candidate) || ! is_readable($candidate)) {
+                    continue;
+                }
+                if (! str_starts_with($candidate, $logRoot.DIRECTORY_SEPARATOR)) {
+                    continue;
+                }
 
                 return response()->json([
                     'process' => $process,
@@ -102,13 +116,16 @@ class SuperadminController extends Controller
                 'process' => $process,
                 'message' => $error->getMessage(),
             ]);
+
             return response()->json(['message' => 'Could not load bot logs.'], 500);
         }
     }
 
     public function triviaReview(Request $request): JsonResponse
     {
-        if ($response = $this->authorizeSuperadmin($request)) return $response;
+        if ($response = $this->authorizeSuperadmin($request)) {
+            return $response;
+        }
 
         try {
             $perPage = min(max($request->integer('per_page', 20), 1), 50);
@@ -200,13 +217,16 @@ class SuperadminController extends Controller
             ]);
         } catch (Throwable $error) {
             Log::error('Could not load trivia approval queue.', ['message' => $error->getMessage()]);
+
             return response()->json(['message' => 'Could not load trivia submissions.'], 500);
         }
     }
 
     public function approveTriviaCategory(Request $request, string $categoryId): JsonResponse
     {
-        if ($response = $this->authorizeSuperadmin($request)) return $response;
+        if ($response = $this->authorizeSuperadmin($request)) {
+            return $response;
+        }
 
         try {
             $category = TriviaCategory::query()->findOrFail($categoryId);
@@ -216,20 +236,26 @@ class SuperadminController extends Controller
                 'category_id' => $categoryId,
                 'discord_user_id' => (string) $request->attributes->get('dashboard.session')['identity']['id'],
             ]);
+
             return response()->json(['ok' => true]);
         } catch (Throwable $error) {
             Log::error('Could not approve trivia category.', ['category_id' => $categoryId, 'message' => $error->getMessage()]);
+
             return response()->json(['message' => 'Could not approve trivia category.'], 500);
         }
     }
 
     public function rejectTriviaCategory(Request $request, string $categoryId): JsonResponse
     {
-        if ($response = $this->authorizeSuperadmin($request)) return $response;
+        if ($response = $this->authorizeSuperadmin($request)) {
+            return $response;
+        }
 
         try {
             $category = TriviaCategory::query()->findOrFail($categoryId);
-            if ($category->approved) return response()->json(['message' => 'Approved categories cannot be rejected from the pending queue.'], 409);
+            if ($category->approved) {
+                return response()->json(['message' => 'Approved categories cannot be rejected from the pending queue.'], 409);
+            }
             if (TriviaQuestion::query()->where('category', $categoryId)->where('approved', true)->exists()) {
                 return response()->json(['message' => 'A category with an approved question cannot be rejected.'], 409);
             }
@@ -251,16 +277,20 @@ class SuperadminController extends Controller
                 'category_id' => $categoryId,
                 'discord_user_id' => (string) $request->attributes->get('dashboard.session')['identity']['id'],
             ]);
+
             return response()->json(['ok' => true]);
         } catch (Throwable $error) {
             Log::error('Could not reject trivia category.', ['category_id' => $categoryId, 'message' => $error->getMessage()]);
+
             return response()->json(['message' => 'Could not reject trivia category.'], 500);
         }
     }
 
     public function approveTriviaQuestion(Request $request, string $questionId): JsonResponse
     {
-        if ($response = $this->authorizeSuperadmin($request)) return $response;
+        if ($response = $this->authorizeSuperadmin($request)) {
+            return $response;
+        }
 
         try {
             $question = TriviaQuestion::query()->with(['triviaCategory', 'alternatives'])->findOrFail($questionId);
@@ -277,20 +307,26 @@ class SuperadminController extends Controller
                 'question_id' => $questionId,
                 'discord_user_id' => (string) $request->attributes->get('dashboard.session')['identity']['id'],
             ]);
+
             return response()->json(['ok' => true]);
         } catch (Throwable $error) {
             Log::error('Could not approve trivia question.', ['question_id' => $questionId, 'message' => $error->getMessage()]);
+
             return response()->json(['message' => 'Could not approve trivia question.'], 500);
         }
     }
 
     public function rejectTriviaQuestion(Request $request, string $questionId): JsonResponse
     {
-        if ($response = $this->authorizeSuperadmin($request)) return $response;
+        if ($response = $this->authorizeSuperadmin($request)) {
+            return $response;
+        }
 
         try {
             $question = TriviaQuestion::query()->findOrFail($questionId);
-            if ($question->approved) return response()->json(['message' => 'Approved questions cannot be rejected from the pending queue.'], 409);
+            if ($question->approved) {
+                return response()->json(['message' => 'Approved questions cannot be rejected from the pending queue.'], 409);
+            }
 
             DB::transaction(function () use ($question): void {
                 TriviaAlternative::query()->where('question', $question->id)->delete();
@@ -301,16 +337,20 @@ class SuperadminController extends Controller
                 'question_id' => $questionId,
                 'discord_user_id' => (string) $request->attributes->get('dashboard.session')['identity']['id'],
             ]);
+
             return response()->json(['ok' => true]);
         } catch (Throwable $error) {
             Log::error('Could not reject trivia question.', ['question_id' => $questionId, 'message' => $error->getMessage()]);
+
             return response()->json(['message' => 'Could not reject trivia question.'], 500);
         }
     }
 
     public function approveHangmanWord(Request $request, string $wordId): JsonResponse
     {
-        if ($response = $this->authorizeSuperadmin($request)) return $response;
+        if ($response = $this->authorizeSuperadmin($request)) {
+            return $response;
+        }
 
         try {
             $word = HangmanWord::query()->with(['gameCategory', 'hints'])->findOrFail($wordId);
@@ -329,20 +369,26 @@ class SuperadminController extends Controller
                 'word_id' => $wordId,
                 'discord_user_id' => (string) $request->attributes->get('dashboard.session')['identity']['id'],
             ]);
+
             return response()->json(['ok' => true]);
         } catch (Throwable $error) {
             Log::error('Could not approve Hangman word.', ['word_id' => $wordId, 'message' => $error->getMessage()]);
+
             return response()->json(['message' => 'Could not approve Hangman word.'], 500);
         }
     }
 
     public function rejectHangmanWord(Request $request, string $wordId): JsonResponse
     {
-        if ($response = $this->authorizeSuperadmin($request)) return $response;
+        if ($response = $this->authorizeSuperadmin($request)) {
+            return $response;
+        }
 
         try {
             $word = HangmanWord::query()->findOrFail($wordId);
-            if ($word->approved) return response()->json(['message' => 'Approved Hangman words cannot be rejected from the pending queue.'], 409);
+            if ($word->approved) {
+                return response()->json(['message' => 'Approved Hangman words cannot be rejected from the pending queue.'], 409);
+            }
 
             DB::transaction(function () use ($word): void {
                 HangmanHint::query()->where('word', $word->id)->delete();
@@ -353,9 +399,11 @@ class SuperadminController extends Controller
                 'word_id' => $wordId,
                 'discord_user_id' => (string) $request->attributes->get('dashboard.session')['identity']['id'],
             ]);
+
             return response()->json(['ok' => true]);
         } catch (Throwable $error) {
             Log::error('Could not reject Hangman word.', ['word_id' => $wordId, 'message' => $error->getMessage()]);
+
             return response()->json(['message' => 'Could not reject Hangman word.'], 500);
         }
     }
@@ -364,15 +412,19 @@ class SuperadminController extends Controller
     {
         $session = $request->attributes->get('dashboard.session');
         $userId = (string) ($session['identity']['id'] ?? '');
-        if ($this->dashboardSuperadmin->isUser($userId)) return null;
+        if ($this->dashboardSuperadmin->isUser($userId)) {
+            return null;
+        }
 
         Log::warning('Non-superadmin attempted to access dashboard system tools.', ['discord_user_id' => $userId]);
+
         return response()->json(['message' => 'Forbidden.'], 403);
     }
 
     private function botAppPath(): ?string
     {
         $path = realpath((string) config('services.bot_app_path', ''));
+
         return $path && is_dir($path) ? $path : null;
     }
 
@@ -386,9 +438,12 @@ class SuperadminController extends Controller
 
         try {
             $info = json_decode((string) file_get_contents($file), true, 512, JSON_THROW_ON_ERROR);
-            if (! is_array($info)) throw new \UnexpectedValueException('PID metadata must be an object.');
+            if (! is_array($info)) {
+                throw new \UnexpectedValueException('PID metadata must be an object.');
+            }
         } catch (Throwable $error) {
             Log::warning('Bot process metadata is invalid.', ['process' => $process, 'message' => $error->getMessage()]);
+
             return ['name' => $process, 'state' => 'unknown', 'pid' => null];
         }
 
@@ -415,14 +470,19 @@ class SuperadminController extends Controller
 
     private function isProcessRunning(int $pid): bool
     {
-        if (is_dir('/proc')) return is_dir('/proc/'.$pid);
+        if (is_dir('/proc')) {
+            return is_dir('/proc/'.$pid);
+        }
+
         return function_exists('posix_kill') && @posix_kill($pid, 0);
     }
 
     /** @return list<string> */
     private function tailLines(string $path, int $limit): array
     {
-        if ($limit <= 0) return [];
+        if ($limit <= 0) {
+            return [];
+        }
 
         $file = fopen($path, 'rb');
         if ($file === false) {
@@ -434,7 +494,9 @@ class SuperadminController extends Controller
                 throw new \RuntimeException('Could not seek to the end of the bot log file.');
             }
             $position = ftell($file);
-            if ($position === false) return [];
+            if ($position === false) {
+                return [];
+            }
 
             $buffer = '';
             $newlineCount = 0;
@@ -457,7 +519,9 @@ class SuperadminController extends Controller
         }
 
         $lines = explode("\n", $buffer);
-        if (end($lines) === '') array_pop($lines);
+        if (end($lines) === '') {
+            array_pop($lines);
+        }
 
         return array_values(array_filter(
             array_map(static fn (string $line): string => rtrim($line, "\r"), array_slice($lines, -$limit)),

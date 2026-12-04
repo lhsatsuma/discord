@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -25,6 +26,4 @@ namespace App\Lib;
 
 use RuntimeException;
 
-class DiscordUnauthorizedException extends RuntimeException
-{
-}
+class DiscordUnauthorizedException extends RuntimeException {}

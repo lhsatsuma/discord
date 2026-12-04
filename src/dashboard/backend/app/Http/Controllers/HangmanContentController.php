@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -135,6 +136,7 @@ class HangmanContentController extends Controller
         ]);
 
         $userId = (string) $request->attributes->get('dashboard.session')['identity']['id'];
+
         return $this->submitWordBatch($data['words'], $userId, $dashboardSuperadmin->isUser($userId));
     }
 
@@ -169,7 +171,9 @@ class HangmanContentController extends Controller
                     $query->where('approved', true)
                         ->orWhere(static function ($pending) use ($userId, $includeAllPendingCategories): void {
                             $pending->where('approved', false);
-                            if (! $includeAllPendingCategories) $pending->where('created_by', $userId);
+                            if (! $includeAllPendingCategories) {
+                                $pending->where('created_by', $userId);
+                            }
                         });
                 })
                 ->pluck('id')
@@ -238,6 +242,7 @@ class HangmanContentController extends Controller
             throw $error;
         } catch (Throwable $error) {
             Log::error('Could not submit Hangman words.', ['message' => $error->getMessage()]);
+
             return response()->json(['message' => 'Could not submit Hangman words.'], 500);
         }
     }

@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -21,6 +22,7 @@
  * SOFTWARE.
  */
 
+use App\Http\Middleware\DashboardJwtMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -39,7 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
             explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1,::1'))
         )));
         $middleware->trustProxies(at: $trustedProxies);
-        $middleware->alias(['dashboard.jwt' => \App\Http\Middleware\DashboardJwtMiddleware::class]);
+        $middleware->alias(['dashboard.jwt' => DashboardJwtMiddleware::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

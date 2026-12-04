@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -36,6 +37,7 @@ use UnexpectedValueException;
 class DiscordApi
 {
     private const BASE_URL = 'https://discord.com/api';
+
     private const CHANNEL_CACHE_TTL_SECONDS = 180;
 
     public function authorizationUrl(string $state): string
@@ -52,14 +54,13 @@ class DiscordApi
     /** @return array<string, mixed> */
     public function exchangeAuthorizationCode(string $code): array
     {
-        $response = $this->loggedRequest('POST', '/oauth2/token', 'oauth2-client', fn (): Response =>
-            $this->client()->asForm()->post('/oauth2/token', [
-                'client_id' => config('services.discord.client_id'),
-                'client_secret' => config('services.discord.client_secret'),
-                'grant_type' => 'authorization_code',
-                'code' => $code,
-                'redirect_uri' => config('services.discord.redirect'),
-            ]),
+        $response = $this->loggedRequest('POST', '/oauth2/token', 'oauth2-client', fn (): Response => $this->client()->asForm()->post('/oauth2/token', [
+            'client_id' => config('services.discord.client_id'),
+            'client_secret' => config('services.discord.client_secret'),
+            'grant_type' => 'authorization_code',
+            'code' => $code,
+            'redirect_uri' => config('services.discord.redirect'),
+        ]),
             ['grant_type' => 'authorization_code']
         )->throw()->json();
 
@@ -73,8 +74,7 @@ class DiscordApi
     /** @return array<string, mixed> */
     public function currentUser(string $accessToken): array
     {
-        $response = $this->loggedRequest('GET', '/users/@me', 'oauth2-user', fn (): Response =>
-            $this->client()->withToken($accessToken)->get('/users/@me')
+        $response = $this->loggedRequest('GET', '/users/@me', 'oauth2-user', fn (): Response => $this->client()->withToken($accessToken)->get('/users/@me')
         )->throw()->json();
         if (! is_array($response) || empty($response['id'])) {
             throw new UnexpectedValueException('Discord returned an invalid user response.');
@@ -86,8 +86,7 @@ class DiscordApi
     /** @return list<array<string, mixed>> */
     public function currentUserGuilds(string $accessToken, ?string $userId = null): array
     {
-        $result = $this->loggedRequest('GET', '/users/@me/guilds', 'oauth2-user', fn (): Response =>
-            $this->client()->withToken($accessToken)->get('/users/@me/guilds'),
+        $result = $this->loggedRequest('GET', '/users/@me/guilds', 'oauth2-user', fn (): Response => $this->client()->withToken($accessToken)->get('/users/@me/guilds'),
             $userId ? ['discord_user_id' => $userId] : []
         );
         if ($result->status() === 401) {
@@ -124,6 +123,7 @@ class DiscordApi
                 'guild_id' => $guildId,
                 'cache_ttl_seconds' => self::CHANNEL_CACHE_TTL_SECONDS,
             ]);
+
             return $channels;
         }
 
@@ -136,13 +136,13 @@ class DiscordApi
                     'guild_id' => $guildId,
                     'cache_ttl_seconds' => self::CHANNEL_CACHE_TTL_SECONDS,
                 ]);
+
                 return $channels;
             }
 
-            $response = $this->loggedRequest('GET', "/guilds/{$guildId}/channels", 'bot', fn (): Response =>
-                $this->client()
-                    ->withHeaders(['Authorization' => 'Bot '.$token])
-                    ->get("/guilds/{$guildId}/channels"),
+            $response = $this->loggedRequest('GET', "/guilds/{$guildId}/channels", 'bot', fn (): Response => $this->client()
+                ->withHeaders(['Authorization' => 'Bot '.$token])
+                ->get("/guilds/{$guildId}/channels"),
                 ['bot_id' => (string) config('services.discord.bot_id'), 'guild_id' => $guildId]
             )->throw()->json();
 
@@ -151,6 +151,7 @@ class DiscordApi
             }
 
             $cache->put($key, $response, now()->addSeconds(self::CHANNEL_CACHE_TTL_SECONDS));
+
             return $response;
         });
     }
@@ -159,17 +160,19 @@ class DiscordApi
     public function botGuildRoles(string $guildId): array
     {
         $token = (string) config('services.discord.bot_token');
-        if ($token === '') throw new UnexpectedValueException('Discord bot token is not configured.');
+        if ($token === '') {
+            throw new UnexpectedValueException('Discord bot token is not configured.');
+        }
 
-        $response = $this->loggedRequest('GET', "/guilds/{$guildId}/roles", 'bot', fn (): Response =>
-            $this->client()
-                ->withHeaders(['Authorization' => 'Bot '.$token])
-                ->get("/guilds/{$guildId}/roles"),
+        $response = $this->loggedRequest('GET', "/guilds/{$guildId}/roles", 'bot', fn (): Response => $this->client()
+            ->withHeaders(['Authorization' => 'Bot '.$token])
+            ->get("/guilds/{$guildId}/roles"),
             ['bot_id' => (string) config('services.discord.bot_id'), 'guild_id' => $guildId]
         )->throw()->json();
         if (! is_array($response) || ! array_is_list($response)) {
             throw new UnexpectedValueException('Discord returned an invalid role list.');
         }
+
         return $response;
     }
 
@@ -177,7 +180,7 @@ class DiscordApi
      * Log request metadata and response status without logging credentials or
      * request/response bodies (which can contain OAuth secrets and tokens).
      *
-     * @param array<string, int|string|null> $context
+     * @param  array<string, int|string|null>  $context
      */
     private function loggedRequest(string $method, string $path, string $authType, Closure $send, array $context = []): Response
     {

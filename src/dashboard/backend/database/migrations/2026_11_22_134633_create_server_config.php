@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -23,8 +24,8 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -37,7 +38,7 @@ return new class extends Migration
             $table->string('server_id')->comment('Server ID');
             $table->string('config_code')->comment('string for current config');
             $table->timestamp('created_at')->default(DB::raw('CURRENT_TIMESTAMP'));
-			$table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
+            $table->timestamp('updated_at')->default(DB::raw('CURRENT_TIMESTAMP'));
             $table->string('created_by')->default('SYSTEM');
             $table->string('type')->comment('Type of config: boolean,string,text,integer');
             $table->string('value')->nullable()->comment('Value of config applied only when config its less then 255 characters');

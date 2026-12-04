@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -23,12 +24,10 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-
 use Database\Seeders\Trivia261127\enUS\Technology\TriviaenUSTechnologyeasy;
-use Database\Seeders\Trivia261127\enUS\Technology\TriviaenUSTechnologymedium;
 use Database\Seeders\Trivia261127\enUS\Technology\TriviaenUSTechnologyhard;
-
+use Database\Seeders\Trivia261127\enUS\Technology\TriviaenUSTechnologymedium;
+use Illuminate\Database\Seeder;
 
 class TriviaSeederenUS261127 extends Seeder
 {
@@ -36,9 +35,9 @@ class TriviaSeederenUS261127 extends Seeder
     {
         $this->call([
             TriviaenUSTechnologyeasy::class,
-			TriviaenUSTechnologymedium::class,
-			TriviaenUSTechnologyhard::class,
-			
+            TriviaenUSTechnologymedium::class,
+            TriviaenUSTechnologyhard::class,
+
         ]);
     }
 }
