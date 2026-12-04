@@ -28,7 +28,7 @@ export function LandingPage() {
   useEffect(() => {
     let active = true
     getDashboardPublicLinks().then(info => { if (active) setPublicInfo(info) })
-      .catch(error => console.warn('Could not load bot invite link.', error))
+      .catch(error => console.warn('Could not load dashboard public information.', error))
     return () => { active = false }
   }, [])
 
@@ -37,8 +37,7 @@ export function LandingPage() {
       <span className="eyebrow"><i className="eyebrow-line"/> DBIKE BOT · COMMUNITY TOOLS</span>
       <h1>More time for your community.<br/><span>Less work keeping it running.</span></h1>
       <p>DBIKE BOT brings moderation, welcome messages, voice updates, games, and live stream alerts together in one Discord bot. Set it up for your server, then manage its features from the GuildDesk panel.</p>
-      <div className="landing-actions"><a className={`discord-button ${publicInfo.bot_invite ? '' : 'disabled'}`} href={publicInfo.bot_invite || '#'} onClick={event => { if (!publicInfo.bot_invite) event.preventDefault() }} target={publicInfo.bot_invite ? '_blank' : undefined} rel="noreferrer">Add BOT to Discord <span aria-hidden="true">↗</span></a><a className="landing-secondary" href={routePaths.login}>Access Panel <span aria-hidden="true">→</span></a></div>
-      <a className="landing-guide-link" href={routePaths.userGuide}>Read the User Guide <span aria-hidden="true">→</span></a>
+      <div className="landing-actions"><a className="discord-button" href={routePaths.userGuide}>Explore Docs <span aria-hidden="true">→</span></a><a className="landing-secondary" href={routePaths.login}>Access Panel <span aria-hidden="true">→</span></a></div>
     </section>
     <section className="landing-info" aria-label="About DBIKE BOT">
       <article><span className="landing-number">01</span><h2>Connect your server</h2><p>Invite the bot and choose the Discord permissions and channels that fit your community.</p></article>

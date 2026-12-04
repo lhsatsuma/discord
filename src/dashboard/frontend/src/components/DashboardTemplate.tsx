@@ -87,7 +87,7 @@ export function DashboardTemplate({ user, active, children, onHome, onUserGuide,
             <button type="button" role="menuitem" className={active === 'hangman-content' ? 'selected' : ''} onClick={() => { setGamesMenuOpen(false); onHangman() }}>Hangman Words</button>
           </div>}
         </div>}
-        <button type="button" className={`nav-link ${['user-guide', 'administrator-guide'].includes(active) ? 'active' : ''}`} onClick={onUserGuide}>User Guide</button>
+        <button type="button" className={`nav-link ${['user-guide', 'command-guide', 'administrator-guide'].includes(active) ? 'active' : ''}`} onClick={onUserGuide}>Docs</button>
         {!user && <a className={`nav-link ${active === 'login' ? 'active' : ''}`} href={routePaths.login}>Login</a>}
         {user?.is_superadmin && <div className="superadmin-nav" ref={superadminMenuRef}>
           <button type="button" className={`nav-link superadmin-trigger ${active.startsWith('superadmin-') ? 'active' : ''}`} aria-haspopup="menu" aria-expanded={superadminMenuOpen} onClick={() => { setSuperadminMenuOpen(open => !open) }}>

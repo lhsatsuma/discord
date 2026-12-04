@@ -477,7 +477,8 @@ function App() {
     {page === 'landing' && <LandingPage/>}
     {page === 'privacy-policy' && <MarkdownPage document="privacy-policy"/>}
     {page === 'terms-of-service' && <MarkdownPage document="terms-of-service"/>}
-    {page === 'user-guide' && <UserGuidePage section="user-commands"/>}
+    {page === 'user-guide' && <UserGuidePage section="overview"/>}
+    {page === 'command-guide' && <UserGuidePage section="user-commands"/>}
     {page === 'administrator-guide' && <UserGuidePage section="administrator-guide"/>}
     {page === 'game-categories' && <GameCategoriesPage token={token} isSuperadmin={Boolean(user?.is_superadmin)}/>}
     {page === 'trivia-questions' && <TriviaQuestionsPage token={token} isSuperadmin={Boolean(user?.is_superadmin)}/>}
