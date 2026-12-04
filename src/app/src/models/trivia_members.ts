@@ -26,13 +26,12 @@ import model_base from '#models/base.ts';
 import model_server_members from '#models/server_members.ts';
 import {TRIVIA_QUESTION_TIMER_SECONDS} from '#includes/triviaConfig.ts';
 import model_game_rankings from '#models/game_rankings.ts';
+import model_trivia_questions from '#models/trivia_questions.ts';
+import model_trivia_alternatives from '#models/trivia_alternatives.ts';
+import {fieldTypeInterface} from '../interfaces/fieldInterface.ts';
+import type {fieldInterface} from '../interfaces/fieldInterface.ts';
 
-export interface triviaAlternativeRecord
-{
-    id: string;
-    description: string;
-    correct_answer: boolean;
-}
+import type {triviaAlternativeRecord} from '#models/trivia_alternatives.ts';
 
 export interface triviaQuestionRecord
 {
@@ -59,9 +58,25 @@ export interface triviaAnswerResult
     points: number;
 }
 
+const triviaMemberFields = {
+    id: {label: 'ID', type: fieldTypeInterface.uuid, minLength: 36, maxLength: 36, pk: true},
+    created_at: {label: 'Created At', type: fieldTypeInterface.datetime},
+    updated_at: {label: 'Updated At', type: fieldTypeInterface.datetime},
+    created_by: {label: 'Created By', type: fieldTypeInterface.string, maxLength: 255},
+    question: {label: 'Question', type: fieldTypeInterface.uuid, maxLength: 36},
+    answer: {label: 'Answer', type: fieldTypeInterface.uuid, maxLength: 36},
+    server: {label: 'Server', type: fieldTypeInterface.string, maxLength: 255},
+    user_id: {label: 'User ID', type: fieldTypeInterface.string, maxLength: 255},
+    correct_answer: {label: 'Correct Answer', type: fieldTypeInterface.boolean},
+    answered: {label: 'Answered', type: fieldTypeInterface.boolean},
+    seconds_spent: {label: 'Seconds Spent', type: fieldTypeInterface.number},
+    points: {label: 'Points', type: fieldTypeInterface.number},
+} as const satisfies Record<string, fieldInterface>;
+
 export default class model_trivia_members extends model_base
 {
     table = 'trivia_members';
+    fields: Record<string, fieldInterface> = triviaMemberFields;
 
     async startQuestion(fields: {
         server: string;
@@ -87,17 +102,15 @@ export default class model_trivia_members extends model_base
                 [`trivia:${fields.server}:${fields.user_id}`]
             );
 
-            const usageResult = await this.query(
-                `SELECT
-                    COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE)::int AS daily_count,
-                    COUNT(*) FILTER (
-                        WHERE answer IS NULL
-                          AND answered = false
-                          AND created_at >= CURRENT_TIMESTAMP - INTERVAL '${TRIVIA_QUESTION_TIMER_SECONDS} seconds'
-                    )::int AS active_count
-                 FROM ${this.table}
-                 WHERE server = $1 AND user_id = $2`,
-                [fields.server, fields.user_id]
+            const usageResult = await this.select(
+                `COUNT(*) FILTER (WHERE created_at >= CURRENT_DATE)::int AS daily_count,
+                 COUNT(*) FILTER (
+                    WHERE answer IS NULL
+                      AND answered = false
+                      AND created_at >= CURRENT_TIMESTAMP - INTERVAL '${TRIVIA_QUESTION_TIMER_SECONDS} seconds'
+                 )::int AS active_count`,
+                [],
+                `server = ${this.bind(fields.server)} AND user_id = ${this.bind(fields.user_id)}`
             );
             const usage = usageResult.rows[0] as {daily_count: number; active_count: number};
 
@@ -110,41 +123,16 @@ export default class model_trivia_members extends model_base
                 return {status: 'active_question'};
             }
 
-            const availableDifficultyRows = await this.query(
-                `SELECT q.difficulty::int AS difficulty
-                 FROM trivia_questions AS q
-                 INNER JOIN games_categorys AS c ON c.id = q.category
-                 WHERE c.locale = $1 AND c.approved = true AND q.approved = true
-                   AND q.category = ANY($2::uuid[])
-                 GROUP BY q.difficulty
-                 ORDER BY q.difficulty`,
-                [fields.locale, fields.categoryIds]
-            );
-            const availableDifficulties = availableDifficultyRows.rows.map(row => Number(row.difficulty));
+            const availableDifficulties = await new model_trivia_questions().getAvailableDifficulties(fields.locale, fields.categoryIds);
+            if (availableDifficulties === false) throw new Error('Could not load available Trivia difficulties.');
 
             if (availableDifficulties.length && !availableDifficulties.includes(fields.difficulty)) {
                 await this.commit();
                 return {status: 'difficulty_unavailable', availableDifficulties};
             }
 
-            const questionResult = await this.query(
-                `SELECT q.id, q.question, q.explanation, q.category, q.difficulty, c.description AS category_name
-                 FROM trivia_questions AS q
-                 INNER JOIN games_categorys AS c ON c.id = q.category
-                 WHERE c.locale = $1 AND c.approved = true AND q.approved = true
-                   AND q.difficulty = $2 AND q.category = ANY($3::uuid[])
-                 ORDER BY random()
-                 LIMIT 1`,
-                [fields.locale, fields.difficulty, fields.categoryIds]
-            );
-            const selected = questionResult.rows[0] as {
-                id: string;
-                question: string;
-                explanation: string | null;
-                category: string;
-                category_name: string;
-                difficulty: number;
-            } | undefined;
+            const selected = await new model_trivia_questions().getRandomQuestion(fields.locale, fields.difficulty, fields.categoryIds);
+            if (selected === false) throw new Error('Could not choose a Trivia question.');
 
             if (!selected) {
                 await this.commit();
@@ -152,21 +140,22 @@ export default class model_trivia_members extends model_base
             }
 
             const progressId = uuidV7();
-            await this.query(
-                `INSERT INTO ${this.table}
-                    (id, created_at, updated_at, created_by, question, answer, server, user_id, correct_answer, answered, seconds_spent, points)
-                 VALUES ($1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'SYSTEM', $2, NULL, $3, $4, false, false, NULL, 0)`,
-                [progressId, selected.id, fields.server, fields.user_id]
-            );
+            const progressSaved = await this.save({
+                id: progressId,
+                created_by: 'SYSTEM',
+                question: selected.id,
+                answer: null,
+                server: fields.server,
+                user_id: fields.user_id,
+                correct_answer: false,
+                answered: false,
+                seconds_spent: null,
+                points: 0,
+            }, {forceInsert: true});
+            if (!progressSaved) throw new Error(`Could not save Trivia progress for ${fields.user_id}.`);
 
-            const alternativesResult = await this.query(
-                `SELECT id, description, correct_answer
-                 FROM trivia_alternatives
-                 WHERE question = $1
-                 ORDER BY random()`,
-                [selected.id]
-            );
-            if (!alternativesResult.rowCount) {
+            const alternatives = await new model_trivia_alternatives().getForQuestion(selected.id);
+            if (!alternatives.length) {
                 throw new Error(`Trivia question ${selected.id} has no alternatives.`);
             }
 
@@ -180,7 +169,7 @@ export default class model_trivia_members extends model_base
                     explanation: selected.explanation,
                     category: selected.category_name,
                     difficulty: Number(selected.difficulty),
-                    alternatives: alternativesResult.rows as triviaAlternativeRecord[],
+                    alternatives,
                 }
             };
         } catch (error) {
@@ -200,31 +189,38 @@ export default class model_trivia_members extends model_base
     }): Promise<triviaAnswerResult | false>
     {
         try {
-            const result = await this.query(
-                `UPDATE ${this.table} AS member
-                 SET answer = alternative.id,
-                     correct_answer = alternative.correct_answer,
-                     answered = true,
-                     seconds_spent = $5,
-                     points = $6,
-                     updated_at = CURRENT_TIMESTAMP
-                 FROM trivia_alternatives AS alternative
-                 WHERE member.id = $1
-                   AND member.server = $2
-                   AND member.user_id = $3
-                   AND member.answer IS NULL
-                   AND alternative.id = $4
-                   AND alternative.question = member.question
-                 RETURNING member.correct_answer, member.points`,
-                [fields.progressId, fields.server, fields.userId, fields.answerId, fields.secondsSpent, fields.points]
+            const progressResult = await this.select(
+                'id, question',
+                [],
+                `id = ${this.bind(fields.progressId)} AND server = ${this.bind(fields.server)}
+                 AND user_id = ${this.bind(fields.userId)} AND answer IS NULL AND answered = false`,
+                '',
+                1
             );
-            if (!result.rowCount) return false;
+            const progress = progressResult.rows[0] as {id: string; question: string} | undefined;
+            if (!progress) return false;
 
-            if (!await new model_game_rankings().addPoints(fields.server, fields.userId, Number(result.rows[0].points))) return false;
+            const alternative = await new model_trivia_alternatives().getForAnswer(progress.question, fields.answerId);
+            if (!alternative) return false;
+
+            const saved = await this.save(
+                {
+                    id: progress.id,
+                    answer: alternative.id,
+                    correct_answer: alternative.correct_answer,
+                    answered: true,
+                    seconds_spent: fields.secondsSpent,
+                    points: fields.points,
+                },
+                {where: {sql: 'answer IS NULL AND answered = false', values: []}}
+            );
+            if (!saved) return false;
+
+            if (!await new model_game_rankings().addPoints(fields.server, fields.userId, Number(fields.points))) return false;
 
             return {
-                correct: Boolean(result.rows[0].correct_answer),
-                points: Number(result.rows[0].points),
+                correct: Boolean(alternative.correct_answer),
+                points: Number(fields.points),
             };
         } catch (error) {
             log.warning(`Error saving trivia answer for ${fields.server}/${fields.userId}: ${error}`);
@@ -235,17 +231,20 @@ export default class model_trivia_members extends model_base
     async expireQuestion(fields: {progressId: string; server: string; userId: string}): Promise<boolean | false>
     {
         try {
-            const result = await this.query(
-                `UPDATE ${this.table}
-                 SET answered = true,
-                     correct_answer = false,
-                     points = 0,
-                     updated_at = CURRENT_TIMESTAMP
-                 WHERE id = $1 AND server = $2 AND user_id = $3
-                   AND answer IS NULL AND answered = false`,
-                [fields.progressId, fields.server, fields.userId]
+            const selected = await this.select(
+                'id',
+                [],
+                `id = ${this.bind(fields.progressId)} AND server = ${this.bind(fields.server)} AND user_id = ${this.bind(fields.userId)}`,
+                '',
+                1
             );
-            return result.rowCount === 1;
+            const progress = selected.rows[0] as {id: string} | undefined;
+            if (!progress) return false;
+            const saved = await this.save(
+                {id: progress.id, answered: true, correct_answer: false, points: 0},
+                {where: {sql: 'answer IS NULL AND answered = false', values: []}}
+            );
+            return saved !== false;
         } catch (error) {
             log.warning(`Error expiring trivia question for ${fields.server}/${fields.userId}: ${error}`);
             return false;
