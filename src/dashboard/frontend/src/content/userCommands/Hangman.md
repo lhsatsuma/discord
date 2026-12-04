@@ -24,4 +24,6 @@ SOFTWARE.
 |---|---|
 | `/hangman play` | Start a solo game or challenge a member. Choose easy, medium, or hard; the `against` member is optional. |
 
+Points earned in Hangman contribute to the server-wide `/ranking`.
+
 Players take turns guessing letters or the entire word in a duel. The game ends when the word is solved, six wrong guesses are made, or the game is inactive for ten minutes. Players can reveal up to four hints. A hint or wrong guess adds a penalty to that player's score; only the player who solves the word earns points. Solving earns difficulty × 100 points plus an accuracy bonus. The final message shows the word and all hints. The command is translated to `/forca jogar` in Portuguese.

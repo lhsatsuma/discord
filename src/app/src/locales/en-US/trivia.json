@@ -48,12 +48,6 @@
   "PUBLIC_CORRECT_DESCRIPTION": "Nice work! Give trivia a try with **{0}**!",
   "PUBLIC_WRONG_TITLE": "🙌 {0} took on the challenge!",
   "PUBLIC_WRONG_DESCRIPTION": "Not this time, but nice try! Every question is a chance to learn - who's next? Play with **{0}**!",
-  "SUBCMD_RANK_NAME": "rank",
-  "SUBCMD_RANK_DESCRIPTION": "See the top trivia players in this server",
-  "RANK_TITLE": "Trivia Leaderboard",
-  "RANK_FOOTER": "Top 10 players by total points",
-  "RANK_POINTS": "points",
-  "RANK_EMPTY": "No one has earned trivia points yet. Be the first to play with **/trivia play**!",
   "PLAY_TOTAL_POINTS": "Points earned",
   "PLAY_MAX_POINTS": "Maximum possible points",
   "PLAY_DIFFICULTY_UNAVAILABLE": "No unanswered questions are left at that difficulty. Choose a difficulty that still has questions: **{0}**."

@@ -22,6 +22,7 @@
 
 import model_base from '#models/base.ts';
 import model_server_members from '#models/server_members.ts';
+import model_game_rankings from '#models/game_rankings.ts';
 import {fieldTypeInterface} from '../interfaces/fieldInterface.ts';
 import type {fieldInterface} from '../interfaces/fieldInterface.ts';
 
@@ -87,14 +88,44 @@ export default class model_tic_tac_toe extends model_base
         }
     }
 
-    async updateGame(gameId: string, board: ticTacToeMark[], status: ticTacToeStatus, winnerId: string | null): Promise<boolean>
+    async updateGame(gameId: string, board: ticTacToeMark[], status: ticTacToeStatus, winnerId: string | null, usernames: Record<string, string> = {}): Promise<boolean>
     {
-        const updated = await this.save({
-            id: gameId,
-            played_spots: JSON.stringify(board),
-            status,
-            win: winnerId,
-        });
-        return updated !== false;
+        try {
+            const selected = await this.select(
+                'server, user_id, against, level, status',
+                [],
+                `id = ${this.bind(gameId)}`,
+                '',
+                1
+            );
+            if (!selected.rows.length) return false;
+            const game = selected.rows[0] as {server: string; user_id: string; against: string; level: ticTacToeDifficulty | null; status: ticTacToeStatus};
+            if (game.status !== 'playing') return true;
+
+            const saved = await this.save(
+                {id: gameId, played_spots: JSON.stringify(board), status, win: winnerId},
+                {where: {sql: "status = $1", values: ['playing']}}
+            );
+            if (!saved) {
+                const latest = await this.select('status', [], `id = ${this.bind(gameId)}`, '', 1);
+                return latest.rows[0]?.status !== 'playing';
+            }
+            if (status !== 'won' || !winnerId) return true;
+
+            const isMemberGame = game.level === null;
+            if (!isMemberGame && winnerId !== game.user_id) return true;
+            const loserId = winnerId === game.user_id ? game.against : game.user_id;
+            const winnerPoints = isMemberGame ? 30 : game.level === 'easy' ? 5 : game.level === 'medium' ? 10 : 15;
+            const loserPoints = isMemberGame ? -10 : 0;
+            const members = new model_server_members();
+            if (!await members.upsertMember(game.server, winnerId, usernames[winnerId] ?? winnerId)) return false;
+            if (loserPoints && !await members.upsertMember(game.server, loserId, usernames[loserId] ?? loserId)) return false;
+            const rankings = new model_game_rankings();
+            if (!await rankings.addPoints(game.server, winnerId, winnerPoints)) return false;
+            if (loserPoints && !await rankings.addPoints(game.server, loserId, loserPoints)) return false;
+            return true;
+        } catch {
+            return false;
+        }
     }
 }

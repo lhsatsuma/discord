@@ -21,12 +21,11 @@
  */
 
 import {v7 as uuidV7} from 'uuid';
-import redisCache from '#includes/cache/redis_cache.ts';
-import config from '#includes/config.ts';
 import log from '#includes/log.ts';
 import model_base from '#models/base.ts';
 import model_server_members from '#models/server_members.ts';
 import {TRIVIA_QUESTION_TIMER_SECONDS} from '#includes/triviaConfig.ts';
+import model_game_rankings from '#models/game_rankings.ts';
 
 export interface triviaAlternativeRecord
 {
@@ -60,51 +59,9 @@ export interface triviaAnswerResult
     points: number;
 }
 
-export interface triviaRankRecord
-{
-    user_id: string;
-    username: string;
-    points: number;
-}
-
 export default class model_trivia_members extends model_base
 {
     table = 'trivia_members';
-    private static readonly RANK_CACHE_TTL_SECONDS = 60;
-
-    private rankCacheKey(serverId: string): string
-    {
-        return `discord-bot:trivia-rank:v1:${config.DISCORD_BOT_ID}:${serverId}`;
-    }
-
-    async getTopRank(serverId: string, limit = 10): Promise<triviaRankRecord[] | false>
-    {
-        const key = this.rankCacheKey(serverId);
-        return redisCache.getOrSet(key, model_trivia_members.RANK_CACHE_TTL_SECONDS, async () => {
-            try {
-                const result = await this.query(
-                    `SELECT member.user_id,
-                            SUM(member.points)::numeric AS points
-                     FROM ${this.table} AS member
-                     WHERE member.server = $1 AND member.answered = true
-                     GROUP BY member.user_id
-                     HAVING SUM(member.points) > 0
-                     ORDER BY SUM(member.points) DESC, member.user_id ASC`,
-                    [serverId]
-                );
-
-                const scores = result.rows as Array<{user_id: string; points: string | number}>;
-                const usernames = await new model_server_members().getUsernamesByIds(serverId, scores.map(row => row.user_id));
-                return scores
-                    .map(row => ({user_id: row.user_id, username: usernames[row.user_id] ?? row.user_id, points: Number(row.points)}))
-                    .sort((left, right) => right.points - left.points || left.username.localeCompare(right.username) || left.user_id.localeCompare(right.user_id))
-                    .slice(0, limit);
-            } catch (error) {
-                log.warning(`Error loading trivia leaderboard for server ${serverId}: ${error}`);
-                return false;
-            }
-        });
-    }
 
     async startQuestion(fields: {
         server: string;
@@ -290,7 +247,7 @@ export default class model_trivia_members extends model_base
             );
             if (!result.rowCount) return false;
 
-            await redisCache.delete(this.rankCacheKey(fields.server));
+            if (!await new model_game_rankings().addPoints(fields.server, fields.userId, Number(result.rows[0].points))) return false;
 
             return {
                 correct: Boolean(result.rows[0].correct_answer),

@@ -22,6 +22,8 @@
 
 import log from '#includes/log.ts';
 import model_base from '#models/base.ts';
+import model_server_members from '#models/server_members.ts';
+import model_game_rankings from '#models/game_rankings.ts';
 import { fieldTypeInterface } from '../interfaces/fieldInterface.ts';
 import type { fieldInterface } from '../interfaces/fieldInterface.ts';
 
@@ -169,6 +171,8 @@ export default class model_jankenpon extends model_base
 
     async recordResult(fields: jankenponFilter & {move: jankenponMove; result: jankenponResult}): Promise<boolean>
     {
+        if (!fields.server || !fields.user_id) return false;
+        if (!await new model_server_members().upsertMember(fields.server, fields.user_id, fields.user_id)) return false;
         const selected = await this.selectActive(fields);
         if (selected === false) {
             return false;
@@ -183,7 +187,9 @@ export default class model_jankenpon extends model_base
         Reflect.set(this, playedCounter, Number(Reflect.get(this, playedCounter) ?? 0) + 1);
         Reflect.set(this, resultCounter, Number(Reflect.get(this, resultCounter) ?? 0) + 1);
 
-        return Boolean(await this.save());
+        if (!await this.save()) return false;
+        const points = fields.result === 'win' ? 10 : fields.result === 'lose' ? -5 : 0;
+        return await new model_game_rankings().addPoints(fields.server, fields.user_id, points);
     }
 
     async resetScore(fields: jankenponFilter): Promise<boolean>

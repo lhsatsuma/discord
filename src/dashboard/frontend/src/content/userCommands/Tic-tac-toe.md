@@ -24,4 +24,4 @@ SOFTWARE.
 |---|---|
 | `/tictactoe play` | Challenge a server member or play against the bot at easy, medium, or hard difficulty. |
 
-Tic-tac-toe matches use an interactive 3×3 board. Easy chooses randomly. Medium blocks an immediate player win when available; otherwise it chooses randomly. Hard takes an immediate bot win first, blocks an immediate player win next, and otherwise chooses randomly.
+Tic-tac-toe matches use an interactive 3×3 board. Easy chooses randomly. Medium blocks an immediate player win when available; otherwise it chooses randomly. Hard takes an immediate bot win first, blocks an immediate player win next, and otherwise chooses randomly. Beating the bot earns 5, 10, or 15 points on easy, medium, or hard. In member matches, the winner earns 30 points and the loser loses 10. These points contribute to the server-wide `/ranking`.
