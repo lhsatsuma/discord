@@ -31,7 +31,7 @@ DBIKE BOT is a Discord community bot with a web dashboard. The repository contai
 
 The bot, dashboard API, and dashboard frontend have independent version numbers and deployment artifacts. Read `src/app/package.json`, `src/dashboard/backend/composer.json`, and `src/dashboard/frontend/package.json` for their versions; do not assume they always share a version.
 
-All systems cannot have duplicated codes; Make a lib, interface, model or even a controller to make things reusable on every part of the system;
+Avoid duplicating implementation logic. When behavior or data handling is reused, extract it into an appropriately scoped utility/library, interface, model, service, or controller and call that shared implementation from each relevant feature. Keep shared code within compatible runtime/language boundaries; for cross-application behavior, share stable API/data contracts and keep each layer's implementation reusable within that layer.
 
 ## Feature map
 
@@ -39,12 +39,13 @@ Use this section to find the owning layer before making a cross-project change. 
 
 ### Bot capabilities
 
-- Member commands: birthdays; trivia and rankings; Jankenpon; Hangman; Tic-Tac-Toe; jokes; memes; pickup lines; and administrator-only `/pinguser`.
+- Member commands: birthdays; trivia and rankings; Jankenpon; Hangman; Tic-Tac-Toe; Blackjack; jokes; memes; pickup lines; and administrator-only `/pinguser`.
 - Community Court: public cases, arguments and responses, evidence, voting, reports, status/history, and permitted cancellation or early closure. Court verdicts are community activity only and never trigger moderation punishments. Its scheduler closes trials when their configured voting period ends.
 - Scheduled birthday announcements and configured welcome and voice-state messages.
 - Configurable message auto-moderation, including ban or timeout and cleanup behavior; Reddit-backed meme selection; Twitch live-stream announcements from EventSub events.
 - English (`en-US`) and Brazilian Portuguese (`pt-BR`) command and message strings.
 - A server-wide `/ranking` command combines points from Trivia, Hangman, Jankenpon, and Tic-Tac-Toe. It shows the top 10 and a member's position and points when outside the top 10. Trivia and Hangman keep their existing scoring; Jankenpon awards 10 for a win, subtracts 5 for a loss, and awards 0 for a draw. Tic-Tac-Toe awards difficulty × 5 for a human win against the bot; member matches award 30 to the winner and subtract 10 from the loser. Update the shared totals through `src/app/src/models/game_rankings.ts` whenever changing game score awards.
+- Blackjack uses the same server-wide ranking points. `/blackjack play` wagers 100, 250, or 500 points; a regular win pays 2×, a natural pays 2.5×, a push returns the wager, and a loss, bust, or timeout forfeits it. Keep wagers and payouts routed through `src/app/src/models/game_rankings.ts` so the leaderboard remains authoritative.
 - Trivia questions are selected randomly from the enabled categories and may repeat for a member. Keep the per-member daily limit and active-question guard; do not reintroduce an answered-question exclusion unless the product behavior changes.
 
 Slash command modules are in `src/app/src/controllers/commands/`. User command guidance is under `src/dashboard/frontend/src/content/userCommands/` and rendered by the User Guide. Update both locales and the relevant guide when command behavior changes.
@@ -170,11 +171,19 @@ The frontend package declares `build`, `lint`, `dev`, and `preview` scripts. The
 - Use the package's declared build and lint scripts when they help validate a change. Run test scripts when requested. Do not add dependencies or generated/minified artifacts when a source change is sufficient.
 - Read `docs/wiki/Installation.md` for local setup, deployment topology, environment variables, and database/Redis configuration. Read the more specific wiki guides for command behavior before changing user-facing bot features.
 - Keep changes scoped to the requested behavior. Update migrations when database schema changes, and update docs when configuration or deployment requirements change.
+- Before adding a helper or feature, look for existing shared utilities, interfaces, models, services, and controllers that already own the behavior. Extend and reuse the appropriate abstraction instead of copying its implementation; keep table-specific database logic in that table's model and cross-layer contracts aligned.
 
 ## Validation and operator references
-
 - `docs/wiki/Installation.md` is the source for production topology, supported runtime requirements, environment setup, migrations, seeding, and Nginx/PHP-FPM deployment.
 - `docs/wiki/Admin-Guide.md` and the frontend Administrator Guide describe server settings. `docs/wiki/Superadmin-Guide.md` describes system-owner tools. User commands are documented in the frontend's `content/userCommands/` topics.
 - Each application has its own lockfile and build process. Use the package scripts that apply to the changed component when validation is requested or otherwise appropriate; do not change generated build output by hand.
 - Backend PHPUnit tests run through the Composer `test` script. Bot tests use Node's test runner through its package `test` script. The frontend provides a lint script and a build script.
 - `README.md` includes project overview and Twitch live-alert environment setup. Update it or the installation docs when deployment requirements, credentials, callbacks, or operator actions change.
+
+## GitHub release notes
+
+When drafting GitHub release notes, compare the release tag range (for example, `release-4.4.2..HEAD`) and inspect the relevant commits or diff. Summarize user-visible changes across the bot, dashboard backend, and dashboard frontend; do not infer features from version bumps, file names, or broad commit messages alone.
+
+Always verify and list the three independent component versions from `src/app/package.json`, `src/dashboard/backend/composer.json`, and `src/dashboard/frontend/package.json`. The Git tag/version and package versions may not match one another. If package metadata does not reflect the requested release, report the mismatch clearly instead of silently guessing or editing versions as part of writing notes.
+
+Use concise, generic language suitable for a GitHub release. Organize notes under `[Changed]`, `[Added]`, `[Fixed]`, and `[Removed]` when requested. Include only categories supported by the diff; say when there are no entries or omit an empty category according to the requested format. Describe fixes as fixes, and distinguish additions, behavior changes, and removals. Include migration, environment, or other deployment steps only when the release actually requires them, and identify the relevant guide where useful. Do not include internal refactors unless they affect operators or users.
