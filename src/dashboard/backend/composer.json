@@ -1,7 +1,7 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
     "name": "laravel/laravel",
-    "version": "2.5.0-beta3",
+    "version": "2.5.0-beta4",
     "type": "project",
     "description": "DBIKE BOT Dashboard - GuildDesk",
     "keywords": [],
