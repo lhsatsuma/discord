@@ -36,7 +36,7 @@ import { getDashboardPublicLinks, type DashboardPublicLinks } from '../lib/publi
 import { renderMarkdown } from '../lib/renderMarkdown'
 import { routePaths } from '../router'
 
-const emptyLinks: DashboardPublicLinks = { bot_invite: null, support_invite: null, bot_status: 'unknown', total_servers: null }
+const emptyLinks: DashboardPublicLinks = { bot_invite: null, support_invite: null, bot_status: 'unknown', bot_version: null, total_servers: null, game_content: null }
 
 const userGuideGroups = [
   { title: 'Games', sections: [
@@ -68,12 +68,13 @@ function guideSectionFromHash(): string {
   return userGuideSections.some(section => section.id === id) ? id : defaultGuideSection
 }
 
-type Props = { section: 'user-commands' | 'administrator-guide' }
+type Props = { section: 'overview' | 'user-commands' | 'administrator-guide' }
 
 export function UserGuidePage({ section }: Props) {
   const [links, setLinks] = useState(emptyLinks)
   const [activeGuideSection, setActiveGuideSection] = useState(guideSectionFromHash)
   const isAdministratorGuide = section === 'administrator-guide'
+  const isOverview = section === 'overview'
   const activeGuide = userGuideSections.find(item => item.id === activeGuideSection) ?? userGuideSections[0]
 
   useEffect(() => {
@@ -103,22 +104,17 @@ export function UserGuidePage({ section }: Props) {
 
   return <div className="user-guide-page">
     <PageHeading
-      eyebrow="PUBLIC GUIDE"
-      title={<>{isAdministratorGuide ? 'Administrator Guide' : 'User Guide'}<span className="heading-period">.</span></>}
-      description={isAdministratorGuide ? 'Set up your server and manage its bot features from the dashboard.' : 'Learn the bot commands and find links to join or invite DBIKE BOT.'}
+      eyebrow="PUBLIC DOCS"
+      title={<>{isOverview ? 'Docs' : isAdministratorGuide ? 'Administrator Guide' : 'User Guide'}<span className="heading-period">.</span></>}
+      description={isOverview ? 'A quick guide to what DBIKE BOT does and how to get started.' : isAdministratorGuide ? 'Set up your server and manage its bot features from the dashboard.' : 'Learn the commands available to your server members.'}
     />
     <div className="user-guide-layout">
       <aside className="user-guide-sidebar" aria-label="User guide sections">
-        <span className="user-guide-sidebar-label">USER GUIDE</span>
-        {links.bot_invite
-          ? <a className="user-guide-sidebar-link" href={links.bot_invite} target="_blank" rel="noreferrer">Invite bot <span aria-hidden="true">↗</span></a>
-          : <span className="user-guide-sidebar-link unavailable" aria-disabled="true">Invite bot <small>Not configured</small></span>}
-        {links.support_invite
-          ? <a className="user-guide-sidebar-link" href={links.support_invite} target="_blank" rel="noreferrer">Support Server <span aria-hidden="true">↗</span></a>
-          : <span className="user-guide-sidebar-link unavailable" aria-disabled="true">Support Server <small>Not configured</small></span>}
+        <span className="user-guide-sidebar-label">DOCS</span>
+        <a className={`user-guide-sidebar-link ${isOverview ? 'selected' : ''}`} href={routePaths.userGuide} aria-current={isOverview ? 'page' : undefined}>Overview</a>
         <a className={`user-guide-sidebar-link ${isAdministratorGuide ? 'selected' : ''}`} href={routePaths.administratorGuide} aria-current={isAdministratorGuide ? 'page' : undefined}>Administrator Guide</a>
-        <a className={`user-guide-sidebar-link ${!isAdministratorGuide ? 'selected' : ''}`} href={routePaths.userGuide} aria-current={!isAdministratorGuide ? 'page' : undefined}>User Guide</a>
-        {!isAdministratorGuide && <nav className="user-guide-sidebar-sections" aria-label="User guide topics">
+        <a className={`user-guide-sidebar-link ${section === 'user-commands' ? 'selected' : ''}`} href={routePaths.commandGuide} aria-current={section === 'user-commands' ? 'page' : undefined}>User Guide</a>
+        {section === 'user-commands' && <nav className="user-guide-sidebar-sections" aria-label="User guide topics">
           {userGuideGroups.map(group => <div className="user-guide-sidebar-group" key={group.title}>
             <span className="user-guide-sidebar-group-title">{group.title}</span>
             {group.sections.map(item => <a
@@ -135,7 +131,17 @@ export function UserGuidePage({ section }: Props) {
           </div>)}
         </nav>}
       </aside>
-      {isAdministratorGuide
+      {isOverview
+        ? <article className="markdown-document user-guide-document">
+          <h2>How DBIKE BOT works</h2>
+          <p>DBIKE BOT adds useful tools to your Discord server. It can welcome members, help moderators, send voice and live stream updates, and provide games and entertainment.</p>
+          <p>Server administrators can choose which features and channels to use from the GuildDesk dashboard. Members use the bot's slash commands directly in Discord.</p>
+          <h2>Get started</h2>
+          <p>{links.bot_invite ? <a href={links.bot_invite} target="_blank" rel="noreferrer">Invite bot to your server ↗</a> : 'Bot invite link is not configured.'}</p>
+          <p>{links.support_invite ? <a href={links.support_invite} target="_blank" rel="noreferrer">Join the support server ↗</a> : 'Support server link is not configured.'}</p>
+          <p><a href={routePaths.commandGuide}>Read the User Guide →</a> · <a href={routePaths.administratorGuide}>Read the Administrator Guide →</a></p>
+        </article>
+        : isAdministratorGuide
         ? <article className="markdown-document user-guide-document">{renderMarkdown(administratorGuide)}</article>
         : <article className="markdown-document user-guide-document">
           <p>These commands are available in servers where the bot is installed. Some features depend on server settings. Command names may appear translated to match the server's language.</p>

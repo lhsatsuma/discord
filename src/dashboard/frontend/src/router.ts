@@ -30,6 +30,7 @@ export const routePaths = {
   privacyPolicy: '/privacy-policy',
   termsOfService: '/terms-of-service',
   userGuide: '/user-guide',
+  commandGuide: '/user-guide/commands',
   administratorGuide: '/administrator-guide',
   gameCategories: '/dashboard/games/categories',
   triviaQuestions: '/dashboard/trivia/library/questions',
@@ -49,6 +50,7 @@ const staticRoutes: Record<string, Page> = {
   [routePaths.privacyPolicy]: 'privacy-policy',
   [routePaths.termsOfService]: 'terms-of-service',
   [routePaths.userGuide]: 'user-guide',
+  [routePaths.commandGuide]: 'command-guide',
   [routePaths.administratorGuide]: 'administrator-guide',
   [routePaths.gameCategories]: 'game-categories',
   [routePaths.triviaQuestions]: 'trivia-questions',
@@ -94,7 +96,7 @@ export function resolveRoute(pathname: string): DashboardRoute {
     page,
     serverId: serverRoute?.[1] || '',
     isServerRoute: serverRoute !== null,
-    isPublicDocument: page === 'landing' || page === 'privacy-policy' || page === 'terms-of-service' || page === 'user-guide' || page === 'administrator-guide',
+    isPublicDocument: page === 'landing' || page === 'privacy-policy' || page === 'terms-of-service' || page === 'user-guide' || page === 'command-guide' || page === 'administrator-guide',
     isSuperadminRoute: page === 'superadmin-status' || page === 'superadmin-logs' || page === 'superadmin-trivia',
   }
 }
