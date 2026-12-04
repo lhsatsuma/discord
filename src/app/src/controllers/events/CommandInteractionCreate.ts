@@ -27,6 +27,11 @@ import lang, { DEFAULT_LOCALE } from '#includes/lang.ts';
 import model_servers from '#models/server.ts';
 import entryPointApp from "#src/entryPointApp.ts";
 
+function isUnknownMessage(error: unknown): boolean
+{
+    return typeof error === 'object' && error !== null && 'code' in error && error.code === 10008;
+}
+
 export default class InteractionCreate
 {
     main: entryPointApp;
@@ -191,15 +196,20 @@ export default class InteractionCreate
                         const ephemeral = flags === MessageFlags.Ephemeral
                             || (typeof flags === 'number' && (flags & MessageFlags.Ephemeral) !== 0)
                             || (Array.isArray(flags) && flags.some(flag => flag === MessageFlags.Ephemeral || flag === 'Ephemeral'));
-                        if (deferredEphemeral) {
-                            const editOptions = typeof options === 'object' && options !== null && 'flags' in options
-                                ? Object.fromEntries(Object.entries(options).filter(([key]) => key !== 'flags'))
-                                : options;
-                            response = await target.editReply(editOptions as Parameters<ChatInputCommandInteraction['editReply']>[0]);
-                        } else {
-                            response = ephemeral
-                                ? await target.followUp(options)
-                                : await target.editReply(options as Parameters<ChatInputCommandInteraction['editReply']>[0]);
+                        try {
+                            if (deferredEphemeral) {
+                                const editOptions = typeof options === 'object' && options !== null && 'flags' in options
+                                    ? Object.fromEntries(Object.entries(options).filter(([key]) => key !== 'flags'))
+                                    : options;
+                                response = await target.editReply(editOptions as Parameters<ChatInputCommandInteraction['editReply']>[0]);
+                            } else {
+                                response = ephemeral
+                                    ? await target.followUp(options)
+                                    : await target.editReply(options as Parameters<ChatInputCommandInteraction['editReply']>[0]);
+                            }
+                        } catch (error) {
+                            if (!isUnknownMessage(error)) throw error;
+                            log.debug(`Deferred response for interaction ${target.id} was deleted before it could be updated.`);
                         }
                         hasResponded = true;
                         return response;
@@ -211,7 +221,13 @@ export default class InteractionCreate
                 if (property === 'editReply') {
                     return async (options: Parameters<ChatInputCommandInteraction['editReply']>[0]) => {
                         hasResponded = true;
-                        return response ? response.edit(options) : target.editReply(options);
+                        try {
+                            return response ? await response.edit(options) : await target.editReply(options);
+                        } catch (error) {
+                            if (!isUnknownMessage(error)) throw error;
+                            log.debug(`Deferred response for interaction ${target.id} was deleted before it could be updated.`);
+                            return undefined;
+                        }
                     };
                 }
                 if (property === 'followUp') {
