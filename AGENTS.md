@@ -44,6 +44,8 @@ Use this section to find the owning layer before making a cross-project change. 
 - Scheduled birthday announcements and configured welcome and voice-state messages.
 - Configurable message auto-moderation, including ban or timeout and cleanup behavior; Reddit-backed meme selection; Twitch live-stream announcements from EventSub events.
 - English (`en-US`) and Brazilian Portuguese (`pt-BR`) command and message strings.
+- A server-wide `/ranking` command combines points from Trivia, Hangman, Jankenpon, and Tic-Tac-Toe. It shows the top 10 and a member's position and points when outside the top 10. Trivia and Hangman keep their existing scoring; Jankenpon awards 10 for a win, subtracts 5 for a loss, and awards 0 for a draw. Tic-Tac-Toe awards difficulty × 5 for a human win against the bot; member matches award 30 to the winner and subtract 10 from the loser. Update the shared totals through `src/app/src/models/game_rankings.ts` whenever changing game score awards.
+- Trivia questions are selected randomly from the enabled categories and may repeat for a member. Keep the per-member daily limit and active-question guard; do not reintroduce an answered-question exclusion unless the product behavior changes.
 
 Slash command modules are in `src/app/src/controllers/commands/`. User command guidance is under `src/dashboard/frontend/src/content/userCommands/` and rendered by the User Guide. Update both locales and the relevant guide when command behavior changes.
 
@@ -54,6 +56,7 @@ Slash command modules are in `src/app/src/controllers/commands/`. User command g
 - Shared trivia/game content library, Hangman word content, administrator submissions, and superadmin review and approval workflows.
 - Superadmin process status, app/scheduler logs, and shared content review tools.
 - Public landing, User Guide, Administrator Guide, terms, and privacy pages.
+- The public landing page shows bot status and version plus game category, Trivia question, and Hangman word totals for `en-US` and `pt-BR`. Totals include pending content and are returned from `/api/public-config`; cache the content totals in the Laravel Redis cache for five minutes to avoid repeated aggregate queries. If Redis is unavailable, leave game content totals unavailable rather than querying the database on every public request.
 
 The dashboard is split across Laravel API controllers and services, React pages/components, and bot consumers of shared settings/events. Settings live in PostgreSQL `server_config`; when a setting affects running bot behavior, preserve cache invalidation or its Redis update event as appropriate.
 
@@ -141,6 +144,8 @@ The React application is in `src/dashboard/frontend/src/`. `router.ts` owns brow
 
 Public pages include `/`, `/user-guide`, `/administrator-guide`, and the legal pages. Signed-in dashboard pages use `/dashboard/...`. When changing a frontend route, update `router.ts` and the navigation or links that point to it. Browser routes and backend `/api` endpoint paths are separate namespaces; do not rename one as if it were the other.
 
+The public landing page receives server count, bot status/version, and per-locale game content totals through `lib/publicConfig.ts` and the public `/api/public-config` endpoint. Keep the response shape and frontend types in sync. The backend reads the bot version from `pids/app.json`; content totals use the `dashboard:public:game-content-stats:v1` Redis cache key with a five-minute TTL.
+
 User Guide topics are individual Markdown files under `src/dashboard/frontend/src/content/userCommands/`, one per sidebar topic. `pages/UserGuidePage.tsx` maps those imports to sidebar groups and hash IDs, and displays only the selected topic. Keep each file scoped to its own topic; when adding or renaming a topic, update the import, group entry, ID, and label together. Markdown topic files start with the repository MIT notice in an HTML comment; `lib/renderMarkdown.tsx` strips that leading notice before rendering. Preserve the sidebar hash navigation and ensure IDs match the topic links.
 
 The frontend package declares `build`, `lint`, `dev`, and `preview` scripts. The production frontend is the static Vite `dist/` output; Laravel is a separate API and must not be treated as the frontend page server. For backend route changes, update API callers and types as needed; for browser route changes, update `router.ts`, `App.tsx`, and navigation or links.
@@ -148,6 +153,7 @@ The frontend package declares `build`, `lint`, `dev`, and `preview` scripts. The
 ## Shared data and event flows
 
 - PostgreSQL is shared by the bot and dashboard backend. The bot's models in `src/app/src/models/` issue SQL through `includes/database/database_pg.ts`; they are not Laravel Eloquent models. Laravel migrations and models manage dashboard tables and shared records. Coordinate schema changes across both applications.
+- `game_rankings` is the consolidated per-server point total table. Its Laravel migration is in `src/dashboard/backend/database/migrations/`; its bot model is `src/app/src/models/game_rankings.ts`. The migration seeds totals from answered Trivia and Hangman records, and all new score changes must update this table so `/ranking` stays current.
 - The `servers` table tracks guilds where the bot is active. The bot reconciles its Discord guild cache at startup. The dashboard also checks the signed-in user's Discord guilds and permissions before allowing server settings access.
 - Redis is used for bot caching and cross-process events. `includes/cache/redis_cache.ts` owns the bot Redis client, cache fallback behavior, and pub/sub subscriptions. The Twitch webhook publishes `discord-bot:twitch-stream-online`; the bot subscribes and announces live streams. `discord-bot:server-locale-updated` prompts the bot to refresh guild slash commands after a locale change.
 - Twitch EventSub registration and webhook verification are in the Laravel backend (`TwitchEventSub` and `TwitchWebhookController`). Keep webhook delivery, Redis event shape, and the bot announcement consumer in sync when changing this flow.
