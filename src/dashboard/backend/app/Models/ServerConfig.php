@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -23,9 +24,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -44,7 +45,7 @@ class ServerConfig extends Model
     public $incrementing = false;
 
     /** @param list<string> $configCodes
-     *  @return Collection<string, self>
+     * @return Collection<string, self>
      */
     public static function valuesForServer(string $serverId, array $configCodes): Collection
     {
@@ -75,7 +76,9 @@ class ServerConfig extends Model
             ];
         }
 
-        if ($rows === []) return;
+        if ($rows === []) {
+            return;
+        }
 
         static::query()->upsert(
             $rows,

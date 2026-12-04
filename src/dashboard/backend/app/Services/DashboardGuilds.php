@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -31,6 +32,7 @@ use Illuminate\Support\Facades\Log;
 class DashboardGuilds
 {
     private const CACHE_TTL_SECONDS = 60;
+
     private const SUPERADMIN_ICON_CACHE_TTL_SECONDS = 180;
 
     public function __construct(
@@ -77,6 +79,7 @@ class DashboardGuilds
             if ($configuredGuilds !== $guilds) {
                 $cache->put($key, $configuredGuilds, now()->addSeconds(self::CACHE_TTL_SECONDS));
             }
+
             return $configuredGuilds;
         }
 
@@ -84,6 +87,7 @@ class DashboardGuilds
             'discord_user_id' => $userId,
             'cache_ttl_seconds' => self::CACHE_TTL_SECONDS,
         ]);
+
         return $cache->lock($key.':lock', 15)->block(12, function () use ($cache, $key, $userId, $accessToken): array {
             $guilds = $cache->get($key);
             if (is_array($guilds)) {
@@ -95,6 +99,7 @@ class DashboardGuilds
                 if ($configuredGuilds !== $guilds) {
                     $cache->put($key, $configuredGuilds, now()->addSeconds(self::CACHE_TTL_SECONDS));
                 }
+
                 return $configuredGuilds;
             }
 
@@ -103,23 +108,29 @@ class DashboardGuilds
                 'name' => (string) $guild['name'],
                 'icon' => isset($guild['icon']) ? (string) $guild['icon'] : null,
             ], array_filter($this->discordApi->currentUserGuilds($accessToken, $userId), static function ($guild): bool {
-                if (! is_array($guild) || ! isset($guild['id'], $guild['name'], $guild['permissions'])) return false;
+                if (! is_array($guild) || ! isset($guild['id'], $guild['name'], $guild['permissions'])) {
+                    return false;
+                }
                 $permissions = (int) $guild['permissions'];
+
                 return ($permissions & 8) !== 0 || ($permissions & 32) !== 0;
             })));
             $configuredGuilds = $this->filterConfiguredGuilds($manageableGuilds);
             $cache->put($key, $configuredGuilds, now()->addSeconds(self::CACHE_TTL_SECONDS));
+
             return $configuredGuilds;
         });
     }
 
     /** @param list<array{id: string, name: string, icon: ?string}> $guilds
-     *  @return list<array{id: string, name: string, icon: ?string}>
+     * @return list<array{id: string, name: string, icon: ?string}>
      */
     private function filterConfiguredGuilds(array $guilds): array
     {
         $ids = array_values(array_map(static fn (array $guild): string => (string) $guild['id'], $guilds));
-        if ($ids === []) return [];
+        if ($ids === []) {
+            return [];
+        }
 
         $configuredIds = Server::activeIdsAmong($ids)->flip();
 
@@ -135,16 +146,22 @@ class DashboardGuilds
         $cache = Cache::store('redis');
         $key = 'dashboard:superadmin-guild-icons:v1:'.$userId;
         $icons = $cache->get($key);
-        if (is_array($icons)) return $icons;
+        if (is_array($icons)) {
+            return $icons;
+        }
 
         return $cache->lock($key.':lock', 15)->block(12, function () use ($cache, $key, $userId, $accessToken): array {
             $icons = $cache->get($key);
-            if (is_array($icons)) return $icons;
+            if (is_array($icons)) {
+                return $icons;
+            }
 
             $icons = [];
             try {
                 foreach ($this->discordApi->currentUserGuilds($accessToken, $userId) as $guild) {
-                    if (! is_array($guild) || ! isset($guild['id'])) continue;
+                    if (! is_array($guild) || ! isset($guild['id'])) {
+                        continue;
+                    }
                     $icons[(string) $guild['id']] = isset($guild['icon']) ? (string) $guild['icon'] : null;
                 }
             } catch (\Throwable $error) {
@@ -155,6 +172,7 @@ class DashboardGuilds
             }
 
             $cache->put($key, $icons, now()->addSeconds(self::SUPERADMIN_ICON_CACHE_TTL_SECONDS));
+
             return $icons;
         });
     }

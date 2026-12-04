@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -28,7 +29,6 @@ use Illuminate\Support\Facades\DB;
 
 class TriviaenUSTechnologyeasy extends Seeder
 {
-
     public function run(): void
     {
 

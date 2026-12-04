@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -46,18 +47,27 @@ use Throwable;
 class AdminConfigController extends Controller
 {
     private const MAX_DELETE_PERIOD = 10080;
+
     private const MAX_MUTE_DAYS = 28;
+
     private const MAX_WELCOME_MESSAGE = 2000;
+
     private const DEFAULT_AUTOBAN_DELETE_PERIOD_MINUTES = 60;
+
     private const DEFAULT_AUTOBAN_MUTE_DAYS = 7;
+
     private const DEFAULT_TRIVIA_QUESTIONS_PER_DAY = 3;
+
     private const DEFAULT_LOCALE = 'en-US';
+
     private const SUPPORTED_LOCALES = ['en-US', 'pt-BR'];
 
     public function servers(Request $request, DashboardGuilds $dashboardGuilds): JsonResponse
     {
         [$guilds, $error] = $this->verifiedGuilds($request, $dashboardGuilds);
-        if ($error) return $error;
+        if ($error) {
+            return $error;
+        }
 
         return response()->json(['servers' => $guilds]);
     }
@@ -65,29 +75,37 @@ class AdminConfigController extends Controller
     public function show(Request $request, string $serverId, DiscordApi $discordApi, DashboardGuilds $dashboardGuilds): JsonResponse
     {
         [$guilds, $error] = $this->verifiedGuilds($request, $dashboardGuilds);
-        if ($error) return $error;
+        if ($error) {
+            return $error;
+        }
         $guild = collect($guilds)->firstWhere('id', $serverId);
-        if (! $guild) return response()->json(['message' => 'You no longer have permission to manage this server.'], 403);
+        if (! $guild) {
+            return response()->json(['message' => 'You no longer have permission to manage this server.'], 403);
+        }
 
         try {
             if (! config('services.discord.bot_token')) {
                 Log::error('Discord bot token is required to list server channels.');
+
                 return response()->json(['message' => 'Server channel access is not configured.'], 503);
             }
             $settings = Server::findActive($serverId);
-            if (! $settings) return response()->json(['message' => 'This server is not configured for the bot.'], 404);
+            if (! $settings) {
+                return response()->json(['message' => 'This server is not configured for the bot.'], 404);
+            }
             $serverConfig = ServerConfig::valuesForServer($serverId, [
-                    'reddit_odd_memes', 'subreddits_memes',
-                    'autoban_del_period', 'autoban_punishment', 'autoban_mute_days',
-                    'send_voice_update', 'welcome_message_active', 'welcome_channel_id', 'welcome_message',
-                    'locale', 'trivia_categories', 'trivia_questions_per_day',
-                    'twitch_broadcasters', 'twitch_channel_id',
-                    'twitch_broadcaster_channels',
-                    'twitch_notification_message', 'twitch_mention_role_id',
-                    'court_channel_id', 'court_vote_hours',
-                ]);
+                'reddit_odd_memes', 'subreddits_memes',
+                'autoban_del_period', 'autoban_punishment', 'autoban_mute_days',
+                'send_voice_update', 'welcome_message_active', 'welcome_channel_id', 'welcome_message',
+                'locale', 'trivia_categories', 'trivia_questions_per_day',
+                'twitch_broadcasters', 'twitch_channel_id',
+                'twitch_broadcaster_channels',
+                'twitch_notification_message', 'twitch_mention_role_id',
+                'court_channel_id', 'court_vote_hours',
+            ]);
             $configValue = static function (string $code) use ($serverConfig): ?string {
                 $config = $serverConfig->get($code);
+
                 return $config?->long_value ?? $config?->value;
             };
             $twitchChannels = json_decode($configValue('twitch_broadcaster_channels') ?? '[]', true);
@@ -162,6 +180,7 @@ class AdminConfigController extends Controller
             ]);
         } catch (Throwable $error) {
             Log::error('Could not load server configuration.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
+
             return response()->json(['message' => 'Could not load server configuration.'], 500);
         }
     }
@@ -169,7 +188,9 @@ class AdminConfigController extends Controller
     public function update(Request $request, string $serverId, DiscordApi $discordApi, DashboardGuilds $dashboardGuilds, TwitchEventSub $twitchEventSub): JsonResponse
     {
         [$guilds, $error] = $this->verifiedGuilds($request, $dashboardGuilds);
-        if ($error) return $error;
+        if ($error) {
+            return $error;
+        }
         if (! collect($guilds)->contains('id', $serverId)) {
             return response()->json(['message' => 'You no longer have permission to manage this server.'], 403);
         }
@@ -213,6 +234,7 @@ class AdminConfigController extends Controller
             ]);
             $currentConfigValue = static function (string $code) use ($currentConfig): ?string {
                 $config = $currentConfig->get($code);
+
                 return $config?->long_value ?? $config?->value;
             };
             $locale = $data['locale'] ?? $currentConfigValue('locale') ?? self::DEFAULT_LOCALE;
@@ -240,6 +262,7 @@ class AdminConfigController extends Controller
             $botId = (string) config('services.discord.bot_id');
             if ($botId === '' || $botId === '0') {
                 Log::error('Discord bot ID is required for server settings cache invalidation.');
+
                 return response()->json(['message' => 'Server settings cache is not configured.'], 503);
             }
 
@@ -300,36 +323,70 @@ class AdminConfigController extends Controller
             $identity = $request->attributes->get('dashboard.session')['identity'];
             $userId = (string) $identity['id'];
             $configValues = [];
-            if (array_key_exists('locale', $data)) $configValues['locale'] = ['string', $data['locale']];
-            if (array_key_exists('reddit_odd_memes', $data)) $configValues['reddit_odd_memes'] = ['integer', (string) $data['reddit_odd_memes']];
+            if (array_key_exists('locale', $data)) {
+                $configValues['locale'] = ['string', $data['locale']];
+            }
+            if (array_key_exists('reddit_odd_memes', $data)) {
+                $configValues['reddit_odd_memes'] = ['integer', (string) $data['reddit_odd_memes']];
+            }
             if (array_key_exists('subreddits_memes', $data)) {
                 $subreddits = array_values(array_unique(array_map('trim', $data['subreddits_memes'])));
                 $configValues['subreddits_memes'] = ['text', implode(',', $subreddits)];
             }
-            if (array_key_exists('autoban_del_period', $data)) $configValues['autoban_del_period'] = ['integer', (string) $data['autoban_del_period']];
-            if (array_key_exists('autoban_punishment', $data)) $configValues['autoban_punishment'] = ['string', (string) $data['autoban_punishment']];
-            if (array_key_exists('autoban_mute_days', $data)) $configValues['autoban_mute_days'] = ['integer', (string) $data['autoban_mute_days']];
-            if (array_key_exists('send_voice_update', $data)) $configValues['send_voice_update'] = ['boolean', $data['send_voice_update'] ? 'true' : 'false'];
-            if (array_key_exists('welcome_message_active', $data)) $configValues['welcome_message_active'] = ['boolean', $data['welcome_message_active'] ? 'true' : 'false'];
-            if (array_key_exists('welcome_channel_id', $data)) $configValues['welcome_channel_id'] = ['string', $data['welcome_channel_id'] ?: null];
-            if (array_key_exists('welcome_message', $data)) $configValues['welcome_message'] = ['text', ! empty($data['welcome_message']) ? (string) $data['welcome_message'] : null];
-            if (array_key_exists('trivia_categories', $data)) $configValues['trivia_categories'] = ['text', json_encode(array_values($data['trivia_categories']), JSON_THROW_ON_ERROR)];
-            if (array_key_exists('trivia_questions_per_day', $data)) $configValues['trivia_questions_per_day'] = ['integer', (string) $data['trivia_questions_per_day']];
+            if (array_key_exists('autoban_del_period', $data)) {
+                $configValues['autoban_del_period'] = ['integer', (string) $data['autoban_del_period']];
+            }
+            if (array_key_exists('autoban_punishment', $data)) {
+                $configValues['autoban_punishment'] = ['string', (string) $data['autoban_punishment']];
+            }
+            if (array_key_exists('autoban_mute_days', $data)) {
+                $configValues['autoban_mute_days'] = ['integer', (string) $data['autoban_mute_days']];
+            }
+            if (array_key_exists('send_voice_update', $data)) {
+                $configValues['send_voice_update'] = ['boolean', $data['send_voice_update'] ? 'true' : 'false'];
+            }
+            if (array_key_exists('welcome_message_active', $data)) {
+                $configValues['welcome_message_active'] = ['boolean', $data['welcome_message_active'] ? 'true' : 'false'];
+            }
+            if (array_key_exists('welcome_channel_id', $data)) {
+                $configValues['welcome_channel_id'] = ['string', $data['welcome_channel_id'] ?: null];
+            }
+            if (array_key_exists('welcome_message', $data)) {
+                $configValues['welcome_message'] = ['text', ! empty($data['welcome_message']) ? (string) $data['welcome_message'] : null];
+            }
+            if (array_key_exists('trivia_categories', $data)) {
+                $configValues['trivia_categories'] = ['text', json_encode(array_values($data['trivia_categories']), JSON_THROW_ON_ERROR)];
+            }
+            if (array_key_exists('trivia_questions_per_day', $data)) {
+                $configValues['trivia_questions_per_day'] = ['integer', (string) $data['trivia_questions_per_day']];
+            }
             if (array_key_exists('twitch_broadcasters', $data)) {
                 $configValues['twitch_broadcasters'] = ['text', json_encode($broadcasterIds ?? [], JSON_THROW_ON_ERROR)];
                 $configValues['twitch_broadcaster_channels'] = ['text', json_encode($broadcasterChannels ?? [], JSON_THROW_ON_ERROR)];
             }
-            if (array_key_exists('twitch_channel_id', $data)) $configValues['twitch_channel_id'] = ['string', $data['twitch_channel_id'] ?: null];
-            if (array_key_exists('twitch_notification_message', $data)) $configValues['twitch_notification_message'] = ['text', (string) ($data['twitch_notification_message'] ?? '')];
-            if (array_key_exists('twitch_mention_role_id', $data)) $configValues['twitch_mention_role_id'] = ['string', $data['twitch_mention_role_id'] ?: null];
-            if (array_key_exists('court_channel_id', $data)) $configValues['court_channel_id'] = ['string', $data['court_channel_id'] ?: null];
-            if (array_key_exists('court_vote_hours', $data)) $configValues['court_vote_hours'] = ['integer', (string) $data['court_vote_hours']];
+            if (array_key_exists('twitch_channel_id', $data)) {
+                $configValues['twitch_channel_id'] = ['string', $data['twitch_channel_id'] ?: null];
+            }
+            if (array_key_exists('twitch_notification_message', $data)) {
+                $configValues['twitch_notification_message'] = ['text', (string) ($data['twitch_notification_message'] ?? '')];
+            }
+            if (array_key_exists('twitch_mention_role_id', $data)) {
+                $configValues['twitch_mention_role_id'] = ['string', $data['twitch_mention_role_id'] ?: null];
+            }
+            if (array_key_exists('court_channel_id', $data)) {
+                $configValues['court_channel_id'] = ['string', $data['court_channel_id'] ?: null];
+            }
+            if (array_key_exists('court_vote_hours', $data)) {
+                $configValues['court_vote_hours'] = ['integer', (string) $data['court_vote_hours']];
+            }
 
             $updated = DB::transaction(function () use ($serverId, $data, $configValues, $userId): int {
                 $updated = Server::updateActiveBy($serverId, $userId);
 
                 if ($updated > 0) {
-                    if ($configValues !== []) ServerConfig::upsertForServer($serverId, $configValues, $userId);
+                    if ($configValues !== []) {
+                        ServerConfig::upsertForServer($serverId, $configValues, $userId);
+                    }
 
                     if (array_key_exists('admin_channels', $data)) {
                         AdminChannel::syncForServer($serverId, $data['admin_channels'], $userId);
@@ -344,7 +401,9 @@ class AdminConfigController extends Controller
 
                 return $updated;
             });
-            if (! $updated) return response()->json(['message' => 'Could not save configuration for this server.'], 404);
+            if (! $updated) {
+                return response()->json(['message' => 'Could not save configuration for this server.'], 404);
+            }
 
             $twitchSyncError = null;
             if (array_key_exists('twitch_broadcasters', $data)) {
@@ -352,7 +411,9 @@ class AdminConfigController extends Controller
                     $broadcasterIds = [];
                     foreach (ServerConfig::query()->where('config_code', 'twitch_broadcasters')->get() as $broadcasterConfig) {
                         $ids = json_decode((string) ($broadcasterConfig->long_value ?? $broadcasterConfig->value ?? '[]'), true);
-                        if (is_array($ids)) $broadcasterIds = array_merge($broadcasterIds, array_filter($ids, 'is_string'));
+                        if (is_array($ids)) {
+                            $broadcasterIds = array_merge($broadcasterIds, array_filter($ids, 'is_string'));
+                        }
                     }
                     app(TwitchEventSub::class)->syncStreamOnlineSubscriptions(array_values(array_unique($broadcasterIds)));
                 } catch (Throwable $error) {
@@ -366,11 +427,13 @@ class AdminConfigController extends Controller
             if (array_key_exists('locale', $data)) {
                 Redis::connection('bot_cache')->publish('discord-bot:server-locale-updated', $serverId);
             }
+
             return response()->json(['ok' => true, 'twitch_sync_error' => $twitchSyncError]);
         } catch (ValidationException $error) {
             throw $error;
         } catch (Throwable $error) {
             Log::error('Could not save server configuration.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
+
             return response()->json(['message' => 'Could not save server configuration.'], 500);
         }
     }
@@ -378,7 +441,9 @@ class AdminConfigController extends Controller
     public function resetTriviaAnswers(Request $request, string $serverId, DashboardGuilds $dashboardGuilds): JsonResponse
     {
         [$guilds, $error] = $this->verifiedGuilds($request, $dashboardGuilds);
-        if ($error) return $error;
+        if ($error) {
+            return $error;
+        }
         if (! collect($guilds)->contains('id', $serverId)) {
             return response()->json(['message' => 'You no longer have permission to manage this server.'], 403);
         }
@@ -413,6 +478,7 @@ class AdminConfigController extends Controller
             return response()->json(['ok' => true, 'deleted_answers' => $deletedAnswers]);
         } catch (Throwable $error) {
             Log::error('Could not reset trivia answers.', ['server_id' => $serverId, 'message' => $error->getMessage()]);
+
             return response()->json(['message' => 'Could not reset trivia answers.'], 500);
         }
     }
@@ -429,6 +495,7 @@ class AdminConfigController extends Controller
             return [$guilds, null];
         } catch (DiscordRateLimitException $error) {
             Log::warning('Discord rate limited a server permission check.', ['retry_after' => $error->retryAfter]);
+
             return [[], response()->json([
                 'message' => 'Discord is temporarily rate limiting requests. Please try again shortly.',
                 'retry_after' => $error->retryAfter,
@@ -437,8 +504,8 @@ class AdminConfigController extends Controller
             return [[], response()->json(['message' => 'Discord session expired. Sign in again.'], 401)];
         } catch (Throwable $error) {
             Log::warning('Could not verify Discord server permissions.', ['message' => $error->getMessage()]);
+
             return [[], response()->json(['message' => 'Could not verify your Discord permissions.'], 502)];
         }
     }
-
 }

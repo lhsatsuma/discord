@@ -1,4 +1,5 @@
 <?php
+
 /*
  * Copyright (c) 2025 Luis Satsuma
  *
@@ -23,9 +24,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection as SupportCollection;
 
@@ -50,11 +51,13 @@ class Server extends Model
     }
 
     /** @param list<string> $serverIds
-     *  @return SupportCollection<int, string>
+     * @return SupportCollection<int, string>
      */
     public static function activeIdsAmong(array $serverIds): SupportCollection
     {
-        if ($serverIds === []) return collect();
+        if ($serverIds === []) {
+            return collect();
+        }
 
         return static::query()
             ->where('active', true)
