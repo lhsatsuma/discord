@@ -27,9 +27,10 @@ import { PageHeading } from '../components/PageHeading'
 import { api } from '../lib/api'
 
 type ProcessName = 'app' | 'scheduler'
-type LogsResponse = { process: ProcessName; date: string | null; lines: string[]; available: boolean }
+type LogsResponse = { process: ProcessName; date: string | null; lines: string[]; offset: number | null; available: boolean }
 type Props = { token: string }
 const LOG_REFRESH_INTERVAL_MS = 2_000
+const MAX_LOG_LINES = 1_000
 
 export function SuperadminLogsPage({ token }: Props) {
   const [process, setProcess] = useState<ProcessName>('app')
@@ -40,6 +41,7 @@ export function SuperadminLogsPage({ token }: Props) {
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const logOutputRef = useRef<HTMLPreElement | null>(null)
   const shouldStickToBottom = useRef(true)
+  const logCursor = useRef<{process: ProcessName; date: string; offset: number} | null>(null)
 
   useEffect(() => {
     let active = true
@@ -53,9 +55,25 @@ export function SuperadminLogsPage({ token }: Props) {
         setError('')
       }
       try {
-        const result = await api<LogsResponse>(`/superadmin/logs/${process}`, token)
+        const cursor = logCursor.current
+        const query = cursor?.process === process
+          ? `?${new URLSearchParams({date: cursor.date, offset: String(cursor.offset)})}`
+          : ''
+        const result = await api<LogsResponse>(`/superadmin/logs/${process}${query}`, token)
         if (!active) return
-        setLogs(result)
+        setLogs(current => {
+          if (!current || current.process !== result.process) return result
+          return {
+            ...result,
+            date: result.date ?? current.date,
+            offset: result.offset ?? current.offset,
+            available: result.available || current.available,
+            lines: [...current.lines, ...result.lines].slice(-MAX_LOG_LINES),
+          }
+        })
+        if (result.available && result.date && result.offset !== null) {
+          logCursor.current = {process: result.process, date: result.date, offset: result.offset}
+        }
         setError('')
         setLastUpdated(new Date())
         requestAnimationFrame(() => {
@@ -88,7 +106,7 @@ export function SuperadminLogsPage({ token }: Props) {
   }
 
   return <>
-    <PageHeading eyebrow="SYSTEM SUPERADMIN" title={<>Bot logs<span className="heading-period">.</span></>} description="Live view of the latest 60 lines from each bot process." action={<button type="button" className="back-button" onClick={refresh}><Icon name="spark" size={16}/> Refresh</button>}/>
+    <PageHeading eyebrow="SYSTEM SUPERADMIN" title={<>Bot logs<span className="heading-period">.</span></>} description="Starts with the latest 60 lines and keeps new output visible while you watch." action={<button type="button" className="back-button" onClick={refresh}><Icon name="spark" size={16}/> Refresh</button>}/>
     <ErrorAlert message={error} className="page-alert"/>
     <div className="logs-toolbar">
       <div className="logs-process-select" role="tablist" aria-label="Bot process logs">
