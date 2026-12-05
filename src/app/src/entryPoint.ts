@@ -170,7 +170,7 @@ export default class entryPoint extends Client
             try {
                 if(config.DISCORD_BOT_HEARTBEAT > 0 && this.super_admin_channel){
                     
-                    log.debug('Sending heartbeat message for '+global.entryMode);
+                    log.info('Sending heartbeat message for '+global.entryMode);
                     //Reset heartbeat to a new message.
                     if(this.msgHeartbeat){
                         if(new Date().toLocaleDateString(config.DISCORD_BOT_LOCALE) !== this.msgHeartbeat.date){
@@ -190,6 +190,7 @@ export default class entryPoint extends Client
                     if(this.msgHeartbeat){
                         try{
                             await this.msgHeartbeat.message.edit({ embeds: [exampleEmbed] });
+                            log.info('Edited heartbeat message sent for '+global.entryMode+' with ID: '+this.msgHeartbeat.message.id);
                             return true;
                         }catch(e){
                             log.err('Error updating heartbeat: ' + e);
@@ -200,10 +201,10 @@ export default class entryPoint extends Client
                         date: new Date().toLocaleDateString(config.DISCORD_BOT_LOCALE)
                     };
                     this.msgHeartbeat.message = await this.super_admin_channel.send({ embeds: [exampleEmbed] });
-                    log.debug('Heartbeat message sent for '+global.entryMode+' with ID: '+this.msgHeartbeat.message.id);
+                    log.info('New heartbeat message sent for '+global.entryMode+' with ID: '+this.msgHeartbeat.message.id);
                 }
             } catch (error) {
-                log.warning(`Could not send heartbeat message: ${error}`);
+                log.err(`Could not send heartbeat message: ${error}`);
             }
 		}, config.DISCORD_BOT_HEARTBEAT * 1000);
 	}
