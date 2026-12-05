@@ -19,7 +19,8 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-import { useEffect, useState } from 'react'
+
+import { useEffect, useRef, useState } from 'react'
 import { ErrorAlert } from '../components/ErrorAlert'
 import { Icon } from '../components/Icon'
 import { PageHeading } from '../components/PageHeading'
@@ -28,6 +29,7 @@ import { api } from '../lib/api'
 type ProcessName = 'app' | 'scheduler'
 type LogsResponse = { process: ProcessName; date: string | null; lines: string[]; available: boolean }
 type Props = { token: string }
+const LOG_REFRESH_INTERVAL_MS = 2_000
 
 export function SuperadminLogsPage({ token }: Props) {
   const [process, setProcess] = useState<ProcessName>('app')
@@ -35,35 +37,67 @@ export function SuperadminLogsPage({ token }: Props) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+  const logOutputRef = useRef<HTMLPreElement | null>(null)
+  const shouldStickToBottom = useRef(true)
 
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setError('')
-    api<LogsResponse>(`/superadmin/logs/${process}`, token)
-      .then(result => { if (active) setLogs(result) })
-      .catch(reason => {
+    let requestActive = false
+
+    const loadLogs = async (initialLoad = false) => {
+      if (requestActive) return
+      requestActive = true
+      if (initialLoad) {
+        setLoading(true)
+        setError('')
+      }
+      try {
+        const result = await api<LogsResponse>(`/superadmin/logs/${process}`, token)
+        if (!active) return
+        setLogs(result)
+        setError('')
+        setLastUpdated(new Date())
+        requestAnimationFrame(() => {
+          const output = logOutputRef.current
+          if (output && shouldStickToBottom.current) output.scrollTop = output.scrollHeight
+        })
+      } catch (reason) {
         if (!active) return
         console.error('Could not load bot logs.', reason)
         setError(reason instanceof Error ? reason.message : 'Could not load bot logs.')
-      })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
+      } finally {
+        requestActive = false
+        if (active && initialLoad) setLoading(false)
+      }
+    }
+
+    void loadLogs(true)
+    const refreshTimer = window.setInterval(() => { void loadLogs() }, LOG_REFRESH_INTERVAL_MS)
+    return () => {
+      active = false
+      window.clearInterval(refreshTimer)
+    }
   }, [process, token, refreshKey])
 
   const refresh = () => setRefreshKey(current => current + 1)
+  const updateScrollPin = () => {
+    const output = logOutputRef.current
+    if (!output) return
+    shouldStickToBottom.current = output.scrollHeight - output.scrollTop - output.clientHeight < 48
+  }
 
   return <>
-    <PageHeading eyebrow="SYSTEM SUPERADMIN" title={<>Bot logs<span className="heading-period">.</span></>} description="View the latest 30 lines written by the bot processes." action={<button type="button" className="back-button" onClick={refresh}><Icon name="spark" size={16}/> Refresh</button>}/>
+    <PageHeading eyebrow="SYSTEM SUPERADMIN" title={<>Bot logs<span className="heading-period">.</span></>} description="Live view of the latest 60 lines from each bot process." action={<button type="button" className="back-button" onClick={refresh}><Icon name="spark" size={16}/> Refresh</button>}/>
     <ErrorAlert message={error} className="page-alert"/>
     <div className="logs-toolbar">
       <div className="logs-process-select" role="tablist" aria-label="Bot process logs">
         {(['app', 'scheduler'] as const).map(name => <button type="button" role="tab" aria-selected={process === name} className={process === name ? 'selected' : ''} key={name} onClick={() => setProcess(name)}>{name === 'app' ? 'Application' : 'Scheduler'}</button>)}
       </div>
-      <span>{logs?.date ? `Log date ${logs.date}` : ''}</span>
+      <span>{logs?.date ? `Log date ${logs.date}` : ''} · Live refresh every 2 seconds{lastUpdated ? ` · Updated ${lastUpdated.toLocaleTimeString()}` : ''}</span>
     </div>
     {loading && !logs ? <div className="loading-state"><span className="spinner"/> Loading logs…</div> : logs?.available
-      ? <pre className="bot-log-output">{logs.lines.join('\n')}</pre>
+      ? <pre ref={logOutputRef} onScroll={updateScrollPin} className="bot-log-output">{logs.lines.join('\n')}</pre>
       : <div className="empty-state logs-empty"><span className="empty-icon"><Icon name="spark" size={24}/></span><h3>No log file available</h3><p>Start the bot process or check the configured bot log directory.</p></div>}
   </>
 }
