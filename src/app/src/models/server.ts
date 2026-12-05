@@ -33,7 +33,7 @@ import model_server_config, {type serverConfigRecord} from '#models/server_confi
 import { fieldTypeInterface } from '../interfaces/fieldInterface.ts';
 import type { fieldInterface } from '../interfaces/fieldInterface.ts';
 
-const SERVER_SETTINGS_CACHE_TTL_SECONDS = 360;
+const SERVER_SETTINGS_CACHE_TTL_SECONDS = 600;
 const SERVER_SETTING_CONFIG_CODES = [
     'reddit_odd_memes',
     'subreddits_memes',
