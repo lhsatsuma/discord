@@ -199,12 +199,12 @@ export default class model_base
 				SQL += " WHERE " + where;
 			}
 
-			if (order_by) {
-				SQL += " ORDER BY " + order_by;
-			}
-
 			if (group_by) {
 				SQL += " GROUP BY " + group_by;
+			}
+
+			if (order_by) {
+				SQL += " ORDER BY " + order_by;
 			}
 
 			if (limit) {
