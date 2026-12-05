@@ -34,6 +34,8 @@
   "PLAY_HINT_LIMIT": "Todas as dicas disponíveis já foram reveladas.",
   "PLAY_NOT_YOUR_TURN": "Agora é a vez de {0}.",
   "PLAY_GUESS_MODAL_TITLE": "Tente uma letra",
+  "PLAY_GUESS_MODAL_FAILED": "Não foi possível abrir o formulário de palpite. Tente clicar no botão novamente.",
+  "PLAY_GAME_EXPIRED": "Esta partida de forca não está mais ativa. Inicie outra partida com `/forca jogar`.",
   "PLAY_GUESS_INPUT_LABEL": "Digite uma letra ou a palavra inteira",
   "PLAY_GUESS_INPUT_PLACEHOLDER": "Letra ou palavra",
   "PLAY_INVALID_GUESS": "Digite uma letra ou uma palavra.",
