@@ -51,7 +51,7 @@ const SERVER_SETTING_CONFIG_CODES = [
     'court_vote_hours',
 ] as const;
 const SERVER_SETTINGS_CACHE_KEY_PREFIX =
-    `discord-bot:server-settings:v6:${config.DISCORD_BOT_ID}:`;
+    `dbike-bot-srv-cfg:`;
 
 const serverSettingsCacheKey = (serverId: string): string =>
     `${SERVER_SETTINGS_CACHE_KEY_PREFIX}${serverId}`;

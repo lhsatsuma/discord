@@ -259,13 +259,6 @@ class AdminConfigController extends Controller
                 }
             }
 
-            $botId = (string) config('services.discord.bot_id');
-            if ($botId === '' || $botId === '0') {
-                Log::error('Discord bot ID is required for server settings cache invalidation.');
-
-                return response()->json(['message' => 'Server settings cache is not configured.'], 503);
-            }
-
             $welcomeFields = ['welcome_message_active', 'welcome_channel_id', 'welcome_message'];
             $welcomeWasChanged = collect($welcomeFields)->contains(static fn (string $field): bool => array_key_exists($field, $data));
             $welcomeActive = array_key_exists('welcome_message_active', $data)
@@ -422,7 +415,7 @@ class AdminConfigController extends Controller
                 }
             }
 
-            $key = 'discord-bot:server-settings:v6:'.$botId.':'.$serverId;
+            $key = 'dbike-bot-srv-cfg:'.$serverId;
             Redis::connection('bot_cache')->del($key);
             if (array_key_exists('locale', $data)) {
                 Redis::connection('bot_cache')->publish('discord-bot:server-locale-updated', $serverId);
