@@ -25,7 +25,7 @@ SOFTWARE.
 | `/court help` | Explain the Community Court process, evidence limits, and rules. |
 | `/court open` | Publicly open a case about another member with a short reason. You cannot target yourself or a bot. The case appears in the configured Community Court channel right away. |
 | `/court accuse` | Add your arguments, up to two text or link items, and up to two images to a case. |
-| `/court defend` | Send a public response. Run it without a statement to decline participation; the public case is then closed without a vote. |
+| `/court defend` | Send a public response. Leave the statement empty to get a private confirmation before declining the case without a vote. |
 | `/court evidence` | View the evidence for a case you participate in. |
 | `/court vote` | Vote innocent, guilty, or abstain in an active trial. |
 | `/court status` | Check whether a case is waiting for participation, in voting, or closed. |

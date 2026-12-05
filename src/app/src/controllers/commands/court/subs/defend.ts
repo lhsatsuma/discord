@@ -20,7 +20,16 @@
  * SOFTWARE.
  */
 
-import {MessageFlags, SlashCommandSubcommandBuilder, type ChatInputCommandInteraction} from 'discord.js';
+import {
+    ActionRowBuilder,
+    ButtonBuilder,
+    ButtonStyle,
+    ComponentType,
+    MessageFlags,
+    SlashCommandSubcommandBuilder,
+    type ButtonInteraction,
+    type ChatInputCommandInteraction,
+} from 'discord.js';
 import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 import lang from '#includes/lang.ts';
 import model_servers from '#models/server.ts';
@@ -55,12 +64,56 @@ export default class court_defend extends appSubCommandBase
             return true;
         }
         if (!statement) {
+            const confirmId = `court-defend:${interaction.id}:confirm`;
+            const keepOpenId = `court-defend:${interaction.id}:keep-open`;
+            const confirmation = new ActionRowBuilder<ButtonBuilder>().addComponents(
+                new ButtonBuilder()
+                    .setCustomId(confirmId)
+                    .setLabel(lang.translate(this.parentName, 'DEFEND_DECLINE_CONFIRM'))
+                    .setStyle(ButtonStyle.Danger),
+                new ButtonBuilder()
+                    .setCustomId(keepOpenId)
+                    .setLabel(lang.translate(this.parentName, 'DEFEND_DECLINE_KEEP_OPEN'))
+                    .setStyle(ButtonStyle.Secondary)
+            );
+            await interaction.reply({
+                content: lang.translate(this.parentName, 'DEFEND_DECLINE_CONFIRM_PROMPT', [courtCase.case_number]),
+                components: [confirmation],
+            });
+            const message = await interaction.fetchReply();
+            let response: ButtonInteraction;
+            try {
+                response = await message.awaitMessageComponent({
+                    componentType: ComponentType.Button,
+                    filter: component => component.user.id === interaction.user.id
+                        && (component.customId === confirmId || component.customId === keepOpenId),
+                    time: 60_000,
+                });
+            } catch {
+                await interaction.editReply({
+                    content: lang.translate(this.parentName, 'DEFEND_DECLINE_CONFIRM_EXPIRED', [courtCase.case_number]),
+                    components: [],
+                });
+                return true;
+            }
+            await response.deferUpdate();
+            if (response.customId === keepOpenId) {
+                await interaction.editReply({
+                    content: lang.translate(this.parentName, 'DEFEND_DECLINE_CONFIRM_CANCELLED', [courtCase.case_number]),
+                    components: [],
+                });
+                return true;
+            }
+
             const declined = await model.decline(courtCase.id, interaction.user.id);
             if (declined) {
                 const updated = await model.getById(courtCase.id);
                 if (updated && interaction.guild) await refreshTrial(interaction.guild, updated, model);
             }
-            await interaction.reply({content: lang.translate(this.parentName, declined ? 'DEFEND_DECLINED' : 'DEFEND_NOT_FOUND', [courtCase.case_number]), flags: [MessageFlags.Ephemeral]});
+            await interaction.editReply({
+                content: lang.translate(this.parentName, declined ? 'DEFEND_DECLINED' : 'DEFEND_NOT_FOUND', [courtCase.case_number]),
+                components: [],
+            });
             return true;
         }
         if (courtCase.status !== 'awaiting_defense') {
