@@ -37,6 +37,14 @@ function getLogLevelClass(line: string): string {
   return level ? `bot-log-line--${level}` : ''
 }
 
+function getLogLineClasses(lines: string[]): string[] {
+  let currentLevelClass = ''
+  return lines.map(line => {
+    currentLevelClass = getLogLevelClass(line) || currentLevelClass
+    return currentLevelClass
+  })
+}
+
 export function SuperadminLogsPage({ token }: Props) {
   const [process, setProcess] = useState<ProcessName>('app')
   const [logs, setLogs] = useState<LogsResponse | null>(null)
@@ -110,6 +118,8 @@ export function SuperadminLogsPage({ token }: Props) {
     shouldStickToBottom.current = output.scrollHeight - output.scrollTop - output.clientHeight < 48
   }
 
+  const logLineClasses = logs ? getLogLineClasses(logs.lines) : []
+
   return <>
     <PageHeading eyebrow="SYSTEM SUPERADMIN" title={<>Bot logs<span className="heading-period">.</span></>} description="Starts with the latest 60 lines and keeps new output visible while you watch." action={<button type="button" className="back-button" onClick={refresh}><Icon name="spark" size={16}/> Refresh</button>}/>
     <ErrorAlert message={error} className="page-alert"/>
@@ -120,7 +130,7 @@ export function SuperadminLogsPage({ token }: Props) {
       <span>{logs?.date ? `Log date ${logs.date}` : ''} · Live refresh every 2 seconds{lastUpdated ? ` · Updated ${lastUpdated.toLocaleTimeString()}` : ''}</span>
     </div>
     {loading && !logs ? <div className="loading-state"><span className="spinner"/> Loading logs…</div> : logs?.available
-      ? <pre ref={logOutputRef} onScroll={updateScrollPin} className="bot-log-output">{logs.lines.map((line, index) => <span className={`bot-log-line ${getLogLevelClass(line)}`} key={`${index}-${line}`}>{line}</span>)}</pre>
+      ? <pre ref={logOutputRef} onScroll={updateScrollPin} className="bot-log-output">{logs.lines.map((line, index) => <span className={`bot-log-line ${logLineClasses[index]}`} key={`${index}-${line}`}>{line}</span>)}</pre>
       : <div className="empty-state logs-empty"><span className="empty-icon"><Icon name="spark" size={24}/></span><h3>No log file available</h3><p>Start the bot process or check the configured bot log directory.</p></div>}
   </>
 }
