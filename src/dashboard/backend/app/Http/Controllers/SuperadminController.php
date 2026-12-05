@@ -105,7 +105,7 @@ class SuperadminController extends Controller
                 return response()->json([
                     'process' => $process,
                     'date' => basename($dateDirectory),
-                    'lines' => $this->tailLines($candidate, 30),
+                    'lines' => $this->tailLines($candidate, 60),
                     'available' => true,
                 ]);
             }
