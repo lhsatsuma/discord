@@ -84,7 +84,7 @@ class SuperadminController extends Controller
             $configuredLogDir = trim((string) config('services.bot_log_dir', 'logs')) ?: 'logs';
             $logRoot = realpath($appPath.DIRECTORY_SEPARATOR.$configuredLogDir);
             if (! $logRoot || ! is_dir($logRoot)) {
-                return response()->json(['process' => $process, 'date' => null, 'lines' => [], 'available' => false]);
+                return response()->json(['process' => $process, 'date' => null, 'lines' => [], 'offset' => null, 'available' => false]);
             }
 
             $dateDirectories = array_values(array_filter(
@@ -102,15 +102,37 @@ class SuperadminController extends Controller
                     continue;
                 }
 
+                $date = basename($dateDirectory);
+                clearstatcache(true, $candidate);
+                $size = filesize($candidate);
+                if ($size === false) {
+                    throw new \RuntimeException('Could not read the bot log file size.');
+                }
+                $requestedDate = $request->query('date');
+                $requestedOffset = filter_var($request->query('offset'), FILTER_VALIDATE_INT);
+                if (
+                    $requestedDate === $date
+                    && $requestedOffset !== false
+                    && $requestedOffset >= 0
+                    && $requestedOffset <= $size
+                ) {
+                    [$lines, $offset] = $this->linesAfter($candidate, $requestedOffset);
+                } else {
+                    $tail = $this->tailLines($candidate, 60);
+                    $lines = $tail['lines'];
+                    $offset = $tail['offset'];
+                }
+
                 return response()->json([
                     'process' => $process,
-                    'date' => basename($dateDirectory),
-                    'lines' => $this->tailLines($candidate, 60),
+                    'date' => $date,
+                    'lines' => $lines,
+                    'offset' => $offset,
                     'available' => true,
                 ]);
             }
 
-            return response()->json(['process' => $process, 'date' => null, 'lines' => [], 'available' => false]);
+            return response()->json(['process' => $process, 'date' => null, 'lines' => [], 'offset' => null, 'available' => false]);
         } catch (Throwable $error) {
             Log::error('Could not load bot logs for dashboard superadmin.', [
                 'process' => $process,
@@ -477,11 +499,11 @@ class SuperadminController extends Controller
         return function_exists('posix_kill') && @posix_kill($pid, 0);
     }
 
-    /** @return list<string> */
+    /** @return array{lines: list<string>, offset: int} */
     private function tailLines(string $path, int $limit): array
     {
         if ($limit <= 0) {
-            return [];
+            return ['lines' => [], 'offset' => 0];
         }
 
         $file = fopen($path, 'rb');
@@ -495,8 +517,9 @@ class SuperadminController extends Controller
             }
             $position = ftell($file);
             if ($position === false) {
-                return [];
+                return ['lines' => [], 'offset' => 0];
             }
+            $fileSize = $position;
 
             $buffer = '';
             $newlineCount = 0;
@@ -523,9 +546,44 @@ class SuperadminController extends Controller
             array_pop($lines);
         }
 
-        return array_values(array_filter(
+        $lines = array_values(array_filter(
             array_map(static fn (string $line): string => rtrim($line, "\r"), array_slice($lines, -$limit)),
             static fn (string $line): bool => $line !== ''
         ));
+        return ['lines' => $lines, 'offset' => $fileSize];
+    }
+
+    /** @return array{0: list<string>, 1: int} */
+    private function linesAfter(string $path, int $offset): array
+    {
+        $file = fopen($path, 'rb');
+        if ($file === false) {
+            throw new \RuntimeException('Could not open the bot log file.');
+        }
+
+        try {
+            if (fseek($file, $offset) !== 0) {
+                throw new \RuntimeException('Could not seek to the requested bot log offset.');
+            }
+            $content = stream_get_contents($file);
+            if ($content === false) {
+                throw new \RuntimeException('Could not read the bot log file.');
+            }
+        } finally {
+            fclose($file);
+        }
+
+        $lastNewline = strrpos($content, "\n");
+        if ($lastNewline === false) {
+            return [[], $offset];
+        }
+
+        $completeContent = substr($content, 0, $lastNewline + 1);
+        $lines = array_values(array_filter(
+            array_map(static fn (string $line): string => rtrim($line, "\r"), explode("\n", rtrim($completeContent, "\n"))),
+            static fn (string $line): bool => $line !== ''
+        ));
+
+        return [$lines, $offset + strlen($completeContent)];
     }
 }
