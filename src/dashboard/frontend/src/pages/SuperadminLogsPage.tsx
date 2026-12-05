@@ -32,6 +32,11 @@ type Props = { token: string }
 const LOG_REFRESH_INTERVAL_MS = 2_000
 const MAX_LOG_LINES = 1_000
 
+function getLogLevelClass(line: string): string {
+  const level = line.match(/\[(DEBUG|INFO|WARN|ERROR|FATAL)\s*\]/)?.[1]?.toLowerCase()
+  return level ? `bot-log-line--${level}` : ''
+}
+
 export function SuperadminLogsPage({ token }: Props) {
   const [process, setProcess] = useState<ProcessName>('app')
   const [logs, setLogs] = useState<LogsResponse | null>(null)
@@ -115,7 +120,7 @@ export function SuperadminLogsPage({ token }: Props) {
       <span>{logs?.date ? `Log date ${logs.date}` : ''} · Live refresh every 2 seconds{lastUpdated ? ` · Updated ${lastUpdated.toLocaleTimeString()}` : ''}</span>
     </div>
     {loading && !logs ? <div className="loading-state"><span className="spinner"/> Loading logs…</div> : logs?.available
-      ? <pre ref={logOutputRef} onScroll={updateScrollPin} className="bot-log-output">{logs.lines.join('\n')}</pre>
+      ? <pre ref={logOutputRef} onScroll={updateScrollPin} className="bot-log-output">{logs.lines.map((line, index) => <span className={`bot-log-line ${getLogLevelClass(line)}`} key={`${index}-${line}`}>{line}</span>)}</pre>
       : <div className="empty-state logs-empty"><span className="empty-icon"><Icon name="spark" size={24}/></span><h3>No log file available</h3><p>Start the bot process or check the configured bot log directory.</p></div>}
   </>
 }

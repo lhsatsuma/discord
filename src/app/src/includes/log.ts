@@ -103,7 +103,7 @@ class log
 		await this.writeQueue;
 	}
 
-    add(str: string, options: {level: string; echo: boolean; die: boolean} = {level: '', echo: false, die: false})
+    private add(str: string, options: {level: string; echo: boolean; die: boolean} = {level: '', echo: false, die: false})
 	{
 
 		let date = new Date();
