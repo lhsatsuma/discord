@@ -107,18 +107,10 @@ export default class trivia_play extends appSubCommandBase
             locale: settings.locale,
             difficulty,
             categoryIds: categories.map(category => category.id),
-            dailyLimit: settings.trivia_questions_per_day,
         });
         if (round === false) {
             await interaction.reply({
                 content: lang.translate('globals', 'DB_ERROR'),
-                flags: [MessageFlags.Ephemeral]
-            });
-            return true;
-        }
-        if (round.status === 'daily_limit') {
-            await interaction.reply({
-                content: lang.translate(this.parentName, 'PLAY_DAILY_LIMIT', [settings.trivia_questions_per_day]),
                 flags: [MessageFlags.Ephemeral]
             });
             return true;

@@ -46,7 +46,6 @@ const SERVER_SETTING_CONFIG_CODES = [
     'welcome_message',
     'locale',
     'trivia_categories',
-    'trivia_questions_per_day',
     'court_channel_id',
     'court_vote_hours',
 ] as const;
@@ -58,7 +57,6 @@ const serverSettingsCacheKey = (serverId: string): string =>
 
 export const DEFAULT_AUTOBAN_DELETE_PERIOD_MINUTES = 60;
 export const DEFAULT_AUTOBAN_MUTE_DAYS = 7;
-export const DEFAULT_TRIVIA_QUESTIONS_PER_DAY = 3;
 
 export type autobanPunishment = 'ban' | 'mute';
 
@@ -78,7 +76,6 @@ export interface serverSettings
     birthday_channels: string[];
     forbidden_channels: string[];
     trivia_categories: string[];
-    trivia_questions_per_day: number;
     court_channel_id: string | null;
     court_vote_hours: number;
 }
@@ -131,21 +128,28 @@ export default class model_servers extends model_base
     {
         try {
             if (!await this.beginTransaction()) return false;
-            const guildIds = guilds.map(guild => guild.id);
-            await this.query(
-                `UPDATE ${this.table}
-                 SET active = false, updated_at = CURRENT_TIMESTAMP
-                 WHERE active = true AND NOT (id = ANY($1::text[]))`,
-                [guildIds]
-            );
+            const joinedIds = new Set(guilds.map(guild => guild.id));
+            const existingWhere = joinedIds.size
+                ? `active = true OR id = ANY(${this.bind([...joinedIds])}::text[])`
+                : 'active = true';
+            const existingResult = await this.select('id, name, active', [], existingWhere);
+            const existingServers = new Map((existingResult.rows as Array<{id: string; name: string; active: boolean}>)
+                .map(server => [server.id, server]));
+
+            for (const server of existingServers.values()) {
+                if (server.active && !joinedIds.has(server.id)) {
+                    const saved = await this.save({id: server.id, active: false});
+                    if (!saved) throw new Error(`Could not deactivate server ${server.id}.`);
+                }
+            }
+
             for (const guild of guilds) {
-                await this.query(
-                    `INSERT INTO ${this.table} (id, name, active, created_by, created_at, updated_at)
-                     VALUES ($1, $2, true, 'SYSTEM', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-                     ON CONFLICT (id) DO UPDATE
-                     SET name = EXCLUDED.name, active = true, updated_at = CURRENT_TIMESTAMP`,
-                    [guild.id, guild.name]
-                );
+                const existing = existingServers.get(guild.id);
+                if (existing && existing.name === guild.name && existing.active) continue;
+                const saved = existing
+                    ? await this.save({id: guild.id, name: guild.name, active: true})
+                    : await this.save({id: guild.id, name: guild.name, active: true}, {forceInsert: true});
+                if (!saved) throw new Error(`Could not synchronize server ${guild.id}.`);
             }
             return await this.commit();
         } catch (error) {
@@ -158,11 +162,15 @@ export default class model_servers extends model_base
     async setServerActive(serverId: string, active: boolean): Promise<boolean>
     {
         try {
-            const result = await this.query(
-                `UPDATE ${this.table} SET active = $2, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
-                [serverId, active]
+            const selected = await this.select(
+                'id',
+                [],
+                `id = ${this.bind(serverId)}`,
+                '',
+                1
             );
-            if (result.rowCount !== 1) return false;
+            const server = selected.rows[0] as {id: string} | undefined;
+            if (!server || !await this.save({id: server.id, active})) return false;
             await this.invalidateSettingsCache(serverId);
             return true;
         } catch (error) {
@@ -238,9 +246,6 @@ export default class model_servers extends model_base
                     } catch {
                         log.warning(`Invalid trivia category configuration for server ${serverId}.`);
                     }
-                    const configuredTriviaLimit = Number(
-                        configValue('trivia_questions_per_day') ?? DEFAULT_TRIVIA_QUESTIONS_PER_DAY
-                    );
                     const redditOdds = Number(configValue('reddit_odd_memes') ?? 5);
                     const deletePeriodMinutes = Number(
                         configValue('autoban_del_period') ?? DEFAULT_AUTOBAN_DELETE_PERIOD_MINUTES
@@ -267,11 +272,6 @@ export default class model_servers extends model_base
                         welcome_channel_id: configValue('welcome_channel_id'),
                         welcome_message: configValue('welcome_message') ?? '',
                         trivia_categories: triviaCategories,
-                        trivia_questions_per_day: Number.isInteger(configuredTriviaLimit)
-                            && configuredTriviaLimit >= 1
-                            && configuredTriviaLimit <= 20
-                            ? configuredTriviaLimit
-                            : DEFAULT_TRIVIA_QUESTIONS_PER_DAY,
                         court_channel_id: configValue('court_channel_id'),
                         court_vote_hours: Number.isInteger(Number(configValue('court_vote_hours')))
                             && Number(configValue('court_vote_hours')) >= 1

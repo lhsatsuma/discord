@@ -50,7 +50,6 @@ export type Config = {
   forbidden_channels: string[]
   birthday_channels: string[]
   trivia_categories: string[]
-  trivia_questions_per_day: number
   twitch_broadcasters: string[]
   twitch_channel_id: string | null
   twitch_notification_message: string
@@ -88,7 +87,6 @@ export const blankConfig: Config = {
   forbidden_channels: [],
   birthday_channels: [],
   trivia_categories: [],
-  trivia_questions_per_day: 3,
   twitch_broadcasters: [],
   twitch_channel_id: null,
   twitch_notification_message: '',

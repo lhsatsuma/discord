@@ -49,19 +49,18 @@ export default class model_hangman_words extends model_base
     async randomWord(locale: string, difficulty: number): Promise<hangmanWordRecord | null | false>
     {
         try {
-            const result = await this.query(
-                `SELECT word.id,
-                        word.word,
-                        word.difficulty,
-                        array_agg(hint.hint ORDER BY hint.position) AS hints
-                 FROM hangman_words AS word
-                 INNER JOIN games_categorys AS category ON category.id = word.category
-                 INNER JOIN hangman_hints AS hint ON hint.word = word.id
-                 WHERE category.locale = $1 AND word.difficulty = $2 AND word.approved = true
-                 GROUP BY word.id
-                 ORDER BY random()
-                 LIMIT 1`,
-                [locale, difficulty]
+            const result = await this.select(
+                'hangman_words.id, hangman_words.word, hangman_words.difficulty, array_agg(hint.hint ORDER BY hint.position) AS hints',
+                [
+                    {type: 'INNER JOIN', table: 'games_categorys AS category', on: ['category.id = hangman_words.category']},
+                    {type: 'INNER JOIN', table: 'hangman_hints AS hint', on: ['hint.word = hangman_words.id']},
+                ],
+                `category.locale = ${this.bind(locale)}
+                 AND hangman_words.difficulty = ${this.bind(difficulty)}
+                 AND hangman_words.approved = true`,
+                'random()',
+                1,
+                'hangman_words.id'
             );
             if (!result.rows.length) return null;
 
