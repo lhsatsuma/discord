@@ -25,6 +25,7 @@ import log from '#includes/log.ts';
 import lang, { DEFAULT_LOCALE } from '#includes/lang.ts';
 import model_servers from '#models/server.ts';
 import entryPointApp from "#src/entryPointApp.ts";
+import {isHangmanGameActive} from '#includes/games/hangmanActiveGames.ts';
 
 export default class InteractionCreate
 {
@@ -39,6 +40,21 @@ export default class InteractionCreate
     {
         this.main.on(Events.InteractionCreate, async (interaction) => {
             if (!interaction.isModalSubmit()) return;
+
+            const hangmanMatch = interaction.customId.match(/^hangman-guess:([^:]+):/);
+            if (hangmanMatch) {
+                if (isHangmanGameActive(hangmanMatch[1])) return;
+                const settings = interaction.guildId
+                    ? await new model_servers().getServerSettings(interaction.guildId)
+                    : false;
+                await lang.runWithLocale(settings === false ? DEFAULT_LOCALE : settings.locale, async () => {
+                    await interaction.reply({
+                        content: lang.translate('hangman', 'PLAY_GAME_EXPIRED'),
+                        flags: [MessageFlags.Ephemeral],
+                    }).catch(error => log.warning(`Could not respond to an expired Hangman modal: ${error}`));
+                });
+                return;
+            }
 
             const settings = interaction.guildId
                 ? await new model_servers().getServerSettings(interaction.guildId)
