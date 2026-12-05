@@ -26,10 +26,30 @@ import { DEFAULT_LOCALE, isLocaleCode, type LocaleCode } from '#includes/lang.ts
 import redisCache from '#includes/cache/redis_cache.ts';
 import log from '#includes/log.ts';
 import config from '#includes/config.ts';
+import model_admin_channels from '#models/admin_channels.ts';
+import model_birthday_channels from '#models/birthday_channels.ts';
+import model_channels_forbidden from '#models/channels_forbidden.ts';
+import model_server_config, {type serverConfigRecord} from '#models/server_config.ts';
 import { fieldTypeInterface } from '../interfaces/fieldInterface.ts';
 import type { fieldInterface } from '../interfaces/fieldInterface.ts';
 
 const SERVER_SETTINGS_CACHE_TTL_SECONDS = 360;
+const SERVER_SETTING_CONFIG_CODES = [
+    'reddit_odd_memes',
+    'subreddits_memes',
+    'autoban_del_period',
+    'autoban_punishment',
+    'autoban_mute_days',
+    'send_voice_update',
+    'welcome_message_active',
+    'welcome_channel_id',
+    'welcome_message',
+    'locale',
+    'trivia_categories',
+    'trivia_questions_per_day',
+    'court_channel_id',
+    'court_vote_hours',
+] as const;
 const SERVER_SETTINGS_CACHE_KEY_PREFIX =
     `discord-bot:server-settings:v6:${config.DISCORD_BOT_ID}:`;
 
@@ -182,58 +202,28 @@ export default class model_servers extends model_base
             SERVER_SETTINGS_CACHE_TTL_SECONDS,
             async () => {
                 try {
-                    const result = await this.query(
-                        `SELECT ARRAY(
-                                    SELECT channel_id FROM admin_channels
-                                    WHERE admin_channels.server = $1
-                                    ORDER BY channel_id
-                                ) AS admin_channels,
-                                ARRAY(
-                                    SELECT channel_id FROM birthday_channels
-                                    WHERE birthday_channels.server = $1
-                                    ORDER BY channel_id
-                                ) AS birthday_channels,
-                                ARRAY(
-                                    SELECT channel_id FROM channels_forbidden
-                                    WHERE channels_forbidden.server = $1
-                                    ORDER BY channel_id
-                                ) AS forbidden_channels,
-                                COALESCE(
-                                    (
-                                        SELECT json_object_agg(
-                                            config_code,
-                                            COALESCE(long_value, value)
-                                        )
-                                        FROM server_config
-                                        WHERE server_id = $1
-                                          AND config_code IN (
-                                              'reddit_odd_memes',
-                                              'subreddits_memes',
-                                              'autoban_del_period',
-                                              'autoban_punishment',
-                                              'autoban_mute_days',
-                                              'send_voice_update',
-                                              'welcome_message_active',
-                                              'welcome_channel_id',
-                                              'welcome_message',
-                                              'locale',
-                                              'trivia_categories',
-                                              'trivia_questions_per_day',
-                                              'court_channel_id',
-                                              'court_vote_hours'
-                                          )
-                                    ),
-                                    '{}'::json
-                                ) AS server_configs`,
-                        [serverId]
+                    const [adminChannels, birthdayChannels, forbiddenChannels, serverConfigRows] = await Promise.all([
+                        new model_admin_channels().listByServer({server: serverId}),
+                        new model_birthday_channels().listByServer({server: serverId}),
+                        new model_channels_forbidden().listByServer({server: serverId}),
+                        new model_server_config().listByServer(serverId, SERVER_SETTING_CONFIG_CODES),
+                    ]);
+                    if (
+                        adminChannels === false
+                        || birthdayChannels === false
+                        || forbiddenChannels === false
+                        || serverConfigRows === false
+                    ) {
+                        return false;
+                    }
+
+                    const serverConfigs = new Map<string, serverConfigRecord>(
+                        serverConfigRows.map(row => [row.config_code, row])
                     );
-                    const row = result.rows[0] as {
-                        admin_channels: string[] | null;
-                        birthday_channels: string[] | null;
-                        forbidden_channels: string[] | null;
-                        server_configs: Record<string, string | null>;
-                    } | undefined;
-                    const configValue = (code: string): string | null => row?.server_configs?.[code] ?? null;
+                    const configValue = (code: string): string | null => {
+                        const setting = serverConfigs.get(code);
+                        return setting?.long_value ?? setting?.value ?? null;
+                    };
                     const configuredLocale = configValue('locale');
                     let triviaCategories: string[] = [];
                     try {
@@ -288,9 +278,9 @@ export default class model_servers extends model_base
                             && Number(configValue('court_vote_hours')) <= 168
                             ? Number(configValue('court_vote_hours'))
                             : 24,
-                        admin_channels: row?.admin_channels ?? [],
-                        birthday_channels: row?.birthday_channels ?? [],
-                        forbidden_channels: row?.forbidden_channels ?? []
+                        admin_channels: adminChannels,
+                        birthday_channels: birthdayChannels,
+                        forbidden_channels: forbiddenChannels
                     };
                 } catch (error) {
                     log.warning(`Error loading settings for server ${serverId}: ${error}`);
