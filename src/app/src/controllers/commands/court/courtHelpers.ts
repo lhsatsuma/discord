@@ -59,10 +59,12 @@ function trialEmbed(courtCase: CourtCase, counts: Record<CourtVote, number>, clo
         .setTitle(lang.translate('court', closed ? 'TRIAL_CLOSED_TITLE' : 'TRIAL_TITLE', [courtCase.case_number]))
         .addFields(
             {name: lang.translate('court', 'TRIAL_ACCUSATION'), value: courtCase.accusation.slice(0, 1024)},
-            {name: lang.translate('court', 'TRIAL_ARGUMENTS'), value: (courtCase.accusation_arguments || '—').slice(0, 1024)},
             {name: lang.translate('court', 'TRIAL_DEFENSE'), value: (courtCase.defense || '—').slice(0, 1024)},
             {name: lang.translate('court', 'TRIAL_VOTES'), value: lang.translate('court', 'TRIAL_VOTE_TOTALS', [counts.innocent, counts.guilty, counts.abstain, votes])}
         );
+    if (courtCase.accusation_arguments) {
+        embed.addFields({name: lang.translate('court', 'TRIAL_ARGUMENTS'), value: courtCase.accusation_arguments.slice(0, 1024)});
+    }
     if (courtCase.evidence.length) {
         embed.addFields(...courtCase.evidence.slice(0, 10).map((item, index) => ({
             name: `${lang.translate('court', 'TRIAL_EVIDENCE')} ${index + 1}`,
