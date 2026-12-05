@@ -23,9 +23,9 @@ SOFTWARE.
 | Command | What it does |
 |---|---|
 | `/court help` | Explain the Community Court process, evidence limits, and rules. |
-| `/court open` | Publicly open a case about another member with a short reason. You cannot target yourself or a bot. The case appears in the configured Community Court channel right away. |
-| `/court accuse` | Add your arguments, up to two text or link items, and up to two images to a case. |
-| `/court defend` | Send a public response. Leave the statement empty to get a private confirmation before declining the case without a vote. |
+| `/court open {accused}` | Choose a guild member to open a case against, then fill in the accusation form. You can attach up to two text or link items and two images. You cannot target yourself or a bot. The case appears in the configured Community Court channel when submitted. |
+| `/court accuse` | Add follow-up arguments or evidence to a case you opened. The case allows up to two text or link items and two images total. |
+| `/court defend {case}` | Open a form to submit your defense. Leave it empty to see confirmation buttons before declining the case without a vote. |
 | `/court evidence` | View the evidence for a case you participate in. |
 | `/court vote` | Vote innocent, guilty, or abstain in an active trial. |
 | `/court status` | Check whether a case is waiting for participation, in voting, or closed. |
@@ -36,9 +36,9 @@ SOFTWARE.
 
 ### Case process
 
-1. The case and its initial summary are public as soon as it opens.
-2. The accuser adds arguments and evidence; the accused can respond or decline.
-3. Voting starts after both sides contribute. It ends after the period set by a server administrator.
+1. The accuser chooses the accused member and submits an accusation with optional evidence in a form.
+2. The accused submits a defense in a form, or leaves it empty and confirms whether to decline.
+3. Voting starts after the accused submits a defense. It ends after the period set by a server administrator.
 4. Members vote with buttons on the case post. A tie has no majority.
 
 ### Who can vote

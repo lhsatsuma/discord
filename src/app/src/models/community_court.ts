@@ -86,10 +86,18 @@ export default class model_community_court extends model_base
         return this.select('*', [], where, orderBy, limit);
     }
 
-    async open(server: string, accuserId: string, accuserName: string, accusedId: string, accusedName: string, accusation: string): Promise<CourtCase>
+    async open(
+        server: string,
+        accuserId: string,
+        accuserName: string,
+        accusedId: string,
+        accusedName: string,
+        accusation: string,
+        evidenceItems: CourtEvidenceInput[] = []
+    ): Promise<CourtCase>
     {
         let caseId: string | null = null;
-        let participantsCreated = false;
+        let setupComplete = false;
         try {
             if (!await new model_server_members().upsertMember(server, accuserId, accuserName)) {
                 throw new Error('Could not save court accuser as a server member.');
@@ -103,6 +111,7 @@ export default class model_community_court extends model_base
                 id,
                 server,
                 accusation: accusation.trim(),
+                status: 'awaiting_defense',
                 created_by: accuserId,
             }, {forceInsert: true});
             if (!inserted) throw new Error('Could not create court case.');
@@ -112,16 +121,21 @@ export default class model_community_court extends model_base
                 const participant = await participants.add(server, userId, id, role);
                 if (!participant) throw new Error('Could not save court case participant.');
             }
-            participantsCreated = true;
-
+            const evidences = new model_community_court_evidences();
+            for (const item of evidenceItems) {
+                if (!await evidences.add(server, accuserId, id, item)) {
+                    throw new Error('Could not save court evidence.');
+                }
+            }
             const created = await this.getById(id);
             if (!created) throw new Error('Could not load the new court case.');
+            setupComplete = true;
             return created;
         } catch (error) {
-            if (caseId && !participantsCreated) {
+            if (caseId && !setupComplete) {
                 await this.save(
                     {id: caseId, status: 'cancelled', closure_note: 'Case setup could not be completed.', closed_at: new Date()},
-                    {where: {sql: "status = 'awaiting_accusation'", values: []}}
+                    {where: {sql: "status IN ('awaiting_accusation', 'awaiting_defense')", values: []}}
                 );
             }
             throw error;
@@ -209,7 +223,7 @@ export default class model_community_court extends model_base
                 status: 'voting',
                 voting_ends_at: new Date(Date.now() + voteHours * 60 * 60 * 1000),
             },
-            {where: {sql: "status = 'awaiting_defense' AND defense IS NULL AND accusation_arguments IS NOT NULL", values: []}}
+            {where: {sql: "status = 'awaiting_defense' AND defense IS NULL", values: []}}
         );
         return updated ? this.getById(caseId) : null;
     }
