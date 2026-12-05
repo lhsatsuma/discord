@@ -260,6 +260,10 @@ export default class trivia_play extends appSubCommandBase
             .setAuthor({name: interaction.user.username, iconURL: interaction.user.displayAvatarURL()})
             .setDescription(lang.translate(this.parentName, correct ? 'PLAY_CORRECT_DESCRIPTION' : 'PLAY_WRONG_DESCRIPTION'))
             .addFields({
+                name: lang.translate(this.parentName, 'PLAY_QUESTION_TITLE'),
+                value: question.question.slice(0, 1024),
+                inline: false,
+            }, {
                 name: lang.translate(this.parentName, 'PLAY_TOTAL_POINTS'),
                 value: String(saved.points),
                 inline: true,
@@ -297,6 +301,10 @@ export default class trivia_play extends appSubCommandBase
                         ? lang.translate(this.parentName, 'PUBLIC_CORRECT_DESCRIPTION', [playCommand])
                         : lang.translate(this.parentName, 'PUBLIC_WRONG_DESCRIPTION', [playCommand]))
                     .addFields({
+                        name: lang.translate(this.parentName, 'PLAY_QUESTION_TITLE'),
+                        value: question.question.slice(0, 1024),
+                        inline: false,
+                    }, {
                         name: lang.translate(this.parentName, 'PLAY_CORRECT_ANSWER'),
                         value: correctAnswer,
                         inline: false,
