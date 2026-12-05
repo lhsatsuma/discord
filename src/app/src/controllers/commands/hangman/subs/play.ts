@@ -42,6 +42,7 @@ import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 import lang from '#includes/lang.ts';
 import log from '#includes/log.ts';
 import {safeEditMessage} from '#includes/utils.ts';
+import {registerHangmanGame, unregisterHangmanGame} from '#includes/games/hangmanActiveGames.ts';
 import model_servers from '#models/server.ts';
 import model_hangman_words from '#models/hangman_words.ts';
 import type {hangmanPlayerResult, hangmanWordRecord} from '#models/hangman_words.ts';
@@ -155,151 +156,170 @@ export default class hangman_play extends appSubCommandBase
             startedAt: Date.now(),
         };
 
-        await interaction.editReply({
-            content: '',
-            embeds: [this.renderEmbed(state)],
-            components: this.buildButtons(state),
-            allowedMentions: {parse: []},
-        });
+        registerHangmanGame(gameId);
+        try {
+            await interaction.editReply({
+                content: '',
+                embeds: [this.renderEmbed(state)],
+                components: this.buildButtons(state),
+                allowedMentions: {parse: []},
+            });
 
-        const message = await interaction.fetchReply() as Message;
-        while (!state.endReason) {
-            let button: ButtonInteraction;
-            try {
-                button = await message.awaitMessageComponent({
-                    componentType: ComponentType.Button,
-                    filter: component => component.customId.startsWith(`hangman:${state.id}:`),
-                    time: GAME_IDLE_TIMEOUT_MS,
-                });
-            } catch {
-                state.endReason = 'timeout';
-                break;
-            }
-
-            const activePlayer = state.players[state.currentPlayerIndex];
-            const actingPlayer = state.players.find(player => player.user.id === button.user.id);
-            if (!actingPlayer) {
-                await button.reply({content: lang.translate(this.parentName, 'PLAY_NOT_PLAYER'), flags: [MessageFlags.Ephemeral]});
-                continue;
-            }
-            if (actingPlayer !== activePlayer) {
-                await button.reply({content: lang.translate(this.parentName, 'PLAY_NOT_YOUR_TURN', [activePlayer.user.username]), flags: [MessageFlags.Ephemeral]});
-                continue;
-            }
-
-            if (button.customId === `hangman:${state.id}:hint`) {
-                const availableHints = Math.min(MAX_HINTS, state.word.hints.length);
-                if (state.hintsRevealed >= availableHints) {
-                    await button.reply({content: lang.translate(this.parentName, 'PLAY_HINT_LIMIT'), flags: [MessageFlags.Ephemeral]});
-                    continue;
-                }
-                await button.deferUpdate();
-                state.hintsRevealed++;
-                actingPlayer.hintsUsed++;
-                this.advanceTurn(state);
-                if (!await safeEditMessage(message, {embeds: [this.renderEmbed(state)], components: this.buildButtons(state)}, 'Hangman game')) {
+            const message = await interaction.fetchReply() as Message;
+            while (!state.endReason) {
+                let button: ButtonInteraction;
+                try {
+                    button = await message.awaitMessageComponent({
+                        componentType: ComponentType.Button,
+                        filter: component => component.customId.startsWith(`hangman:${state.id}:`),
+                        time: GAME_IDLE_TIMEOUT_MS,
+                    });
+                } catch {
                     state.endReason = 'timeout';
                     break;
                 }
-                continue;
-            }
 
-            if (button.customId !== `hangman:${state.id}:guess`) continue;
-            const modalId = `hangman-guess:${state.id}:${button.user.id}`;
-            const input = new TextInputBuilder()
-                .setCustomId('letter')
-                .setLabel(lang.translate(this.parentName, 'PLAY_GUESS_INPUT_LABEL'))
-                .setPlaceholder(lang.translate(this.parentName, 'PLAY_GUESS_INPUT_PLACEHOLDER'))
-                .setStyle(TextInputStyle.Short)
-                .setMaxLength(255)
-                .setRequired(true);
-            const modal = new ModalBuilder()
-                .setCustomId(modalId)
-                .setTitle(lang.translate(this.parentName, 'PLAY_GUESS_MODAL_TITLE'))
-                .addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(input));
-            await button.showModal(modal);
-
-            const submitted = await button.awaitModalSubmit({
-                time: 60_000,
-                filter: candidate => candidate.customId === modalId && candidate.user.id === button.user.id,
-            }).catch(() => null);
-            if (!submitted) continue;
-
-            const rawGuess = submitted.fields.getTextInputValue('letter').trim();
-            const letters = Array.from(rawGuess);
-            if (letters.length === 1 && isLetter(letters[0])) {
-                const guess = letterKey(letters[0]);
-                if (state.guessedLetters.has(guess)) {
-                    await submitted.reply({content: lang.translate(this.parentName, 'PLAY_REPEAT_GUESS'), flags: [MessageFlags.Ephemeral]});
+                const activePlayer = state.players[state.currentPlayerIndex];
+                const actingPlayer = state.players.find(player => player.user.id === button.user.id);
+                if (!actingPlayer) {
+                    await button.reply({content: lang.translate(this.parentName, 'PLAY_NOT_PLAYER'), flags: [MessageFlags.Ephemeral]});
+                    continue;
+                }
+                if (actingPlayer !== activePlayer) {
+                    await button.reply({content: lang.translate(this.parentName, 'PLAY_NOT_YOUR_TURN', [activePlayer.user.username]), flags: [MessageFlags.Ephemeral]});
                     continue;
                 }
 
-                await submitted.deferUpdate();
-                state.guessedLetters.add(guess);
-                actingPlayer.guesses++;
-                if (Array.from(state.word.word).some(letter => isLetter(letter) && letterKey(letter) === guess)) {
-                    if (this.isSolved(state)) {
+                if (button.customId === `hangman:${state.id}:hint`) {
+                    const availableHints = Math.min(MAX_HINTS, state.word.hints.length);
+                    if (state.hintsRevealed >= availableHints) {
+                        await button.reply({content: lang.translate(this.parentName, 'PLAY_HINT_LIMIT'), flags: [MessageFlags.Ephemeral]});
+                        continue;
+                    }
+                    await button.deferUpdate();
+                    state.hintsRevealed++;
+                    actingPlayer.hintsUsed++;
+                    this.advanceTurn(state);
+                    if (!await safeEditMessage(message, {embeds: [this.renderEmbed(state)], components: this.buildButtons(state)}, 'Hangman game')) {
+                        state.endReason = 'timeout';
+                        break;
+                    }
+                    continue;
+                }
+
+                if (button.customId !== `hangman:${state.id}:guess`) continue;
+                const modalId = `hangman-guess:${state.id}:${button.user.id}`;
+                const input = new TextInputBuilder()
+                    .setCustomId('letter')
+                    .setLabel(lang.translate(this.parentName, 'PLAY_GUESS_INPUT_LABEL'))
+                    .setPlaceholder(lang.translate(this.parentName, 'PLAY_GUESS_INPUT_PLACEHOLDER'))
+                    .setStyle(TextInputStyle.Short)
+                    .setMaxLength(255)
+                    .setRequired(true);
+                const modal = new ModalBuilder()
+                    .setCustomId(modalId)
+                    .setTitle(lang.translate(this.parentName, 'PLAY_GUESS_MODAL_TITLE'))
+                    .addComponents(new ActionRowBuilder<TextInputBuilder>().addComponents(input));
+                try {
+                    await button.showModal(modal);
+                } catch (error) {
+                    log.warning(`Could not open Hangman guess form for game ${state.id}: ${error}`);
+                    if (!button.replied && !button.deferred) {
+                        await button.reply({
+                            content: lang.translate(this.parentName, 'PLAY_GUESS_MODAL_FAILED'),
+                            flags: [MessageFlags.Ephemeral],
+                        }).catch(replyError => {
+                            log.warning(`Could not report Hangman guess form error for game ${state.id}: ${replyError}`);
+                        });
+                    }
+                    continue;
+                }
+
+                const submitted = await button.awaitModalSubmit({
+                    time: 60_000,
+                    filter: candidate => candidate.customId === modalId && candidate.user.id === button.user.id,
+                }).catch(() => null);
+                if (!submitted) continue;
+
+                const rawGuess = submitted.fields.getTextInputValue('letter').trim();
+                const letters = Array.from(rawGuess);
+                if (letters.length === 1 && isLetter(letters[0])) {
+                    const guess = letterKey(letters[0]);
+                    if (state.guessedLetters.has(guess)) {
+                        await submitted.reply({content: lang.translate(this.parentName, 'PLAY_REPEAT_GUESS'), flags: [MessageFlags.Ephemeral]});
+                        continue;
+                    }
+
+                    await submitted.deferUpdate();
+                    state.guessedLetters.add(guess);
+                    actingPlayer.guesses++;
+                    if (Array.from(state.word.word).some(letter => isLetter(letter) && letterKey(letter) === guess)) {
+                        if (this.isSolved(state)) {
+                            state.winnerId = actingPlayer.user.id;
+                            state.endReason = 'won';
+                        }
+                    } else {
+                        state.wrongLetters.add(guess);
+                        state.wrongGuessCount++;
+                        actingPlayer.wrongGuesses++;
+                        if (state.wrongGuessCount >= MAX_WRONG_GUESSES) state.endReason = 'lost';
+                    }
+                } else {
+                    const guessedWord = wordKey(rawGuess);
+                    if (!guessedWord) {
+                        await submitted.reply({content: lang.translate(this.parentName, 'PLAY_INVALID_GUESS'), flags: [MessageFlags.Ephemeral]});
+                        continue;
+                    }
+                    if (state.guessedWords.has(guessedWord)) {
+                        await submitted.reply({content: lang.translate(this.parentName, 'PLAY_REPEAT_GUESS'), flags: [MessageFlags.Ephemeral]});
+                        continue;
+                    }
+
+                    await submitted.deferUpdate();
+                    state.guessedWords.add(guessedWord);
+                    actingPlayer.guesses++;
+                    if (guessedWord === wordKey(state.word.word)) {
+                        for (const letter of Array.from(state.word.word).filter(isLetter)) {
+                            state.guessedLetters.add(letterKey(letter));
+                        }
                         state.winnerId = actingPlayer.user.id;
                         state.endReason = 'won';
+                    } else {
+                        state.wrongWords.add(guessedWord);
+                        state.wrongGuessCount++;
+                        actingPlayer.wrongGuesses++;
+                        if (state.wrongGuessCount >= MAX_WRONG_GUESSES) state.endReason = 'lost';
                     }
-                } else {
-                    state.wrongLetters.add(guess);
-                    state.wrongGuessCount++;
-                    actingPlayer.wrongGuesses++;
-                    if (state.wrongGuessCount >= MAX_WRONG_GUESSES) state.endReason = 'lost';
-                }
-            } else {
-                const guessedWord = wordKey(rawGuess);
-                if (!guessedWord) {
-                    await submitted.reply({content: lang.translate(this.parentName, 'PLAY_INVALID_GUESS'), flags: [MessageFlags.Ephemeral]});
-                    continue;
-                }
-                if (state.guessedWords.has(guessedWord)) {
-                    await submitted.reply({content: lang.translate(this.parentName, 'PLAY_REPEAT_GUESS'), flags: [MessageFlags.Ephemeral]});
-                    continue;
                 }
 
-                await submitted.deferUpdate();
-                state.guessedWords.add(guessedWord);
-                actingPlayer.guesses++;
-                if (guessedWord === wordKey(state.word.word)) {
-                    for (const letter of Array.from(state.word.word).filter(isLetter)) {
-                        state.guessedLetters.add(letterKey(letter));
-                    }
-                    state.winnerId = actingPlayer.user.id;
-                    state.endReason = 'won';
-                } else {
-                    state.wrongWords.add(guessedWord);
-                    state.wrongGuessCount++;
-                    actingPlayer.wrongGuesses++;
-                    if (state.wrongGuessCount >= MAX_WRONG_GUESSES) state.endReason = 'lost';
+                if (!state.endReason) this.advanceTurn(state);
+                if (!await safeEditMessage(message, {embeds: [this.renderEmbed(state)], components: this.buildButtons(state)}, 'Hangman game')) {
+                    if (!state.endReason) state.endReason = 'timeout';
+                    break;
                 }
             }
 
-            if (!state.endReason) this.advanceTurn(state);
-            if (!await safeEditMessage(message, {embeds: [this.renderEmbed(state)], components: this.buildButtons(state)}, 'Hangman game')) {
-                if (!state.endReason) state.endReason = 'timeout';
-                break;
-            }
+            unregisterHangmanGame(gameId);
+            const results = state.players.map(player => ({
+                userId: player.user.id,
+                username: player.user.username,
+                totalGuessed: player.guesses,
+                points: state.endReason === 'won' && state.winnerId === player.user.id
+                    ? this.calculatePoints(state, player).total
+                    : 0,
+            }));
+            const saved = await new model_hangman_words().recordResults(serverId, word.id, results);
+            if (!saved) log.warning(`Could not save the result of hangman game ${state.id}.`);
+
+            await safeEditMessage(message, {
+                embeds: [this.renderEmbed(state, !saved)],
+                components: [],
+                allowedMentions: {parse: []},
+            }, 'Hangman game');
+            return true;
+        } finally {
+            unregisterHangmanGame(gameId);
         }
-
-        const results = state.players.map(player => ({
-            userId: player.user.id,
-            username: player.user.username,
-            totalGuessed: player.guesses,
-            points: state.endReason === 'won' && state.winnerId === player.user.id
-                ? this.calculatePoints(state, player).total
-                : 0,
-        }));
-        const saved = await new model_hangman_words().recordResults(serverId, word.id, results);
-        if (!saved) log.warning(`Could not save the result of hangman game ${state.id}.`);
-
-        await safeEditMessage(message, {
-            embeds: [this.renderEmbed(state, !saved)],
-            components: [],
-            allowedMentions: {parse: []},
-        }, 'Hangman game');
-        return true;
     }
 
     private async inviteOpponent(interaction: ChatInputCommandInteraction, opponent: User, difficulty: number, gameId: string): Promise<boolean>

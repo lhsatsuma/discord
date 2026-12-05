@@ -222,7 +222,7 @@ export default class InteractionCreate
                     return async (options: Parameters<ChatInputCommandInteraction['editReply']>[0]) => {
                         hasResponded = true;
                         try {
-                            return response ? await response.edit(options) : await target.editReply(options);
+                            return await target.editReply(options);
                         } catch (error) {
                             if (!isUnknownMessage(error)) throw error;
                             log.debug(`Deferred response for interaction ${target.id} was deleted before it could be updated.`);

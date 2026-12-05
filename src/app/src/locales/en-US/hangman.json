@@ -34,6 +34,8 @@
   "PLAY_HINT_LIMIT": "All available hints have been revealed.",
   "PLAY_NOT_YOUR_TURN": "It is {0}'s turn.",
   "PLAY_GUESS_MODAL_TITLE": "Guess a letter",
+  "PLAY_GUESS_MODAL_FAILED": "The guess form could not be opened. Please try the button again.",
+  "PLAY_GAME_EXPIRED": "This Hangman game is no longer active. Start a new game with `/hangman play`.",
   "PLAY_GUESS_INPUT_LABEL": "Enter one letter or the whole word",
   "PLAY_GUESS_INPUT_PLACEHOLDER": "Letter or word",
   "PLAY_INVALID_GUESS": "Enter a letter or a word.",
