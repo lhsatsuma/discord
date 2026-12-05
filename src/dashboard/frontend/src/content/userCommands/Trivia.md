@@ -22,7 +22,7 @@ SOFTWARE.
 
 | Command | What it does |
 |---|---|
-| `/trivia help` | Show enabled categories, daily limit, difficulty levels, timer, and scoring rules. |
+| `/trivia help` | Show enabled categories, difficulty levels, timer, and scoring rules. |
 | `/trivia play` | Answer a random question at the difficulty you choose. |
 | `/ranking` | Show the server's top 10 members by points across all games, plus your position and points when you are outside the top 10. |
 
@@ -37,11 +37,11 @@ SOFTWARE.
 ### Results
 
 - After an answer, everyone in the channel can see whether it was correct, the correct answer, and its explanation.
-- A timed-out question counts toward the daily limit, awards no points, and shows the correct answer privately to the player.
+- A timed-out question awards no points and shows the correct answer privately to the player.
 
 ### Server settings
 
 - Trivia points contribute to the server-wide `/ranking`.
-- An administrator chooses enabled categories and a daily limit of 1 to 20 questions per player in the dashboard.
+- An administrator chooses enabled categories in the dashboard.
 - Questions are selected randomly from enabled categories and may repeat.
 - If a difficulty has no questions in the enabled categories, the bot lists the available difficulties.

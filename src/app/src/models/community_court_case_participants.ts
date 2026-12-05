@@ -66,6 +66,25 @@ export default class model_community_court_case_participants extends model_base
         return result.rows as CourtParticipant[];
     }
 
+    async listForCases(caseIds: string[]): Promise<Map<string, CourtParticipant[]>>
+    {
+        if (!caseIds.length) return new Map();
+        this.bind(caseIds);
+        const result = await this.select(
+            'case_id, user_id, role',
+            [],
+            'case_id = ANY($1::uuid[])',
+            'case_id, role'
+        );
+        const participants = new Map<string, CourtParticipant[]>();
+        for (const row of result.rows as Array<{case_id: string; user_id: string; role: CourtParticipantRole}>) {
+            const caseParticipants = participants.get(row.case_id) ?? [];
+            caseParticipants.push({user_id: row.user_id, role: row.role});
+            participants.set(row.case_id, caseParticipants);
+        }
+        return participants;
+    }
+
     async hasParticipant(caseId: string, userId: string): Promise<boolean>
     {
         this.bind(caseId);

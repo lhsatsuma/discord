@@ -70,4 +70,20 @@ export default class model_trivia_alternatives extends model_base
         );
         return result.rows[0] as triviaAlternativeRecord | undefined ?? null;
     }
+
+    async getForProgress(progressId: string, server: string, userId: string, answerId: string): Promise<{progress_id: string; answer_id: string; correct_answer: boolean} | null>
+    {
+        const result = await this.select(
+            'trivia_members.id AS progress_id, trivia_alternatives.id AS answer_id, trivia_alternatives.correct_answer',
+            [{type: 'INNER JOIN', table: 'trivia_members', on: ['trivia_members.question = trivia_alternatives.question']}],
+            `trivia_members.id = ${this.bind(progressId)}
+             AND trivia_members.server = ${this.bind(server)}
+             AND trivia_members.user_id = ${this.bind(userId)}
+             AND trivia_members.answer IS NULL AND trivia_members.answered = false
+             AND trivia_alternatives.id = ${this.bind(answerId)}`,
+            '',
+            1
+        );
+        return result.rows[0] as {progress_id: string; answer_id: string; correct_answer: boolean} | undefined ?? null;
+    }
 }

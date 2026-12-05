@@ -80,20 +80,19 @@ export default class model_server_config extends model_base
     table = 'server_config';
     fields = serverConfigFields;
 
-    async listByServer(serverId: string): Promise<Map<string, serverConfigRecord> | false>
+    async listByServer(serverId: string, configCodes?: readonly string[]): Promise<serverConfigRecord[] | false>
     {
         try {
-            const result = await this.query(
-                `SELECT server_id, config_code, type, value, long_value
-                 FROM ${this.table}
-                 WHERE server_id = $1`,
-                [serverId]
+            const where = configCodes?.length
+                ? `server_id = ${this.bind(serverId)} AND config_code = ANY(${this.bind([...configCodes])}::text[])`
+                : `server_id = ${this.bind(serverId)}`;
+            const result = await this.select(
+                'server_id, config_code, type, value, long_value',
+                [],
+                where,
+                'config_code'
             );
-            const configs = new Map<string, serverConfigRecord>();
-            for (const row of result.rows as serverConfigRecord[]) {
-                configs.set(row.config_code, row);
-            }
-            return configs;
+            return result.rows as serverConfigRecord[];
         } catch (error) {
             log.warning(`Error loading server configuration records for server ${serverId}: ${error}`);
             return false;

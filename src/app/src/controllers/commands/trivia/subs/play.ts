@@ -107,18 +107,10 @@ export default class trivia_play extends appSubCommandBase
             locale: settings.locale,
             difficulty,
             categoryIds: categories.map(category => category.id),
-            dailyLimit: settings.trivia_questions_per_day,
         });
         if (round === false) {
             await interaction.reply({
                 content: lang.translate('globals', 'DB_ERROR'),
-                flags: [MessageFlags.Ephemeral]
-            });
-            return true;
-        }
-        if (round.status === 'daily_limit') {
-            await interaction.reply({
-                content: lang.translate(this.parentName, 'PLAY_DAILY_LIMIT', [settings.trivia_questions_per_day]),
                 flags: [MessageFlags.Ephemeral]
             });
             return true;
@@ -268,6 +260,10 @@ export default class trivia_play extends appSubCommandBase
             .setAuthor({name: interaction.user.username, iconURL: interaction.user.displayAvatarURL()})
             .setDescription(lang.translate(this.parentName, correct ? 'PLAY_CORRECT_DESCRIPTION' : 'PLAY_WRONG_DESCRIPTION'))
             .addFields({
+                name: lang.translate(this.parentName, 'PLAY_QUESTION_TITLE'),
+                value: question.question.slice(0, 1024),
+                inline: false,
+            }, {
                 name: lang.translate(this.parentName, 'PLAY_TOTAL_POINTS'),
                 value: String(saved.points),
                 inline: true,
@@ -305,6 +301,10 @@ export default class trivia_play extends appSubCommandBase
                         ? lang.translate(this.parentName, 'PUBLIC_CORRECT_DESCRIPTION', [playCommand])
                         : lang.translate(this.parentName, 'PUBLIC_WRONG_DESCRIPTION', [playCommand]))
                     .addFields({
+                        name: lang.translate(this.parentName, 'PLAY_QUESTION_TITLE'),
+                        value: question.question.slice(0, 1024),
+                        inline: false,
+                    }, {
                         name: lang.translate(this.parentName, 'PLAY_CORRECT_ANSWER'),
                         value: correctAnswer,
                         inline: false,

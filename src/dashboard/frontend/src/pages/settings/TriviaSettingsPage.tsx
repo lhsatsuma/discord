@@ -63,20 +63,15 @@ export function TriviaSettingsPage({ server, config, categories, loading, saving
     }
   }
 
-  return <ServerSettingsLayout server={server} title="Trivia" description="Choose which categories the bot can use and how many questions to post each day." error={error} loading={loading} onBack={onBack} onDismissError={onDismissError}>
+  return <ServerSettingsLayout server={server} title="Trivia" description="Choose which categories the bot can use." error={error} loading={loading} onBack={onBack} onDismissError={onDismissError}>
     <section className="settings-card">
       <div className="card-heading">
         <span className="card-icon violet"><Icon name="spark"/></span>
-        <div><h2>Daily trivia</h2><p>These settings apply to the server’s current language: {localeLabel}.</p></div>
+        <div><h2>Trivia</h2><p>These settings apply to the server’s current language: {localeLabel}.</p></div>
       </div>
       <div className="card-fields">
-        <label className="field trivia-count-field">
-          <span>Questions per day</span>
-          <input type="number" min="1" max="20" value={config.trivia_questions_per_day} onChange={event => onConfigChange('trivia_questions_per_day', Number(event.target.value))}/>
-          <small>Choose between 1 and 20 questions each day.</small>
-        </label>
         <div className="trivia-categories-heading">
-          <div><b>Enabled categories</b><small>Select at least one category for daily trivia.</small></div>
+          <div><b>Enabled categories</b><small>Select at least one category for Trivia.</small></div>
           <span>{config.trivia_categories.filter(id => localeCategories.some(category => category.id === id)).length} selected</span>
         </div>
         {localeCategories.length > 0 ? <div className="trivia-category-grid">

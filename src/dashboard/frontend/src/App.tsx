@@ -59,7 +59,7 @@ const settingsFieldsByPage: Partial<Record<SettingGroup, (keyof Config)[]>> = {
   voice: ['send_voice_update'],
   welcome: ['welcome_message_active', 'welcome_channel_id', 'welcome_message'],
   locale: ['locale', 'trivia_categories'],
-  trivia: ['trivia_categories', 'trivia_questions_per_day'],
+  trivia: ['trivia_categories'],
   twitch: ['twitch_broadcasters', 'twitch_channel_id', 'twitch_notification_message', 'twitch_mention_role_id'],
   court: ['court_channel_id', 'court_vote_hours'],
 }

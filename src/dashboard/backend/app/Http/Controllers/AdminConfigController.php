@@ -56,8 +56,6 @@ class AdminConfigController extends Controller
 
     private const DEFAULT_AUTOBAN_MUTE_DAYS = 7;
 
-    private const DEFAULT_TRIVIA_QUESTIONS_PER_DAY = 3;
-
     private const DEFAULT_LOCALE = 'en-US';
 
     private const SUPPORTED_LOCALES = ['en-US', 'pt-BR'];
@@ -97,7 +95,7 @@ class AdminConfigController extends Controller
                 'reddit_odd_memes', 'subreddits_memes',
                 'autoban_del_period', 'autoban_punishment', 'autoban_mute_days',
                 'send_voice_update', 'welcome_message_active', 'welcome_channel_id', 'welcome_message',
-                'locale', 'trivia_categories', 'trivia_questions_per_day',
+                'locale', 'trivia_categories',
                 'twitch_broadcasters', 'twitch_channel_id',
                 'twitch_broadcaster_channels',
                 'twitch_notification_message', 'twitch_mention_role_id',
@@ -149,7 +147,6 @@ class AdminConfigController extends Controller
                     'welcome_channel_id' => $configValue('welcome_channel_id'),
                     'welcome_message' => $configValue('welcome_message') ?? '',
                     'trivia_categories' => array_values(array_filter($triviaCategoryIds, 'is_string')),
-                    'trivia_questions_per_day' => (int) ($configValue('trivia_questions_per_day') ?? self::DEFAULT_TRIVIA_QUESTIONS_PER_DAY),
                     'admin_channels' => AdminChannel::channelIdsForServer($serverId),
                     'forbidden_channels' => ForbiddenChannel::channelIdsForServer($serverId),
                     'birthday_channels' => BirthdayChannel::channelIdsForServer($serverId),
@@ -210,7 +207,6 @@ class AdminConfigController extends Controller
                 'welcome_message' => ['sometimes', 'nullable', 'string', 'max:'.self::MAX_WELCOME_MESSAGE],
                 'trivia_categories' => ['sometimes', 'array', 'min:1', 'max:100'],
                 'trivia_categories.*' => ['required', 'string', 'uuid', 'distinct'],
-                'trivia_questions_per_day' => ['sometimes', 'integer', 'between:1,20'],
                 'twitch_broadcasters' => ['sometimes', 'array', 'max:100'],
                 'twitch_broadcasters.*' => ['required', 'string', 'regex:~^(?:https?://)?(?:www\\.)?twitch\\.tv/[A-Za-z0-9_]{1,25}/?$~i', 'distinct'],
                 'twitch_channel_id' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
@@ -257,13 +253,6 @@ class AdminConfigController extends Controller
                 } catch (Throwable $error) {
                     throw ValidationException::withMessages(['twitch_broadcasters' => $error->getMessage()]);
                 }
-            }
-
-            $botId = (string) config('services.discord.bot_id');
-            if ($botId === '' || $botId === '0') {
-                Log::error('Discord bot ID is required for server settings cache invalidation.');
-
-                return response()->json(['message' => 'Server settings cache is not configured.'], 503);
             }
 
             $welcomeFields = ['welcome_message_active', 'welcome_channel_id', 'welcome_message'];
@@ -357,9 +346,6 @@ class AdminConfigController extends Controller
             if (array_key_exists('trivia_categories', $data)) {
                 $configValues['trivia_categories'] = ['text', json_encode(array_values($data['trivia_categories']), JSON_THROW_ON_ERROR)];
             }
-            if (array_key_exists('trivia_questions_per_day', $data)) {
-                $configValues['trivia_questions_per_day'] = ['integer', (string) $data['trivia_questions_per_day']];
-            }
             if (array_key_exists('twitch_broadcasters', $data)) {
                 $configValues['twitch_broadcasters'] = ['text', json_encode($broadcasterIds ?? [], JSON_THROW_ON_ERROR)];
                 $configValues['twitch_broadcaster_channels'] = ['text', json_encode($broadcasterChannels ?? [], JSON_THROW_ON_ERROR)];
@@ -422,7 +408,7 @@ class AdminConfigController extends Controller
                 }
             }
 
-            $key = 'discord-bot:server-settings:v6:'.$botId.':'.$serverId;
+            $key = 'dbike-bot-srv-cfg:'.$serverId;
             Redis::connection('bot_cache')->del($key);
             if (array_key_exists('locale', $data)) {
                 Redis::connection('bot_cache')->publish('discord-bot:server-locale-updated', $serverId);

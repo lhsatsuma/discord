@@ -81,11 +81,6 @@ export default class trivia_help extends appSubCommandBase
             .setDescription(lang.translate(this.parentName, 'HELP_DESCRIPTION'))
             .addFields(
                 {
-                    name: lang.translate(this.parentName, 'HELP_DAILY_LIMIT_TITLE'),
-                    value: lang.translate(this.parentName, 'HELP_DAILY_LIMIT_VALUE', [settings.trivia_questions_per_day]),
-                    inline: true
-                },
-                {
                     name: lang.translate(this.parentName, 'HELP_TIMER_TITLE'),
                     value: lang.translate(this.parentName, 'HELP_TIMER_VALUE'),
                     inline: true

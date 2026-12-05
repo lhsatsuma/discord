@@ -82,8 +82,18 @@ export default class model_channels_forbidden extends model_base
             return false;
         }
 
-        const settings = await new model_servers().getServerSettings(serverId);
-        return settings === false ? false : settings.forbidden_channels;
+        try {
+            const result = await this.select(
+                'channel_id',
+                [],
+                `server = ${this.bind(serverId)}`,
+                'channel_id'
+            );
+            return result.rows.map((row: {channel_id: string}) => row.channel_id);
+        } catch (error) {
+            log.warning(`Could not list forbidden channels for server ${serverId}: ${error}`);
+            return false;
+        }
     }
 
     async invalidateCache(serverId: string): Promise<void>
