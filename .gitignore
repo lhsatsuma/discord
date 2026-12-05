@@ -86,3 +86,4 @@ package-lock.json
 !src/dashboard/frontend/package-lock.json
 .idea/
 old/
+dev_scripts/
