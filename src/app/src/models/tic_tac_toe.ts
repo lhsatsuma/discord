@@ -91,26 +91,26 @@ export default class model_tic_tac_toe extends model_base
     async updateGame(gameId: string, board: ticTacToeMark[], status: ticTacToeStatus, winnerId: string | null, usernames: Record<string, string> = {}): Promise<boolean>
     {
         try {
-            const selected = await this.select(
-                'server, user_id, against, level, status',
-                [],
-                `id = ${this.bind(gameId)}`,
-                '',
-                1
-            );
-            if (!selected.rows.length) return false;
-            const game = selected.rows[0] as {server: string; user_id: string; against: string; level: ticTacToeDifficulty | null; status: ticTacToeStatus};
-            if (game.status !== 'playing') return true;
-
             const saved = await this.save(
                 {id: gameId, played_spots: JSON.stringify(board), status, win: winnerId},
                 {where: {sql: "status = $1", values: ['playing']}}
             );
             if (!saved) {
                 const latest = await this.select('status', [], `id = ${this.bind(gameId)}`, '', 1);
-                return latest.rows[0]?.status !== 'playing';
+                const latestStatus = latest.rows[0] as {status: ticTacToeStatus} | undefined;
+                return latestStatus ? latestStatus.status !== 'playing' : false;
             }
             if (status !== 'won' || !winnerId) return true;
+
+            const selected = await this.select(
+                'server, user_id, against, level',
+                [],
+                `id = ${this.bind(gameId)}`,
+                '',
+                1
+            );
+            const game = selected.rows[0] as {server: string; user_id: string; against: string; level: ticTacToeDifficulty | null} | undefined;
+            if (!game) return false;
 
             const isMemberGame = game.level === null;
             if (!isMemberGame && winnerId !== game.user_id) return true;

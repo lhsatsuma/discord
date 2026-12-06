@@ -116,23 +116,61 @@ export default class model_game_rankings extends model_base
     async getRanking(server: string, userId: string, limit = 10): Promise<{top: gameRankingRecord[]; current: gameRankingRecord & {position: number}} | false>
     {
         try {
-            const scores = await this.select(
-                'user_id, points',
+            const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 10;
+            const topScores = safeLimit
+                ? await this.select(
+                    'user_id, points',
+                    [],
+                    `server = ${this.bind(server)}`,
+                    'points DESC, user_id ASC',
+                    safeLimit
+                )
+                : {rows: []};
+            const currentScoreResult = await this.select(
+                'points',
                 [],
-                `server = ${this.bind(server)}`,
-                'points DESC, user_id ASC'
+                `server = ${this.bind(server)} AND user_id = ${this.bind(userId)}`,
+                '',
+                1
             );
-            const rows = (scores.rows as Array<{user_id: string; points: string | number}>).map(row => ({
+            const currentScore = currentScoreResult.rows[0] as {points: string | number} | undefined;
+            const currentPoints = currentScore ? Number(currentScore.points) : 0;
+            const topRows = (topScores.rows as Array<{user_id: string; points: string | number}>).map(row => ({
                 user_id: row.user_id,
                 points: Number(row.points),
             }));
-            if (!rows.some(row => row.user_id === userId)) rows.push({user_id: userId, points: 0});
+            let currentPosition = topRows.findIndex(row => row.user_id === userId) + 1;
+            if (!currentPosition) {
+                const preceding = await this.select(
+                    'COUNT(*)::int AS preceding',
+                    [],
+                    `server = ${this.bind(server)}
+                     AND (points > ${this.bind(currentPoints)}
+                          OR (points = ${this.bind(currentPoints)} AND user_id < ${this.bind(userId)}))`
+                );
+                currentPosition = Number(preceding.rows[0]?.preceding ?? 0) + 1;
+            }
+
+            const rows = [...topRows];
+            const currentIndex = rows.findIndex(row => row.user_id === userId);
+            if (currentIndex < 0 && currentPosition <= safeLimit) {
+                rows.push({user_id: userId, points: currentPoints});
+            }
             rows.sort((left, right) => right.points - left.points || left.user_id.localeCompare(right.user_id));
-            const usernames = await new model_server_members().getUsernamesByIds(server, rows.map(row => row.user_id));
-            const rankedRows = rows.map((row, index) => ({...row, username: usernames[row.user_id] ?? row.user_id, position: index + 1}));
+            const usernames = await new model_server_members().getUsernamesByIds(
+                server,
+                [...new Set([...rows.map(row => row.user_id), userId])]
+            );
+            const rankedRows = rows.map(row => ({...row, username: usernames[row.user_id] ?? row.user_id}));
+            const current = {
+                user_id: userId,
+                points: currentPoints,
+                username: usernames[userId] ?? userId,
+                position: currentPosition,
+            };
             return {
-                top: rankedRows.slice(0, limit).map(({position: _position, ...row}) => row),
-                current: rankedRows.find(row => row.user_id === userId)!,
+                top: rankedRows.slice(0, safeLimit),
+                current,
             };
         } catch (error) {
             log.warning(`Could not load game ranking for server ${server}: ${error}`);

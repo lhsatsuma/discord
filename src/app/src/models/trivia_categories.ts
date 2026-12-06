@@ -37,23 +37,21 @@ export default class model_trivia_categories extends model_base
     async listForServer(locale: string, categoryIds: string[]): Promise<triviaCategoryRecord[] | false>
     {
         try {
-            const result = categoryIds.length
-                ? await this.query(
-                    `SELECT categories.id, categories.short_description, categories.description
-                     FROM ${this.table} AS categories
-                     WHERE categories.locale = $1 AND categories.approved = true AND categories.id = ANY($2::uuid[])
-                       AND EXISTS (SELECT 1 FROM trivia_questions AS questions WHERE questions.category = categories.id AND questions.approved = true)
-                     ORDER BY categories.description`,
-                    [locale, categoryIds]
-                )
-                : await this.query(
-                    `SELECT categories.id, categories.short_description, categories.description
-                     FROM ${this.table} AS categories
-                     WHERE categories.locale = $1 AND categories.approved = true
-                       AND EXISTS (SELECT 1 FROM trivia_questions AS questions WHERE questions.category = categories.id AND questions.approved = true)
-                     ORDER BY categories.description`,
-                    [locale]
-                );
+            let where = `locale = ${this.bind(locale)} AND approved = true
+                         AND EXISTS (
+                             SELECT 1
+                             FROM trivia_questions AS questions
+                             WHERE questions.category = ${this.table}.id AND questions.approved = true
+                         )`;
+            if (categoryIds.length) {
+                where += ` AND id = ANY(${this.bind(categoryIds)}::uuid[])`;
+            }
+            const result = await this.select(
+                'id, short_description, description',
+                [],
+                where,
+                'description'
+            );
 
             return result.rows as triviaCategoryRecord[];
         } catch (error) {

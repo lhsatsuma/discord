@@ -23,13 +23,11 @@
 import {MessageFlags, SlashCommandSubcommandBuilder, type ChatInputCommandInteraction} from 'discord.js';
 import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 import lang from '#includes/lang.ts';
-import model_servers from '#models/server.ts';
-import modelCourt from '#models/community_court.ts';
-import {publishCaseNotice} from '#commands/court/courtHelpers.ts';
+import modal_court_open from '#modals/court/open.ts';
 
 export default class court_open extends appSubCommandBase
 {
-    deferEphemeral = true;
+    deferBeforeExecute = false;
     parentName = 'court';
     name = 'open';
     cooldown = 10;
@@ -39,49 +37,26 @@ export default class court_open extends appSubCommandBase
         this.builded = new SlashCommandSubcommandBuilder()
             .setName(lang.translate(this.parentName, 'SUBCMD_OPEN_NAME'))
             .setDescription(lang.translate(this.parentName, 'SUBCMD_OPEN_DESCRIPTION'))
-            .addUserOption(option => option.setName('member').setDescription(lang.translate(this.parentName, 'SUBCMD_OPEN_OPTION_MEMBER')).setRequired(true))
-            .addStringOption(option => option.setName('accusation').setDescription(lang.translate(this.parentName, 'SUBCMD_OPEN_OPTION_ACCUSATION')).setRequired(true).setMaxLength(1000));
+            .addUserOption(option => option
+                .setName('accused')
+                .setDescription(lang.translate(this.parentName, 'SUBCMD_OPEN_OPTION_ACCUSED'))
+                .setRequired(true));
         return this;
     }
 
     async execute(interaction: ChatInputCommandInteraction)
     {
         const serverId = interaction.guildId;
-        const accused = interaction.options.getUser('member', true);
-        const accusation = interaction.options.getString('accusation', true).trim();
-        if (!serverId || accused.bot || accused.id === interaction.user.id) {
+        const accusedUser = interaction.options.getUser('accused', true);
+        if (!serverId || !interaction.options.getMember('accused') || accusedUser.bot || accusedUser.id === interaction.user.id) {
             await interaction.reply({content: lang.translate(this.parentName, 'OPEN_INVALID_MEMBER'), flags: [MessageFlags.Ephemeral]});
             return true;
         }
 
-        const settings = await new model_servers().getServerSettings(serverId);
-        if (settings === false) {
-            await interaction.reply({content: lang.translate('globals', 'DB_ERROR'), flags: [MessageFlags.Ephemeral]});
-            return true;
-        }
-        if (!settings.court_channel_id) {
-            await interaction.reply({content: lang.translate(this.parentName, 'OPEN_CHANNEL_UNSET'), flags: [MessageFlags.Ephemeral]});
-            return true;
-        }
-
-        const model = new modelCourt();
-        const courtCase = await model.open(serverId, interaction.user.id, interaction.user.username, accused.id, accused.username, accusation);
-
-        try {
-            const published = interaction.guild
-                ? await publishCaseNotice(interaction.guild, courtCase, settings.court_channel_id, model)
-                : false;
-            if (!published) {
-                await model.cancel(courtCase.id, 'cancelled');
-                await interaction.reply({content: lang.translate(this.parentName, 'OPEN_PUBLICATION_FAILED', [courtCase.case_number]), flags: [MessageFlags.Ephemeral]});
-                return true;
-            }
-        } catch (error) {
-            await model.cancel(courtCase.id, 'cancelled');
-            throw error;
-        }
-
-        await interaction.reply({content: lang.translate(this.parentName, 'OPEN_SUCCESS', [courtCase.case_number]), flags: [MessageFlags.Ephemeral]});
+        const modal = await new modal_court_open(this.main).init();
+        if (!modal.builded) throw new Error('Court open modal was not built.');
+        modal.builded.setCustomId(`${modal.commandName}:${accusedUser.id}`);
+        await interaction.showModal(modal.builded);
         return true;
     }
 }

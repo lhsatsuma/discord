@@ -1,41 +1,41 @@
 {
-  "name": "dbike-bot",
-  "version": "4.5.1",
-  "license": "MIT",
-  "description": "A Discord bot for Discord community.",
-  "author": "BigBangDBIKE (Luis Satsuma)",
-  "main": "src/run.ts",
-  "type": "module",
-  "scripts": {
-    "build": "tsc --noEmit",
-    "test": "node --test test/model-inserts.test.ts",
-    "app": "node --env-file=.env --trace-deprecation src/run.ts",
-    "scheduler": "node --env-file=.env --trace-deprecation src/runScheduler.ts"
-  },
-  "imports": {
-    "#commands/*": "./src/controllers/commands/*",
-    "#modals/*": "./src/controllers/modals/*",
-    "#events/*": "./src/controllers/events/*",
-    "#includes/*": "./src/includes/*",
-    "#models/*": "./src/models/*",
-    "#controllers/*": "./src/controllers/*",
-    "#interfaces/*": "./src/interfaces/*",
-    "#src/*": "./src/*"
-  },
-  "dependencies": {
-    "discord.js": "^14.27",
-    "imgur": "^2.3.0",
-    "node-cron": "^4.6",
-    "pagination.djs": "^4.0.18",
-    "pg": "^8.23.0",
-    "pidusage": "^4.1.0",
-    "reddit": "^1.2.1",
-    "redis": "^6.3.1",
-    "uuid": "^14.0.3"
-  },
-  "devDependencies": {
-    "@types/node": "^22.0.0",
-    "@types/pg": "^8.15.0",
-    "typescript": "^5.9.0"
-  }
+    "name": "dbike-bot",
+    "version": "4.6.0",
+    "license": "MIT",
+    "description": "A Discord bot for Discord community.",
+    "author": "BigBangDBIKE (Luis Satsuma)",
+    "main": "src/run.ts",
+    "type": "module",
+    "scripts": {
+        "build": "tsc --noEmit",
+        "test": "node --test test/model-inserts.test.ts",
+        "app": "node --env-file=.env --trace-deprecation src/run.ts",
+        "scheduler": "node --env-file=.env --trace-deprecation src/runScheduler.ts"
+    },
+    "imports": {
+        "#commands/*": "./src/controllers/commands/*",
+        "#modals/*": "./src/controllers/modals/*",
+        "#events/*": "./src/controllers/events/*",
+        "#includes/*": "./src/includes/*",
+        "#models/*": "./src/models/*",
+        "#controllers/*": "./src/controllers/*",
+        "#interfaces/*": "./src/interfaces/*",
+        "#src/*": "./src/*"
+    },
+    "dependencies": {
+        "discord.js": "^14.27",
+        "imgur": "^2.3.0",
+        "node-cron": "^4.6",
+        "pagination.djs": "^4.0.18",
+        "pg": "^8.23.0",
+        "pidusage": "^4.1.0",
+        "reddit": "^1.2.1",
+        "redis": "^6.3.1",
+        "uuid": "^14.0.3"
+    },
+    "devDependencies": {
+        "@types/node": "^22.0.0",
+        "@types/pg": "^8.15.0",
+        "typescript": "^5.9.0"
+    }
 }

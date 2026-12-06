@@ -108,8 +108,18 @@ export default class model_birthday_channels extends model_base
             return false;
         }
 
-        const settings = await new model_servers().getServerSettings(fields.server);
-        return settings === false ? false : settings.birthday_channels;
+        try {
+            const result = await this.select(
+                'channel_id',
+                [],
+                `server = ${this.bind(fields.server)}`,
+                'channel_id'
+            );
+            return result.rows.map((row: {channel_id: string}) => row.channel_id);
+        } catch (error) {
+            log.warning(`Could not list birthday channels for server ${fields.server}: ${error}`);
+            return false;
+        }
     }
 
     async invalidateCache(serverId: string): Promise<void>

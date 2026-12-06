@@ -86,10 +86,18 @@ export default class model_community_court extends model_base
         return this.select('*', [], where, orderBy, limit);
     }
 
-    async open(server: string, accuserId: string, accuserName: string, accusedId: string, accusedName: string, accusation: string): Promise<CourtCase>
+    async open(
+        server: string,
+        accuserId: string,
+        accuserName: string,
+        accusedId: string,
+        accusedName: string,
+        accusation: string,
+        evidenceItems: CourtEvidenceInput[] = []
+    ): Promise<CourtCase>
     {
         let caseId: string | null = null;
-        let participantsCreated = false;
+        let setupComplete = false;
         try {
             if (!await new model_server_members().upsertMember(server, accuserId, accuserName)) {
                 throw new Error('Could not save court accuser as a server member.');
@@ -103,6 +111,7 @@ export default class model_community_court extends model_base
                 id,
                 server,
                 accusation: accusation.trim(),
+                status: 'awaiting_defense',
                 created_by: accuserId,
             }, {forceInsert: true});
             if (!inserted) throw new Error('Could not create court case.');
@@ -112,16 +121,21 @@ export default class model_community_court extends model_base
                 const participant = await participants.add(server, userId, id, role);
                 if (!participant) throw new Error('Could not save court case participant.');
             }
-            participantsCreated = true;
-
+            const evidences = new model_community_court_evidences();
+            for (const item of evidenceItems) {
+                if (!await evidences.add(server, accuserId, id, item)) {
+                    throw new Error('Could not save court evidence.');
+                }
+            }
             const created = await this.getById(id);
             if (!created) throw new Error('Could not load the new court case.');
+            setupComplete = true;
             return created;
         } catch (error) {
-            if (caseId && !participantsCreated) {
+            if (caseId && !setupComplete) {
                 await this.save(
                     {id: caseId, status: 'cancelled', closure_note: 'Case setup could not be completed.', closed_at: new Date()},
-                    {where: {sql: "status = 'awaiting_accusation'", values: []}}
+                    {where: {sql: "status IN ('awaiting_accusation', 'awaiting_defense')", values: []}}
                 );
             }
             throw error;
@@ -131,13 +145,13 @@ export default class model_community_court extends model_base
     async get(server: string, caseNumber: number): Promise<CourtCase | null>
     {
         const result = await this.selectCases('server = $1 AND case_number = $2', [server, caseNumber], '', 1);
-        return result.rows[0] ? this.parseCase(result.rows[0]) : null;
+        return result.rows[0] ? (await this.parseCases(result.rows))[0] : null;
     }
 
     async getById(id: string): Promise<CourtCase | null>
     {
         const result = await this.selectCases('id = $1', [id], '', 1);
-        return result.rows[0] ? this.parseCase(result.rows[0]) : null;
+        return result.rows[0] ? (await this.parseCases(result.rows))[0] : null;
     }
 
     async saveMessage(id: string, channelId: string, messageId: string): Promise<void>
@@ -209,7 +223,7 @@ export default class model_community_court extends model_base
                 status: 'voting',
                 voting_ends_at: new Date(Date.now() + voteHours * 60 * 60 * 1000),
             },
-            {where: {sql: "status = 'awaiting_defense' AND defense IS NULL AND accusation_arguments IS NOT NULL", values: []}}
+            {where: {sql: "status = 'awaiting_defense' AND defense IS NULL", values: []}}
         );
         return updated ? this.getById(caseId) : null;
     }
@@ -323,7 +337,7 @@ export default class model_community_court extends model_base
             'voting_ends_at',
             100
         );
-        return Promise.all(result.rows.map((row: Record<string, unknown>) => this.parseCase(row)));
+        return this.parseCases(result.rows);
     }
 
     async finishVoting(caseId: string, verdict: string): Promise<boolean>
@@ -348,23 +362,28 @@ export default class model_community_court extends model_base
             'closed_at DESC NULLS LAST',
             10
         );
-        return Promise.all(result.rows.map((row: Record<string, unknown>) => this.parseCase(row)));
+        return this.parseCases(result.rows);
     }
 
-    private async parseCase(row: Record<string, any>): Promise<CourtCase>
+    private async parseCases(rows: Array<Record<string, any>>): Promise<CourtCase[]>
     {
-        const [participants, evidence] = await Promise.all([
-            new model_community_court_case_participants().listForCase(row.id),
-            new model_community_court_evidences().listForCase(row.id),
+        if (!rows.length) return [];
+        const caseIds = rows.map(row => String(row.id));
+        const [participantsByCase, evidenceByCase] = await Promise.all([
+            new model_community_court_case_participants().listForCases(caseIds),
+            new model_community_court_evidences().listForCases(caseIds),
         ]);
-        const accuser = participants.find(participant => participant.role === 'accuser');
-        const accused = participants.find(participant => participant.role === 'accused');
-        return {
-            ...row,
-            case_number: Number(row.case_number),
-            accuser_id: accuser?.user_id ?? '',
-            accused_id: accused?.user_id ?? '',
-            evidence,
-        } as CourtCase;
+        return rows.map(row => {
+            const participants = participantsByCase.get(String(row.id)) ?? [];
+            const accuser = participants.find(participant => participant.role === 'accuser');
+            const accused = participants.find(participant => participant.role === 'accused');
+            return {
+                ...row,
+                case_number: Number(row.case_number),
+                accuser_id: accuser?.user_id ?? '',
+                accused_id: accused?.user_id ?? '',
+                evidence: evidenceByCase.get(String(row.id)) ?? [],
+            } as CourtCase;
+        });
     }
 }

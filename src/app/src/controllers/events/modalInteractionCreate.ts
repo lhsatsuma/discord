@@ -72,7 +72,8 @@ export default class InteractionCreate
             return;
         }
 
-        const modalClass = this.main.modals.get(interaction.customId);
+        const modalKey = interaction.customId.split(':', 1)[0];
+        const modalClass = this.main.modals.get(interaction.customId) ?? this.main.modals.get(modalKey);
         if (!modalClass) {
             log.warning(lang.translate('system', 'MODAL_NOT_FOUND', [interaction.customId]));
             await interaction.reply({
@@ -107,10 +108,14 @@ export default class InteractionCreate
         } catch (error) {
             log.warning('Error executing command: '+error);
             if (!interaction.replied) {
-                await interaction.reply({
+                const response = {
                     content: lang.translate('system', 'MODAL_EXECUTE_FAILED'),
-                    flags: [MessageFlags.Ephemeral]
-                });
+                };
+                if (interaction.deferred) {
+                    await interaction.editReply(response);
+                } else {
+                    await interaction.reply({...response, flags: [MessageFlags.Ephemeral]});
+                }
             }
         }
     }

@@ -24,6 +24,7 @@ import { ErrorAlert } from '../components/ErrorAlert'
 import { Icon } from '../components/Icon'
 import { PageHeading } from '../components/PageHeading'
 import { api } from '../lib/api'
+import { SuperadminLogsPanel } from './SuperadminLogsPanel'
 
 type ProcessStatus = {
   name: 'app' | 'scheduler'
@@ -40,6 +41,7 @@ type ProcessStatus = {
 
 type StatusResponse = { checked_at: string; processes: { app: ProcessStatus; scheduler: ProcessStatus } }
 type Props = { token: string }
+type ProcessName = 'app' | 'scheduler'
 
 function duration(totalSeconds: number | null | undefined) {
   if (totalSeconds == null) return 'Unavailable'
@@ -50,7 +52,8 @@ function duration(totalSeconds: number | null | undefined) {
   return [days ? `${days}d` : '', hours ? `${hours}h` : '', minutes ? `${minutes}m` : '', `${seconds}s`].filter(Boolean).join(' ')
 }
 
-export function SuperadminStatusPage({ token }: Props) {
+export function SuperadminPage({ token }: Props) {
+  const [selectedProcess, setSelectedProcess] = useState<ProcessName>('app')
   const [status, setStatus] = useState<StatusResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -68,27 +71,42 @@ export function SuperadminStatusPage({ token }: Props) {
   }, [token])
 
   useEffect(() => { refresh() }, [refresh])
+  const selectedStatus = status?.processes[selectedProcess]
 
   return <>
-    <PageHeading eyebrow="SYSTEM SUPERADMIN" title={<>Process status<span className="heading-period">.</span></>} description="Review the bot application and scheduler processes." action={<button type="button" className="back-button" onClick={refresh}><Icon name="spark" size={16}/> Refresh</button>}/>
+    <PageHeading eyebrow="SYSTEM SUPERADMIN" title={<>Process status & logs<span className="heading-period">.</span></>} description="Review bot process health and follow live application or scheduler logs."/>
     <ErrorAlert message={error} className="page-alert"/>
+    <div className="logs-process-select superadmin-process-tabs" role="tablist" aria-label="Bot processes">
+      {(['app', 'scheduler'] as const).map(name => <button
+        type="button"
+        role="tab"
+        aria-selected={selectedProcess === name}
+        className={selectedProcess === name ? 'selected' : ''}
+        key={name}
+        onClick={() => setSelectedProcess(name)}
+      >{name === 'app' ? 'Application' : 'Scheduler'}</button>)}
+    </div>
     {loading && !status ? <div className="loading-state"><span className="spinner"/> Loading process status…</div> : <>
-      <div className="section-topline"><span className="section-title">Bot processes</span><span className="section-hint">{status?.checked_at ? `Checked ${new Date(status.checked_at).toLocaleTimeString()}` : ''}</span></div>
-      <div className="superadmin-status-grid">{(['app', 'scheduler'] as const).map(name => {
-        const process = status?.processes[name]
-        return <section className="settings-card process-card" key={name}>
-          <div className="process-card-heading"><div><small>DBIKE BOT</small><h2>{name === 'app' ? 'Application' : 'Scheduler'}</h2></div><span className={`process-state ${process?.state || 'unknown'}`}><i/>{process?.state || 'unknown'}</span></div>
-          {process ? <div className="process-details">
-            <div><span>Uptime</span><b>{process.state === 'online' ? duration(process.uptime_seconds) : 'Offline'}</b></div>
-            <div><span>Process ID</span><b>{process.pid ?? 'Unavailable'}</b></div>
-            <div><span>Last heartbeat</span><b>{process.last_heartbeat_at ? new Date(process.last_heartbeat_at).toLocaleTimeString() : 'Unavailable'}</b></div>
-            <div><span>Platform</span><b>{process.platform || 'Unavailable'}</b></div>
-            <div><span>Node.js</span><b>{process.node_version || 'Unavailable'}</b></div>
-            <div><span>discord.js</span><b>{process.discord_js_version || 'Unavailable'}</b></div>
-            <div><span>Bot version</span><b>{process.app_version || 'Unavailable'}</b></div>
+      <section className="settings-card process-card">
+          <div className="process-card-heading">
+            <div><small>DBIKE BOT</small><h2>{selectedProcess === 'app' ? 'Application' : 'Scheduler'}</h2></div>
+            <div className="process-card-status-actions">
+              <span className={`process-state ${selectedStatus?.state || 'unknown'}`}><i/>{selectedStatus?.state || 'unknown'}</span>
+              <button type="button" className="back-button" onClick={refresh}><Icon name="spark" size={16}/> Refresh Status</button>
+            </div>
+          </div>
+          {selectedStatus ? <div className="process-details process-details--four">
+            <div><span>Bot Version</span><b>{selectedStatus.app_version || 'Unavailable'}</b></div>
+            <div><span>Uptime</span><b>{selectedStatus.state === 'online' ? duration(selectedStatus.uptime_seconds) : 'Offline'}</b></div>
+            <div><span>Last heartbeat</span><b>{selectedStatus.last_heartbeat_at ? new Date(selectedStatus.last_heartbeat_at).toLocaleTimeString() : 'Unavailable'}</b></div>
+            <div><span>Process ID</span><b>{selectedStatus.pid ?? 'Unavailable'}</b></div>
           </div> : <p className="process-empty">Process metadata is not available. Start the bot process to create its PID file.</p>}
-        </section>
-      })}</div>
+          {status?.checked_at && <div className="process-status-checked">Checked {new Date(status.checked_at).toLocaleTimeString()}</div>}
+      </section>
     </>}
+    <section className="superadmin-logs-section">
+      <div className="section-topline"><span className="section-title">Bot logs</span></div>
+      <SuperadminLogsPanel token={token} process={selectedProcess}/>
+    </section>
   </>
 }

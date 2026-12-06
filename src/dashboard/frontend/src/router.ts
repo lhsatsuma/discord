@@ -35,8 +35,7 @@ export const routePaths = {
   gameCategories: '/dashboard/games/categories',
   triviaQuestions: '/dashboard/trivia/library/questions',
   hangmanContent: '/dashboard/games/hangman',
-  superadminStatus: '/dashboard/superadmin/status',
-  superadminLogs: '/dashboard/superadmin/logs',
+  superadmin: '/dashboard/superadmin',
   superadminTriviaReview: '/dashboard/superadmin/trivia/review',
   server: (serverId: string) => `/dashboard/servers/${encodeURIComponent(serverId)}`,
   serverSettings: (serverId: string, group: SettingGroup) => `/dashboard/servers/${encodeURIComponent(serverId)}/${group}`,
@@ -55,8 +54,9 @@ const staticRoutes: Record<string, Page> = {
   [routePaths.gameCategories]: 'game-categories',
   [routePaths.triviaQuestions]: 'trivia-questions',
   [routePaths.hangmanContent]: 'hangman-content',
-  [routePaths.superadminStatus]: 'superadmin-status',
-  [routePaths.superadminLogs]: 'superadmin-logs',
+  [routePaths.superadmin]: 'superadmin',
+  '/dashboard/superadmin/status': 'superadmin',
+  '/dashboard/superadmin/logs': 'superadmin',
   [routePaths.superadminTriviaReview]: 'superadmin-trivia',
 }
 
@@ -97,7 +97,7 @@ export function resolveRoute(pathname: string): DashboardRoute {
     serverId: serverRoute?.[1] || '',
     isServerRoute: serverRoute !== null,
     isPublicDocument: page === 'landing' || page === 'privacy-policy' || page === 'terms-of-service' || page === 'user-guide' || page === 'command-guide' || page === 'administrator-guide',
-    isSuperadminRoute: page === 'superadmin-status' || page === 'superadmin-logs' || page === 'superadmin-trivia',
+    isSuperadminRoute: page === 'superadmin' || page === 'superadmin-trivia',
   }
 }
 

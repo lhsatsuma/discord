@@ -67,7 +67,7 @@ export default class model_base
 		return fields;
 	}
 
-    async query(SQL: string, params: any[])
+    private async query(SQL: string, params: any[])
     {
 		this.resetBind();
 	    const result = await database_pg.query(SQL, params, this.transactionId);
@@ -182,7 +182,7 @@ export default class model_base
 			: await this.insertRecord(values);
 	}
 
-	async select(fields: string = '*', inner_join: any[] = [], where: string = '', order_by: string = '', limit: number = 0, group_by: string = ''): Promise<any>
+	async select(fields: string = '*', inner_join: any[] = [], where: string = '', order_by: string = '', limit: number = 0, group_by: string = '', returning: string = ''): Promise<any>
     {
 		try{
 			let SQL = "SELECT "+fields+" FROM "+this.table;
@@ -199,16 +199,20 @@ export default class model_base
 				SQL += " WHERE " + where;
 			}
 
-			if (order_by) {
-				SQL += " ORDER BY " + order_by;
-			}
-
 			if (group_by) {
 				SQL += " GROUP BY " + group_by;
 			}
 
+			if (order_by) {
+				SQL += " ORDER BY " + order_by;
+			}
+
 			if (limit) {
 				SQL += " LIMIT " + limit;
+			}
+
+			if(returning){
+				SQL += " RETURNING " + returning;
 			}
 
 			return await this.query(SQL, this.bindParams);

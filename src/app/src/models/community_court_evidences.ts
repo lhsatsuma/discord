@@ -66,6 +66,26 @@ export default class model_community_court_evidences extends model_base
         return result.rows as CourtEvidence[];
     }
 
+    async listForCases(caseIds: string[]): Promise<Map<string, CourtEvidence[]>>
+    {
+        if (!caseIds.length) return new Map();
+        this.bind(caseIds);
+        const result = await this.select(
+            'case_id, kind, content, user_id AS added_by, created_at AS added_at',
+            [],
+            'case_id = ANY($1::uuid[])',
+            'case_id, created_at, id'
+        );
+        const evidenceByCase = new Map<string, CourtEvidence[]>();
+        for (const row of result.rows as Array<{case_id: string} & CourtEvidence>) {
+            const evidence = evidenceByCase.get(row.case_id) ?? [];
+            const {case_id, ...item} = row;
+            evidence.push(item);
+            evidenceByCase.set(case_id, evidence);
+        }
+        return evidenceByCase;
+    }
+
     async countForCase(caseId: string): Promise<{text_link_count: number; image_count: number}>
     {
         this.bind(caseId);
