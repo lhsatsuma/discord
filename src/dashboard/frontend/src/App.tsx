@@ -32,8 +32,7 @@ import { LandingPage } from './pages/LandingPage'
 import { MarkdownPage } from './pages/MarkdownPage'
 import { UserGuidePage } from './pages/UserGuidePage'
 import { ServerOverviewPage } from './pages/ServerOverviewPage'
-import { SuperadminLogsPage } from './pages/SuperadminLogsPage'
-import { SuperadminStatusPage } from './pages/SuperadminStatusPage'
+import { SuperadminPage } from './pages/SuperadminPage'
 import { SuperadminTriviaPage } from './pages/SuperadminTriviaPage'
 import { GameCategoriesPage } from './pages/GameCategoriesPage'
 import { TriviaQuestionsPage } from './pages/TriviaQuestionsPage'
@@ -468,8 +467,7 @@ function App() {
     onTriviaLibrary={() => navigate(routePaths.triviaQuestions)}
     onGameCategories={() => navigate(routePaths.gameCategories)}
     onHangman={() => navigate(routePaths.hangmanContent)}
-    onSuperadminStatus={() => navigate(routePaths.superadminStatus)}
-    onSuperadminLogs={() => navigate(routePaths.superadminLogs)}
+    onSuperadminDashboard={() => navigate(routePaths.superadmin)}
     onSuperadminTrivia={() => navigate(routePaths.superadminTriviaReview)}
   >
     {!isVerifyingSession && <>
@@ -503,8 +501,7 @@ function App() {
     {page === 'trivia' && <TriviaSettingsPage {...settingsProps} categories={triviaCategories} onResetAnswers={resetTriviaAnswers}/>}
     {page === 'twitch' && <TwitchSettingsPage {...settingsProps} channels={channels} roles={roles} roleOptionsError={roleOptionsError}/>}
     {page === 'court' && <CommunityCourtSettingsPage {...settingsProps} channels={channels}/>}
-    {page === 'superadmin-status' && (user?.is_superadmin ? <SuperadminStatusPage token={token}/> : <div className="loading-state"><span className="spinner"/> Verifying superadmin access…</div>)}
-    {page === 'superadmin-logs' && (user?.is_superadmin ? <SuperadminLogsPage token={token}/> : <div className="loading-state"><span className="spinner"/> Verifying superadmin access…</div>)}
+    {page === 'superadmin' && (user?.is_superadmin ? <SuperadminPage token={token}/> : <div className="loading-state"><span className="spinner"/> Verifying superadmin access…</div>)}
     {page === 'superadmin-trivia' && (user?.is_superadmin ? <SuperadminTriviaPage token={token}/> : <div className="loading-state"><span className="spinner"/> Verifying superadmin access…</div>)}
     </>}
     {isVerifyingSession && (sessionCheckError

@@ -23,12 +23,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { ErrorAlert } from '../components/ErrorAlert'
 import { Icon } from '../components/Icon'
-import { PageHeading } from '../components/PageHeading'
 import { api } from '../lib/api'
 
 type ProcessName = 'app' | 'scheduler'
 type LogsResponse = { process: ProcessName; date: string | null; lines: string[]; offset: number | null; available: boolean }
-type Props = { token: string }
+type Props = { token: string; process: ProcessName }
 const LOG_REFRESH_INTERVAL_MS = 2_000
 const MAX_LOG_LINES = 1_000
 
@@ -45,16 +44,17 @@ function getLogLineClasses(lines: string[]): string[] {
   })
 }
 
-export function SuperadminLogsPage({ token }: Props) {
-  const [process, setProcess] = useState<ProcessName>('app')
-  const [logs, setLogs] = useState<LogsResponse | null>(null)
+export function SuperadminLogsPanel({ token, process }: Props) {
+  const [logsByProcess, setLogsByProcess] = useState<Partial<Record<ProcessName, LogsResponse>>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
-  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
+  const [lastUpdatedByProcess, setLastUpdatedByProcess] = useState<Partial<Record<ProcessName, Date>>>({})
   const logOutputRef = useRef<HTMLPreElement | null>(null)
   const shouldStickToBottom = useRef(true)
-  const logCursor = useRef<{process: ProcessName; date: string; offset: number} | null>(null)
+  const logCursors = useRef<Partial<Record<ProcessName, {date: string; offset: number}>>>({})
+  const logs = logsByProcess[process] ?? null
+  const lastUpdated = lastUpdatedByProcess[process] ?? null
 
   useEffect(() => {
     let active = true
@@ -68,27 +68,31 @@ export function SuperadminLogsPage({ token }: Props) {
         setError('')
       }
       try {
-        const cursor = logCursor.current
-        const query = cursor?.process === process
+        const cursor = logCursors.current[process]
+        const query = cursor
           ? `?${new URLSearchParams({date: cursor.date, offset: String(cursor.offset)})}`
           : ''
         const result = await api<LogsResponse>(`/superadmin/logs/${process}${query}`, token)
         if (!active) return
-        setLogs(current => {
-          if (!current || current.process !== result.process) return result
+        setLogsByProcess(currentLogs => {
+          const current = currentLogs[result.process]
+          if (!current) return {...currentLogs, [result.process]: result}
           return {
-            ...result,
-            date: result.date ?? current.date,
-            offset: result.offset ?? current.offset,
-            available: result.available || current.available,
-            lines: [...current.lines, ...result.lines].slice(-MAX_LOG_LINES),
+            ...currentLogs,
+            [result.process]: {
+              ...result,
+              date: result.date ?? current.date,
+              offset: result.offset ?? current.offset,
+              available: result.available || current.available,
+              lines: [...current.lines, ...result.lines].slice(-MAX_LOG_LINES),
+            },
           }
         })
         if (result.available && result.date && result.offset !== null) {
-          logCursor.current = {process: result.process, date: result.date, offset: result.offset}
+          logCursors.current[result.process] = {date: result.date, offset: result.offset}
         }
         setError('')
-        setLastUpdated(new Date())
+        setLastUpdatedByProcess(current => ({...current, [result.process]: new Date()}))
         requestAnimationFrame(() => {
           const output = logOutputRef.current
           if (output && shouldStickToBottom.current) output.scrollTop = output.scrollHeight
@@ -120,17 +124,14 @@ export function SuperadminLogsPage({ token }: Props) {
 
   const logLineClasses = logs ? getLogLineClasses(logs.lines) : []
 
-  return <>
-    <PageHeading eyebrow="SYSTEM SUPERADMIN" title={<>Bot logs<span className="heading-period">.</span></>} description="Starts with the latest 60 lines and keeps new output visible while you watch." action={<button type="button" className="back-button" onClick={refresh}><Icon name="spark" size={16}/> Refresh</button>}/>
+  return <section className="superadmin-logs-panel">
     <ErrorAlert message={error} className="page-alert"/>
     <div className="logs-toolbar">
-      <div className="logs-process-select" role="tablist" aria-label="Bot process logs">
-        {(['app', 'scheduler'] as const).map(name => <button type="button" role="tab" aria-selected={process === name} className={process === name ? 'selected' : ''} key={name} onClick={() => setProcess(name)}>{name === 'app' ? 'Application' : 'Scheduler'}</button>)}
-      </div>
+      <button type="button" className="back-button" onClick={refresh}><Icon name="spark" size={16}/> Refresh logs</button>
       <span>{logs?.date ? `Log date ${logs.date}` : ''} · Live refresh every 2 seconds{lastUpdated ? ` · Updated ${lastUpdated.toLocaleTimeString()}` : ''}</span>
     </div>
     {loading && !logs ? <div className="loading-state"><span className="spinner"/> Loading logs…</div> : logs?.available
       ? <pre ref={logOutputRef} onScroll={updateScrollPin} className="bot-log-output">{logs.lines.map((line, index) => <span className={`bot-log-line ${logLineClasses[index]}`} key={`${index}-${line}`}>{line}</span>)}</pre>
       : <div className="empty-state logs-empty"><span className="empty-icon"><Icon name="spark" size={24}/></span><h3>No log file available</h3><p>Start the bot process or check the configured bot log directory.</p></div>}
-  </>
+  </section>
 }

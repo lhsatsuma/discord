@@ -118,7 +118,7 @@ class SuperadminController extends Controller
                 ) {
                     [$lines, $offset] = $this->linesAfter($candidate, $requestedOffset);
                 } else {
-                    $tail = $this->tailLines($candidate, 60);
+                    $tail = $this->tailLines($candidate, 100);
                     $lines = $tail['lines'];
                     $offset = $tail['offset'];
                 }

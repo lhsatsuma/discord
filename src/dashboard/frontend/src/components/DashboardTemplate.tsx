@@ -34,13 +34,12 @@ type Props = {
   onTriviaLibrary: () => void
   onGameCategories: () => void
   onHangman: () => void
-  onSuperadminStatus: () => void
-  onSuperadminLogs: () => void
+  onSuperadminDashboard: () => void
   onSuperadminTrivia: () => void
   showHeader?: boolean
 }
 
-export function DashboardTemplate({ user, active, children, onHome, onUserGuide, onLogout, onTriviaLibrary, onGameCategories, onHangman, onSuperadminStatus, onSuperadminLogs, onSuperadminTrivia, showHeader = true }: Props) {
+export function DashboardTemplate({ user, active, children, onHome, onUserGuide, onLogout, onTriviaLibrary, onGameCategories, onHangman, onSuperadminDashboard, onSuperadminTrivia, showHeader = true }: Props) {
   const [gamesMenuOpen, setGamesMenuOpen] = useState(false)
   const [superadminMenuOpen, setSuperadminMenuOpen] = useState(false)
   const superadminMenuRef = useRef<HTMLDivElement>(null)
@@ -94,8 +93,7 @@ export function DashboardTemplate({ user, active, children, onHome, onUserGuide,
             <Icon name="shield" size={17}/> Superadmin <span className="menu-caret"/>
           </button>
           {superadminMenuOpen && <div className="superadmin-dropdown" role="menu">
-            <button type="button" role="menuitem" className={active === 'superadmin-status' ? 'selected' : ''} onClick={() => { setSuperadminMenuOpen(false); onSuperadminStatus() }}>Process status</button>
-            <button type="button" role="menuitem" className={active === 'superadmin-logs' ? 'selected' : ''} onClick={() => { setSuperadminMenuOpen(false); onSuperadminLogs() }}>Bot logs</button>
+            <button type="button" role="menuitem" className={active === 'superadmin' ? 'selected' : ''} onClick={() => { setSuperadminMenuOpen(false); onSuperadminDashboard() }}>Process Status &amp; Logs</button>
             <button type="button" role="menuitem" className={active === 'superadmin-trivia' ? 'selected' : ''} onClick={() => { setSuperadminMenuOpen(false); onSuperadminTrivia() }}>Games Review</button>
           </div>}
         </div>}
