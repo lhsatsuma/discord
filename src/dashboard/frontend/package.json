@@ -1,7 +1,7 @@
 {
   "name": "GuildDesk",
   "private": true,
-  "version": "2.6.0-beta3",
+  "version": "2.6.0-b-3",
   "license": "MIT",
   "type": "module",
   "scripts": {
