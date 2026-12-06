@@ -170,7 +170,7 @@ export default class entryPoint extends Client
             try {
                 if(config.DISCORD_BOT_HEARTBEAT > 0 && this.super_admin_channel){
                     
-                    log.info('Sending heartbeat message for '+global.entryMode);
+                    log.debug('Sending heartbeat message for '+global.entryMode);
                     //Reset heartbeat to a new message.
                     if(this.msgHeartbeat){
                         if(new Date().toLocaleDateString(config.DISCORD_BOT_LOCALE) !== this.msgHeartbeat.date){
@@ -190,7 +190,7 @@ export default class entryPoint extends Client
                     if(this.msgHeartbeat){
                         try{
                             await this.msgHeartbeat.message.edit({ embeds: [exampleEmbed] });
-                            log.info('Edited heartbeat message sent for '+global.entryMode+' with ID: '+this.msgHeartbeat.message.id);
+                            log.debug('Edited heartbeat message sent for '+global.entryMode+' with ID: '+this.msgHeartbeat.message.id);
                             return true;
                         }catch(e){
                             log.err('Error updating heartbeat: ' + e);
