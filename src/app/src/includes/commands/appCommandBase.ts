@@ -82,7 +82,10 @@ export default class appCommandBase implements appCommandInterface
 
             for (const subcommandDirectory of subcommandDirectories){
                 const subcommandName = subcommandDirectory.name;
-                if (!fs.existsSync(subcommandName)) continue;
+                const subcommandPath = `${basePath}${subcommandName}/${subcommandName}.ts`;
+                if (!fs.existsSync(subcommandPath)) {
+                    throw new Error(`Subcommand ${subcommandName} does not have its required module: ${subcommandPath}`);
+                }
                 const importFile = `#commands/${this.constructor.name}/subs/${subcommandName}/${subcommandName}.ts`;
                 const subCommand = await import(importFile);
                 const subCommandClass = new subCommand.default(this.main).init();
