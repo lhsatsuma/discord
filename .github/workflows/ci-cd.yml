@@ -18,7 +18,7 @@ jobs:
     name: Bot build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6.0.3
       - uses: actions/setup-node@v4
         with:
           node-version: 26.13.0
@@ -35,7 +35,7 @@ jobs:
     name: Dashboard frontend
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6.0.3
       - uses: actions/setup-node@v4
         with:
           node-version: 26.13.0
@@ -61,7 +61,7 @@ jobs:
       run:
         working-directory: src/dashboard/backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6.0.3
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
