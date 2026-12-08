@@ -27,6 +27,7 @@ namespace App\Http\Controllers;
 use App\Models\GameCategory;
 use App\Models\HangmanHint;
 use App\Models\HangmanWord;
+use App\Services\DashboardGuilds;
 use App\Services\DashboardSuperadmin;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -108,9 +109,13 @@ class HangmanContentController extends Controller
         }
     }
 
-    public function storeWord(Request $request, DashboardSuperadmin $dashboardSuperadmin): JsonResponse
+    public function storeWord(
+        Request $request,
+        DashboardSuperadmin $dashboardSuperadmin,
+        DashboardGuilds $dashboardGuilds
+    ): JsonResponse
     {
-        if (! $this->canSubmitSharedContent($request, $dashboardSuperadmin)) {
+        if (! $this->canSubmitSharedContent($request, $dashboardSuperadmin, $dashboardGuilds)) {
             return response()->json(['message' => 'Join or manage a configured server before submitting shared game content.'], 403);
         }
 
@@ -120,9 +125,13 @@ class HangmanContentController extends Controller
         return $this->submitWordBatch([$word], $userId, $dashboardSuperadmin->isUser($userId));
     }
 
-    public function importWords(Request $request, DashboardSuperadmin $dashboardSuperadmin): JsonResponse
+    public function importWords(
+        Request $request,
+        DashboardSuperadmin $dashboardSuperadmin,
+        DashboardGuilds $dashboardGuilds
+    ): JsonResponse
     {
-        if (! $this->canSubmitSharedContent($request, $dashboardSuperadmin)) {
+        if (! $this->canSubmitSharedContent($request, $dashboardSuperadmin, $dashboardGuilds)) {
             return response()->json(['message' => 'Join or manage a configured server before submitting shared game content.'], 403);
         }
 
@@ -152,12 +161,29 @@ class HangmanContentController extends Controller
     }
 
     /** @return array<string, list<string>> */
-    private function canSubmitSharedContent(Request $request, DashboardSuperadmin $dashboardSuperadmin): bool
+    private function canSubmitSharedContent(
+        Request $request,
+        DashboardSuperadmin $dashboardSuperadmin,
+        DashboardGuilds $dashboardGuilds
+    ): bool
     {
         $session = $request->attributes->get('dashboard.session', []);
         $userId = (string) ($session['identity']['id'] ?? '');
 
-        return $dashboardSuperadmin->isUser($userId) || ! empty($session['guilds']);
+        if ($dashboardSuperadmin->isUser($userId)) {
+            return true;
+        }
+
+        try {
+            $guilds = $dashboardGuilds->configuredForUser(
+                $userId,
+                (string) ($session['access_token'] ?? '')
+            );
+
+            return $guilds !== [];
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /** @param list<array{category: string, difficulty: string, word: string, hints: list<string>}> $words */

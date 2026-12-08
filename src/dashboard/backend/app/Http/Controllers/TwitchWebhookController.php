@@ -36,6 +36,8 @@ use RuntimeException;
 
 class TwitchWebhookController extends Controller
 {
+    private const MAX_TIMESTAMP_AGE_SECONDS = 600;
+
     public function handle(Request $request, TwitchEventSub $twitchEventSub): Response|JsonResponse
     {
         $rawBody = $request->getContent();
@@ -61,6 +63,12 @@ class TwitchWebhookController extends Controller
             Log::warning('Rejected Twitch EventSub request with invalid signature.', ['message_id' => $messageId]);
 
             return response()->json(['message' => 'Invalid EventSub signature.'], 403);
+        }
+
+        if (! $this->timestampIsFresh($timestamp)) {
+            Log::warning('Rejected stale or malformed Twitch EventSub timestamp.', ['message_id' => $messageId]);
+
+            return response()->json(['message' => 'Invalid EventSub timestamp.'], 403);
         }
 
         try {
@@ -129,7 +137,7 @@ class TwitchWebhookController extends Controller
 
                 return response()->noContent();
             }
-            $redis->expire($dedupeKey, 180);
+            $redis->expire($dedupeKey, self::MAX_TIMESTAMP_AGE_SECONDS);
             $targets = [];
             $configs = ServerConfig::query()->where('config_code', 'twitch_broadcasters')->get();
             foreach ($configs as $config) {
@@ -186,5 +194,20 @@ class TwitchWebhookController extends Controller
 
             return response()->json(['message' => 'Event delivery is temporarily unavailable.'], 503);
         }
+    }
+
+    private function timestampIsFresh(string $timestamp): bool
+    {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/', $timestamp)) {
+            return false;
+        }
+
+        try {
+            $deliveryTime = new \DateTimeImmutable($timestamp);
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return abs(now()->getTimestamp() - $deliveryTime->getTimestamp()) <= self::MAX_TIMESTAMP_AGE_SECONDS;
     }
 }
