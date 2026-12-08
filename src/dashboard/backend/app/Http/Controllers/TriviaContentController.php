@@ -189,9 +189,9 @@ class TriviaContentController extends Controller
         }
     }
 
-    public function storeLibraryCategory(Request $request, DashboardSuperadmin $dashboardSuperadmin): JsonResponse
+    public function storeLibraryCategory(Request $request, DashboardSuperadmin $dashboardSuperadmin, DashboardGuilds $dashboardGuilds): JsonResponse
     {
-        if (! $this->canSubmitGlobalLibrary($request, $dashboardSuperadmin)) {
+        if (! $this->canSubmitGlobalLibrary($request, $dashboardSuperadmin, $dashboardGuilds)) {
             return response()->json(['message' => 'Join or manage a configured server before submitting shared trivia content.'], 403);
         }
 
@@ -250,9 +250,9 @@ class TriviaContentController extends Controller
         }
     }
 
-    public function storeLibraryQuestion(Request $request, DashboardSuperadmin $dashboardSuperadmin): JsonResponse
+    public function storeLibraryQuestion(Request $request, DashboardSuperadmin $dashboardSuperadmin, DashboardGuilds $dashboardGuilds): JsonResponse
     {
-        if (! $this->canSubmitGlobalLibrary($request, $dashboardSuperadmin)) {
+        if (! $this->canSubmitGlobalLibrary($request, $dashboardSuperadmin, $dashboardGuilds)) {
             return response()->json(['message' => 'Join or manage a configured server before submitting shared trivia content.'], 403);
         }
 
@@ -262,9 +262,9 @@ class TriviaContentController extends Controller
         return $this->submitQuestionBatch($request, null, [$question], $dashboardSuperadmin->isUser($userId));
     }
 
-    public function importLibraryQuestions(Request $request, DashboardSuperadmin $dashboardSuperadmin): JsonResponse
+    public function importLibraryQuestions(Request $request, DashboardSuperadmin $dashboardSuperadmin, DashboardGuilds $dashboardGuilds): JsonResponse
     {
-        if (! $this->canSubmitGlobalLibrary($request, $dashboardSuperadmin)) {
+        if (! $this->canSubmitGlobalLibrary($request, $dashboardSuperadmin, $dashboardGuilds)) {
             return response()->json(['message' => 'Join or manage a configured server before submitting shared trivia content.'], 403);
         }
 
@@ -375,12 +375,29 @@ class TriviaContentController extends Controller
     }
 
     /** @return array<string, list<string>> */
-    private function canSubmitGlobalLibrary(Request $request, DashboardSuperadmin $dashboardSuperadmin): bool
+    private function canSubmitGlobalLibrary(
+        Request $request,
+        DashboardSuperadmin $dashboardSuperadmin,
+        DashboardGuilds $dashboardGuilds
+    ): bool
     {
         $session = $request->attributes->get('dashboard.session', []);
         $userId = (string) ($session['identity']['id'] ?? '');
 
-        return $dashboardSuperadmin->isUser($userId) || ! empty($session['guilds']);
+        if ($dashboardSuperadmin->isUser($userId)) {
+            return true;
+        }
+
+        try {
+            $guilds = $dashboardGuilds->configuredForUser(
+                $userId,
+                (string) ($session['access_token'] ?? '')
+            );
+
+            return $guilds !== [];
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private function questionRules(): array

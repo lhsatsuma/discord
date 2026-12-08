@@ -109,7 +109,7 @@ class model_memes extends model_base
     async listAll(fields: memeServerFilter): Promise<any>
     {
         try{
-            const res = await this.select('order_id, description', [], `server = ${this.bind(fields.server)}`);
+            const res = await this.select('order_id, description', [], `server = ${this.bind(fields.server)}`, 'order_id ASC');
             return res.rows;
         }catch(e){
             return false;
