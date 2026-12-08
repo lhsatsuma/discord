@@ -7,5 +7,3 @@ Choose a guide:
 - [Admin Guide](Admin-Guide)
 
 For help, join the [official Discord server](https://discord.gg/mwvFcqPUmZ).
-
-# Testing sync WIKI
