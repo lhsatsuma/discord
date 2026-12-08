@@ -25,6 +25,7 @@
 namespace Tests\Feature;
 
 use App\Services\DashboardJwt;
+use App\Services\DashboardGuilds;
 use Tests\TestCase;
 
 class TriviaSubmissionAbuseTest extends TestCase
@@ -34,8 +35,15 @@ class TriviaSubmissionAbuseTest extends TestCase
         $this->mock(DashboardJwt::class, function ($mock): void {
             $mock->shouldReceive('resolve')->once()->with('test-token')->andReturn([
                 'identity' => ['id' => '12345678901234567'],
-                'guilds' => [],
+                'guilds' => [['id' => 'stale-guild']],
+                'access_token' => 'test-access-token',
             ]);
+        });
+        $this->mock(DashboardGuilds::class, function ($mock): void {
+            $mock->shouldReceive('configuredForUser')
+                ->once()
+                ->with('12345678901234567', 'test-access-token')
+                ->andReturn([]);
         });
 
         $this->withToken('test-token')
@@ -43,6 +51,32 @@ class TriviaSubmissionAbuseTest extends TestCase
                 'locale' => 'en-US',
                 'short_description' => 'test',
                 'description' => 'Test category',
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_user_with_revoked_current_guild_cannot_submit_hangman_word(): void
+    {
+        $this->mock(DashboardJwt::class, function ($mock): void {
+            $mock->shouldReceive('resolve')->once()->with('test-token')->andReturn([
+                'identity' => ['id' => '12345678901234567'],
+                'guilds' => [['id' => 'stale-guild']],
+                'access_token' => 'test-access-token',
+            ]);
+        });
+        $this->mock(DashboardGuilds::class, function ($mock): void {
+            $mock->shouldReceive('configuredForUser')
+                ->once()
+                ->with('12345678901234567', 'test-access-token')
+                ->andReturn([]);
+        });
+
+        $this->withToken('test-token')
+            ->postJson('/api/hangman/words', [
+                'category' => '00000000-0000-4000-8000-000000000001',
+                'difficulty' => 'easy',
+                'word' => 'test',
+                'hints' => ['hint'],
             ])
             ->assertForbidden();
     }
