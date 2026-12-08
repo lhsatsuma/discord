@@ -37,6 +37,7 @@ type RedisClient = ReturnType<typeof createRedisClient>;
 type LocalCacheEntry = {value: unknown; expiresAt: number};
 
 const LOCAL_CACHE_TTL_MILLISECONDS = 5000;
+const CONNECTION_CHECK_TIMEOUT_MILLISECONDS = 5000;
 
 class redis_cache
 {
@@ -61,6 +62,26 @@ class redis_cache
         this.unavailable = true;
         this.retryAfter = Date.now() + 5000;
         log.warning(`Redis cache unavailable; using PostgreSQL directly: ${error}`);
+    }
+
+    async checkConnection(): Promise<boolean>
+    {
+        let timeout: NodeJS.Timeout | undefined;
+        try {
+            return await Promise.race([
+                this.getClient().then(client => client?.isReady === true),
+                new Promise<boolean>(resolve => {
+                    timeout = setTimeout(
+                        () => resolve(false),
+                        CONNECTION_CHECK_TIMEOUT_MILLISECONDS
+                    );
+                })
+            ]);
+        } finally {
+            if (timeout) {
+                clearTimeout(timeout);
+            }
+        }
     }
 
     private async getClient(): Promise<RedisClient | undefined>
