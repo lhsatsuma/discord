@@ -354,6 +354,7 @@ export default class hangman_play extends appSubCommandBase
             .setTitle(lang.translate(this.parentName, state.endReason === 'won' ? 'PLAY_WIN_TITLE' : state.endReason === 'lost' ? 'PLAY_LOSS_TITLE' : 'PLAY_TITLE', [difficulty]))
             .setDescription(`${lang.translate(this.parentName, 'PLAY_BOARD', [wordDisplay])}\n\n${isFinal ? this.endDescription(state) : lang.translate(this.parentName, 'PLAY_TURN', [currentPlayer.user.username])}`)
             .addFields(
+                {name: lang.translate(this.parentName, 'PLAY_CATEGORY'), value: state.word.category_name, inline: true},
                 {name: lang.translate(this.parentName, 'PLAY_WRONG_GUESSES'), value: `${state.wrongGuessCount}/${MAX_WRONG_GUESSES}`, inline: true},
                 {name: lang.translate(this.parentName, 'PLAY_WRONG_LETTERS'), value: state.wrongLetters.size ? Array.from(state.wrongLetters).map(letter => letter.toLocaleUpperCase()).sort().join(', ') : lang.translate(this.parentName, 'PLAY_NO_GUESSES'), inline: true},
                 {name: lang.translate(this.parentName, 'PLAY_WRONG_WORDS'), value: state.wrongWords.size ? Array.from(state.wrongWords).map(word => `**${word.toLocaleUpperCase()}**`).join(', ').slice(0, 1024) : lang.translate(this.parentName, 'PLAY_NO_GUESSES'), inline: true},

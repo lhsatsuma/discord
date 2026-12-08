@@ -31,6 +31,7 @@ export interface hangmanWordRecord
     id: string;
     word: string;
     difficulty: number;
+    category_name: string;
     hints: string[];
 }
 
@@ -50,7 +51,7 @@ export default class model_hangman_words extends model_base
     {
         try {
             const result = await this.select(
-                'hangman_words.id, hangman_words.word, hangman_words.difficulty, array_agg(hint.hint ORDER BY hint.position) AS hints',
+                'hangman_words.id, hangman_words.word, hangman_words.difficulty, category.description AS category_name, array_agg(hint.hint ORDER BY hint.position) AS hints',
                 [
                     {type: 'INNER JOIN', table: 'games_categorys AS category', on: ['category.id = hangman_words.category']},
                     {type: 'INNER JOIN', table: 'hangman_hints AS hint', on: ['hint.word = hangman_words.id']},
@@ -60,11 +61,11 @@ export default class model_hangman_words extends model_base
                  AND hangman_words.approved = true`,
                 'random()',
                 1,
-                'hangman_words.id'
+                'hangman_words.id, category.description'
             );
             if (!result.rows.length) return null;
 
-            const row = result.rows[0] as {id: string; word: string; difficulty: number; hints: string[]};
+            const row = result.rows[0] as hangmanWordRecord;
             return {...row, difficulty: Number(row.difficulty), hints: row.hints.slice(0, 4)};
         } catch (error) {
             log.warning(`Could not choose a hangman word for ${locale} difficulty ${difficulty}: ${error}`);
