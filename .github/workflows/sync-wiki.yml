@@ -1,16 +1,18 @@
-name: Sync Wiki
+name: Publish wiki
 on:
   push:
     branches: [main]
-    paths: ['docs/wiki/**']
-
+    paths:
+      - docs/wiki/**
+      - .github/workflows/publish-wiki.yml
+concurrency:
+  group: publish-wiki
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
-  sync:
+  publish-wiki:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.0.3
-      - uses: Andrew-Chen-Wang/github-wiki-action@1bbb4280446f9630e8e21a18012cbacf3b0f992e # v5.0.6
-        with:
-          path: docs/wiki/
+      - uses: actions/checkout@v7
+      - uses: Andrew-Chen-Wang/github-wiki-action@v5
