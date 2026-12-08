@@ -20,6 +20,7 @@
   "PLAY_NOT_PLAYER": "Only the players in this game can use its controls.",
   "PLAY_TITLE": "Hangman — {0}",
   "PLAY_BOARD": "**Word:** `{0}`",
+  "PLAY_CATEGORY": "Category",
   "PLAY_WRONG_GUESSES": "Wrong guesses",
   "PLAY_WRONG_LETTERS": "Wrong letters",
   "PLAY_WRONG_WORDS": "Wrong words",

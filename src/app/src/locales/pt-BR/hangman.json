@@ -20,6 +20,7 @@
   "PLAY_NOT_PLAYER": "Somente os jogadores desta partida podem usar os controles.",
   "PLAY_TITLE": "Jogo da forca — {0}",
   "PLAY_BOARD": "**Palavra:** `{0}`",
+  "PLAY_CATEGORY": "Categoria",
   "PLAY_WRONG_GUESSES": "Tentativas erradas",
   "PLAY_WRONG_LETTERS": "Letras erradas",
   "PLAY_WRONG_WORDS": "Palavras erradas",

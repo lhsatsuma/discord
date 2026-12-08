@@ -66,3 +66,36 @@ When drafting GitHub release notes, compare the requested tag range (for example
 Always verify and list the independent versions from `src/app/package.json`, `src/dashboard/backend/composer.json`, and `src/dashboard/frontend/package.json`. The Git tag and package versions may differ; report a mismatch instead of guessing or changing versions as part of writing notes.
 
 Use concise release language. Organize notes under `[Changed]`, `[Added]`, `[Fixed]`, and `[Removed]` when requested. Include only supported categories, distinguish additions, behavior changes, removals, and fixes, and include deployment steps only when the release requires them. Do not include internal refactors unless they affect users or operators.
+
+Example of release notes:
+```# DBIKE BOT v4.6.0
+
+This release adds Community Court forms and live superadmin logs, and removes the daily Trivia question limit.
+
+## Component versions
+
+- **Bot application:** `4.6.0`
+- **Dashboard backend:** `2.6.0`
+- **Dashboard frontend:** `2.6.0`
+
+## [Changed]
+
+- Community Court case opening and defense now use forms.
+- Trivia answer results now include the question.
+- Superadmin process status and logs are combined in one dashboard view.
+
+## [Added]
+
+- Added live log updates for the bot and scheduler in the superadmin dashboard.
+- Added PostgreSQL indexes for game, Trivia, Community Court, and ranking queries.
+
+## [Fixed]
+
+- Fixed dashboard saves to invalidate the bot’s server settings cache.
+- Fixed game ranking lookups for players outside the top 10.
+
+## [Removed]
+
+- Removed the per-player daily Trivia question limit and its dashboard setting.
+
+**Deployment note:** Apply the new PostgreSQL query indexes migration when deploying.```

@@ -80,12 +80,6 @@ export default class model_community_court extends model_base
     table = 'community_court_cases';
     fields: Record<string, fieldInterface> = courtCaseFields;
 
-    private selectCases(where: string, values: unknown[] = [], orderBy = '', limit = 0)
-    {
-        values.forEach(value => this.bind(value));
-        return this.select('*', [], where, orderBy, limit);
-    }
-
     async open(
         server: string,
         accuserId: string,
@@ -144,13 +138,19 @@ export default class model_community_court extends model_base
 
     async get(server: string, caseNumber: number): Promise<CourtCase | null>
     {
-        const result = await this.selectCases('server = $1 AND case_number = $2', [server, caseNumber], '', 1);
+        const result = await this.select(
+            '*',
+            [],
+            `server = ${this.bind(server)} AND case_number = ${this.bind(caseNumber)}`,
+            '',
+            1
+        );
         return result.rows[0] ? (await this.parseCases(result.rows))[0] : null;
     }
 
     async getById(id: string): Promise<CourtCase | null>
     {
-        const result = await this.selectCases('id = $1', [id], '', 1);
+        const result = await this.select('*', [], `id = ${this.bind(id)}`, '', 1);
         return result.rows[0] ? (await this.parseCases(result.rows))[0] : null;
     }
 
@@ -248,7 +248,7 @@ export default class model_community_court extends model_base
             const activeCase = await this.select(
                 'id',
                 [],
-                `id = $1 AND server = $2 AND status = 'voting' AND voting_ends_at > CURRENT_TIMESTAMP`
+                `id = $1 AND server = $2 AND status = ${this.bind('voting')} AND voting_ends_at > CURRENT_TIMESTAMP`
             );
             if (!activeCase.rowCount) return false;
             const participants = new model_community_court_case_participants();
@@ -306,7 +306,7 @@ export default class model_community_court extends model_base
             const activeCase = await this.select(
                 'id',
                 [],
-                "id = $1 AND status = 'voting'"
+                `id = $1 AND status = ${this.bind('voting')}`
             );
             if (!activeCase.rowCount) return null;
 
@@ -331,9 +331,10 @@ export default class model_community_court extends model_base
 
     async dueCases(): Promise<CourtCase[]>
     {
-        const result = await this.selectCases(
-            "status = 'voting' AND voting_ends_at <= CURRENT_TIMESTAMP",
+        const result = await this.select(
+            '*',
             [],
+            `status = ${this.bind('voting')} AND voting_ends_at <= CURRENT_TIMESTAMP`,
             'voting_ends_at',
             100
         );
@@ -356,9 +357,10 @@ export default class model_community_court extends model_base
 
     async history(server: string): Promise<CourtCase[]>
     {
-        const result = await this.selectCases(
-            "server = $1 AND status IN ('closed', 'cancelled', 'declined')",
-            [server],
+        const result = await this.select(
+            '*',
+            [],
+            `server = ${this.bind(server)} AND status IN ('closed', 'cancelled', 'declined')`,
             'closed_at DESC NULLS LAST',
             10
         );

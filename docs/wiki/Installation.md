@@ -198,14 +198,19 @@ npm ci
 cp .env-example .env
 ```
 
-Fill in `.env` with the Discord bot credentials, PostgreSQL connection, Redis URL, and any optional Reddit/Imgur credentials used by enabled features. Set `DISCORD_BOT_SEND_COMMANDS_API=true` if this installation should publish or update application commands through the Discord API. Keep the bot running as two persistent services under your process manager:
+Fill in `.env` with the Discord bot credentials, PostgreSQL connection, Redis URL, and any optional Reddit/Imgur credentials used by enabled features. Set `DISCORD_BOT_SEND_COMMANDS_API=true` if this installation should publish or update application commands through the Discord API.
+
+Install PM2 globally and start the two configured processes from `src/app/`:
 
 ```sh
-npm run app
-npm run scheduler
+npm install --global pm2
+pm2 start ecosystem.config.cjs
+pm2 status
+pm2 save
+pm2 startup
 ```
 
-Run each command from `src/app/` under a supervisor such as systemd or another process manager, with the correct working directory and environment. These are long-running bot and scheduler processes, not HTTP servers. Review logs and restart policies in your process manager.
+Run the command printed by `pm2 startup` with the required system permissions to enable PM2 at boot. The ecosystem file starts the app and scheduler as separate single-instance processes, loads `.env` from `src/app/`, and restarts a process if it exits. These are long-running processes, not HTTP servers. Use `pm2 logs dbike-bot-app` or `pm2 logs dbike-bot-scheduler` to inspect output. After deploying code or changing `.env`, run `pm2 restart ecosystem.config.cjs --update-env` from `src/app/`.
 
 ## Updates
 
