@@ -210,7 +210,7 @@ pm2 save
 pm2 startup
 ```
 
-Run the command printed by `pm2 startup` with the required system permissions to enable PM2 at boot. The ecosystem file starts the app and scheduler as separate single-instance processes, loads `.env` from `src/app/`, and restarts a process if it exits. These are long-running processes, not HTTP servers. Use `pm2 logs dbike-bot-app` or `pm2 logs dbike-bot-scheduler` to inspect output. After deploying code or changing `.env`, run `pm2 restart ecosystem.config.cjs --update-env` from `src/app/`.
+Run the command printed by `pm2 startup` with the required system permissions to enable PM2 at boot. The ecosystem file starts the app and scheduler as separate single-instance processes, loads `.env` from `src/app/`, passes the package version from `package.json`, and restarts a process if it exits. These are long-running processes, not HTTP servers. Use `pm2 logs dbike-bot-app` or `pm2 logs dbike-bot-scheduler` to inspect output. After deploying code or changing `.env`, run `pm2 restart ecosystem.config.cjs --update-env` from `src/app/`.
 
 ## Updates
 

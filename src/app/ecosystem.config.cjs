@@ -20,6 +20,8 @@
  * SOFTWARE.
  */
 
+const packageJson = require('./package.json');
+
 module.exports = {
     apps: [
         {
@@ -37,6 +39,9 @@ module.exports = {
             restart_delay: 5000,
             kill_timeout: 10000,
             time: true,
+            env: {
+                npm_package_version: packageJson.version,
+            },
         },
         {
             name: 'dbike-bot-scheduler',
@@ -53,6 +58,9 @@ module.exports = {
             restart_delay: 5000,
             kill_timeout: 10000,
             time: true,
+            env: {
+                npm_package_version: packageJson.version,
+            },
         },
     ],
 };
