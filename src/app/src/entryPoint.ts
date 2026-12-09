@@ -27,6 +27,7 @@ import db from '#includes/database/database_pg.ts';
 import log from '#includes/log.ts';
 import utils from '#includes/utils.ts';
 import {Client, GatewayIntentBits, Partials} from 'discord.js';
+import redisCache from '#includes/cache/redis_cache.ts';
 
 export default class entryPoint extends Client
 {
@@ -72,6 +73,11 @@ export default class entryPoint extends Client
         const processInfo = this.runningPid.processInfo;
         if (!processInfo) {
             return false;
+        }
+
+        
+        if (!await redisCache.checkConnection()) {
+            throw new Error('Redis is unavailable; the bot application cannot start.');
         }
 
         if (!await this.runningPid.saveInfo()) {

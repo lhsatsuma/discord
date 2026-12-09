@@ -31,6 +31,7 @@ export const logLevelInterface ={
 	fatal: 16
 }
 export type logLevelInterface = typeof logLevelInterface[keyof typeof logLevelInterface];
+import Colors from 'colors';
 
 class log
 {
@@ -119,7 +120,23 @@ class log
 		this.scheduleFlush();
 		
 		if(options.echo){
-			console.log(str);
+			switch(options.level){
+				case 'INFO':
+					console.log(Colors.cyan(str));
+					break;
+				case 'WARN':
+					console.log(Colors.yellow(str));
+					break;
+				case 'ERROR':
+					console.log(Colors.red(str));
+					break;
+				case 'FATAL':
+					console.log(Colors.magenta(str));
+					break;
+				default:
+					console.log(Colors.gray(str));
+					break;
+			}
 		}
 		
 		if(options.die){
