@@ -24,7 +24,14 @@ import { getDashboardPublicLinks, type DashboardPublicLinks } from '../lib/publi
 import { routePaths } from '../router'
 
 export function LandingPage() {
-  const [publicInfo, setPublicInfo] = useState<DashboardPublicLinks>({ bot_invite: null, support_invite: null, bot_status: 'unknown', bot_version: null, total_servers: null, game_content: null })
+  const [publicInfo, setPublicInfo] = useState<DashboardPublicLinks>({
+    bot_invite: null,
+    support_invite: null,
+    app: {status: 'unknown', version: null},
+    scheduler: {status: 'unknown', version: null},
+    total_servers: null,
+    game_content: null,
+  })
   useEffect(() => {
     let active = true
     getDashboardPublicLinks().then(info => { if (active) setPublicInfo(info) })
@@ -34,8 +41,8 @@ export function LandingPage() {
 
   return <div className="landing-page">
     <section className="landing-hero">
-      <span className="eyebrow"><i className="eyebrow-line"/> DBIKE BOT · COMMUNITY TOOLS</span>
-      <h1>More time for your community.<br/><span>Less work keeping it running.</span></h1>
+      <span className="eyebrow"><i className="eyebrow-line" /> DBIKE BOT · COMMUNITY TOOLS</span>
+      <h1>More time for your community.<br /><span>Less work keeping it running.</span></h1>
       <p>DBIKE BOT brings moderation, welcome messages, voice updates, games, and live stream alerts together in one Discord bot. Set it up for your server, then manage its features from the GuildDesk panel.</p>
       <div className="landing-actions"><a className="discord-button" href={routePaths.userGuide}>Explore Docs <span aria-hidden="true">→</span></a><a className="landing-secondary" href={routePaths.login}>Access Panel <span aria-hidden="true">→</span></a></div>
     </section>
@@ -44,9 +51,30 @@ export function LandingPage() {
       <article><span className="landing-number">02</span><h2>Make it yours</h2><p>Configure moderation, greetings, games, and notifications in the panel. Changes are saved per server.</p></article>
       <article><span className="landing-number">03</span><h2>Keep your community moving</h2><p>Members can use bot commands while routine tasks and updates happen automatically.</p></article>
     </section>
-    <section className="landing-stats" aria-label="Service information"><div><i className={publicInfo.bot_status === 'offline' ? 'offline' : publicInfo.bot_status === 'unknown' ? 'unknown' : ''}/> Bot Status <b>{publicInfo.bot_status[0].toUpperCase() + publicInfo.bot_status.slice(1)}</b></div><div>Total Servers <b>{publicInfo.total_servers?.toLocaleString() ?? '—'}</b></div><div>Dashboard <b>Available</b></div></section>
-    <section className="landing-live-stats" aria-label="Bot version">
-      <div>Bot Version <b>{publicInfo.bot_version ?? 'Unavailable'}</b></div>
+    <section className="landing-service-stats" aria-label="Bot information">
+      <h2>Bot information</h2>
+      <div className="landing-service-stats-grid">
+        <article>
+          <h3>App</h3>
+          <dl>
+            <div><dt>Version</dt><dd>{publicInfo.app.version ?? 'Unavailable'}</dd></div>
+            <div><dt>Status</dt><dd><span className={`landing-process-status ${publicInfo.app.status}`}><i aria-hidden="true"/>{publicInfo.app.status[0].toUpperCase() + publicInfo.app.status.slice(1)}</span></dd></div>
+          </dl>
+        </article>
+        <article>
+          <h3>Scheduler</h3>
+          <dl>
+            <div><dt>Version</dt><dd>{publicInfo.scheduler.version ?? 'Unavailable'}</dd></div>
+            <div><dt>Status</dt><dd><span className={`landing-process-status ${publicInfo.scheduler.status}`}><i aria-hidden="true"/>{publicInfo.scheduler.status[0].toUpperCase() + publicInfo.scheduler.status.slice(1)}</span></dd></div>
+          </dl>
+        </article>
+        <article>
+          <h3>Stats</h3>
+          <dl>
+            <div><dt>Total Servers</dt><dd>{publicInfo.total_servers?.toLocaleString() ?? '—'}</dd></div>
+          </dl>
+        </article>
+      </div>
     </section>
     <section className="landing-game-stats" aria-labelledby="landing-game-stats-title">
       <h2 id="landing-game-stats-title">Game content library</h2>

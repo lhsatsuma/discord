@@ -64,33 +64,41 @@ class DashboardAuthController extends Controller
             Log::warning('Could not read public game content totals from Redis.', ['message' => $cacheError->getMessage()]);
         }
 
-        $botStatus = 'unknown';
-        $botVersion = null;
-        $processRead = $this->botProcessInfo->read('app');
-        if ($processRead['available']) {
-            $process = $processRead['info'];
-            if ($process === null) {
-                $botStatus = 'offline';
-            } else {
-                $heartbeat = $this->botProcessInfo->heartbeatTimestamp($process);
-                $appVersion = $process['appVersion'] ?? null;
-                $botVersion = is_string($appVersion) && $appVersion !== '' ? $appVersion : null;
-                $botStatus = $this->botProcessInfo->isHeartbeatFresh($heartbeat) ? 'online' : 'offline';
-            }
-        }
-
         return response()->json([
             'links' => [
                 'bot_invite' => $this->httpsUrl(config('services.discord.bot_invite_url')),
                 'support_invite' => $this->httpsUrl(config('services.discord.support_invite_url')),
             ],
             'stats' => [
-                'bot_status' => $botStatus,
-                'bot_version' => $botVersion,
+                'processes' => [
+                    'app' => $this->publicProcessStatus('app'),
+                    'scheduler' => $this->publicProcessStatus('scheduler'),
+                ],
                 'total_servers' => $totalServers,
                 'game_content' => $gameContent,
             ],
         ]);
+    }
+
+    /** @return array{status: 'online'|'offline'|'unknown', version: string|null} */
+    private function publicProcessStatus(string $processName): array
+    {
+        $status = 'unknown';
+        $version = null;
+        $processRead = $this->botProcessInfo->read($processName);
+        if ($processRead['available']) {
+            $process = $processRead['info'];
+            if ($process === null) {
+                $status = 'offline';
+            } else {
+                $heartbeat = $this->botProcessInfo->heartbeatTimestamp($process);
+                $processVersion = $process['appVersion'] ?? null;
+                $version = is_string($processVersion) && $processVersion !== '' ? $processVersion : null;
+                $status = $this->botProcessInfo->isHeartbeatFresh($heartbeat) ? 'online' : 'offline';
+            }
+        }
+
+        return ['status' => $status, 'version' => $version];
     }
 
     /** @return array<string, array{game_categories: int, trivia_questions: int, hangman_words: int}> */
