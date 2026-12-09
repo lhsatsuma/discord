@@ -32,6 +32,7 @@ export default class entryPoint extends Client
 {
 	author: {name: string; iconURL?: string};
     runningPid: processRunning;
+    autoLoginAPI: boolean =  true;
     constructor()
     {
         super({
@@ -108,6 +109,11 @@ export default class entryPoint extends Client
 
         log.debug('Connecting to the API...');
         try {
+            if(!this.autoLoginAPI){
+                log.warning('autoLoginAPI is disabled!');
+                return true;
+            }
+
             const loggedIn = await this.login(config.DISCORD_BOT_TOKEN);
             if (loggedIn) {
                 log.debug(`Connected to the Discord API as ${this.user?.tag}`);

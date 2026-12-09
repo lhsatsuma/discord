@@ -44,6 +44,7 @@ class config
     LOG_DIR: string = 'logs/';
     LOG_LEVEL: string = 'debug';
     LOG_QUERY: boolean = false;
+    LOG_DAYS_PRUNE: number = 0;
 
     IMGUR_CLIENT_ID: string | undefined;
     IMGUR_CLIENT_SECRET: string | undefined;
@@ -93,6 +94,7 @@ class config
         this.LOG_QUERY = process.env.LOG_QUERY === undefined
             ? false
             : process.env.LOG_QUERY.toLowerCase() === 'true';
+        this.LOG_DAYS_PRUNE = Number(process.env.LOG_DAYS_PRUNE ?? 0);
 
         this.IMGUR_CLIENT_ID = process.env.IMGUR_CLIENT_ID;
         this.IMGUR_CLIENT_SECRET = process.env.IMGUR_CLIENT_SECRET;
