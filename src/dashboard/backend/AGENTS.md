@@ -52,7 +52,7 @@ The root `AGENTS.md` describes shared architecture, database conventions, migrat
 - Give needed unique constraints and indexes stable explicit names. New shared feature tables must coordinate migration, Eloquent model, bot model, and affected seeders.
 - Treat deployed migration history as immutable. Add a forward migration for a shipped schema change, make `up()` fail when its expected source schema is missing, and make `down()` reverse the change in the correct dependency order.
 - Use the existing Redis cache and event conventions. The bot caches server settings; invalidate the relevant entry or publish its established update event after successful settings writes. Do not make public requests repeatedly aggregate large content tables.
-- `/api/public-config` returns bot status/version and game category, Trivia question, and Hangman word totals for `en-US` and `pt-BR`; counts include pending content. Cache totals in Redis under `dashboard:public:game-content-stats:v1` for five minutes. If Redis is unavailable, leave totals unavailable rather than querying aggregates for every public request.
+- `/api/public-config` returns app and scheduler status/version, active server count, and game category, Trivia question, and Hangman word totals for `en-US` and `pt-BR`; content counts include pending content. Cache totals in Redis under `dashboard:public:game-content-stats:v1` for five minutes. If Redis is unavailable, leave totals unavailable rather than querying aggregates for every public request.
 - Twitch EventSub publication uses `discord-bot:twitch-stream-online`; keep its JSON shape synchronized with the scheduler watcher in `src/app/src/controllers/schedulers/redisWatch/`.
 
 ## Backend feature ownership

@@ -37,7 +37,14 @@ import { getDashboardPublicLinks, type DashboardPublicLinks } from '../lib/publi
 import { renderMarkdown } from '../lib/renderMarkdown'
 import { routePaths } from '../router'
 
-const emptyLinks: DashboardPublicLinks = { bot_invite: null, support_invite: null, bot_status: 'unknown', bot_version: null, total_servers: null, game_content: null }
+const emptyLinks: DashboardPublicLinks = {
+  bot_invite: null,
+  support_invite: null,
+  app: {status: 'unknown', version: null},
+  scheduler: {status: 'unknown', version: null},
+  total_servers: null,
+  game_content: null,
+}
 
 const userGuideGroups = [
   { title: 'Games', sections: [

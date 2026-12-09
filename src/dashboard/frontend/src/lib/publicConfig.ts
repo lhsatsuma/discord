@@ -28,11 +28,16 @@ export type GameContentLocaleTotals = {
 }
 export type GameContentStats = Record<LocaleCode, GameContentLocaleTotals>
 
+export type PublicProcessStatus = {
+  status: 'online' | 'offline' | 'unknown'
+  version: string | null
+}
+
 export type DashboardPublicLinks = {
   bot_invite: string | null
   support_invite: string | null
-  bot_status: 'online' | 'offline' | 'unknown'
-  bot_version: string | null
+  app: PublicProcessStatus
+  scheduler: PublicProcessStatus
   total_servers: number | null
   game_content: GameContentStats | null
 }
@@ -45,12 +50,16 @@ export function getDashboardPublicLinks(): Promise<DashboardPublicLinks> {
   const request: Promise<DashboardPublicLinks> = fetch('/api/public-config', { headers: { Accept: 'application/json' } })
     .then(async response => {
       if (!response.ok) throw new Error(`Public dashboard configuration request failed (${response.status}).`)
-      return response.json() as Promise<{ links?: Partial<DashboardPublicLinks>; stats?: { bot_status?: string; bot_version?: string | null; total_servers?: number | null; game_content?: Partial<Record<LocaleCode, Partial<GameContentLocaleTotals>>> | null } }>
+      return response.json() as Promise<{ links?: Partial<DashboardPublicLinks>; stats?: { processes?: Partial<Record<'app' | 'scheduler', Partial<PublicProcessStatus>>>; total_servers?: number | null; game_content?: Partial<Record<LocaleCode, Partial<GameContentLocaleTotals>>> | null } }>
     })
     .then(payload => {
-      const bot_status: DashboardPublicLinks['bot_status'] = payload.stats?.bot_status === 'online' || payload.stats?.bot_status === 'offline'
-        ? payload.stats.bot_status
-        : 'unknown'
+      const processInfo = (name: 'app' | 'scheduler'): PublicProcessStatus => {
+        const process = payload.stats?.processes?.[name]
+        return {
+          status: process?.status === 'online' || process?.status === 'offline' ? process.status : 'unknown',
+          version: typeof process?.version === 'string' ? process.version : null,
+        }
+      }
       const totals = payload.stats?.game_content
       const game_content: GameContentStats | null = totals ? {
         'en-US': {
@@ -67,8 +76,8 @@ export function getDashboardPublicLinks(): Promise<DashboardPublicLinks> {
       return {
         bot_invite: safeHttpsUrl(payload.links?.bot_invite),
         support_invite: safeHttpsUrl(payload.links?.support_invite),
-        bot_status,
-        bot_version: typeof payload.stats?.bot_version === 'string' ? payload.stats.bot_version : null,
+        app: processInfo('app'),
+        scheduler: processInfo('scheduler'),
         total_servers: typeof payload.stats?.total_servers === 'number' ? payload.stats.total_servers : null,
         game_content,
       }
