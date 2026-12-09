@@ -45,6 +45,7 @@ import { WelcomeMessagePage } from './pages/settings/WelcomeMessagePage'
 import { TriviaSettingsPage } from './pages/settings/TriviaSettingsPage'
 import { TwitchSettingsPage } from './pages/settings/TwitchSettingsPage'
 import { CommunityCourtSettingsPage } from './pages/settings/CommunityCourtSettingsPage'
+import { MusicSettingsPage } from './pages/settings/MusicSettingsPage'
 import { blankConfig, type Channel, type Config, type Server, type ServerRole, type SettingGroup, type TriviaCategory, type User } from './types/dashboard'
 import { resolveRoute, routePaths, useDashboardRouter } from './router'
 
@@ -61,6 +62,7 @@ const settingsFieldsByPage: Partial<Record<SettingGroup, (keyof Config)[]>> = {
   trivia: ['trivia_categories'],
   twitch: ['twitch_broadcasters', 'twitch_channel_id', 'twitch_notification_message', 'twitch_mention_role_id'],
   court: ['court_channel_id', 'court_vote_hours'],
+  music: ['music_enabled', 'music_sources'],
 }
 
 function readAuthValue(key: string): string | null {
@@ -501,6 +503,7 @@ function App() {
     {page === 'trivia' && <TriviaSettingsPage {...settingsProps} categories={triviaCategories} onResetAnswers={resetTriviaAnswers}/>}
     {page === 'twitch' && <TwitchSettingsPage {...settingsProps} channels={channels} roles={roles} roleOptionsError={roleOptionsError}/>}
     {page === 'court' && <CommunityCourtSettingsPage {...settingsProps} channels={channels}/>}
+    {page === 'music' && <MusicSettingsPage {...settingsProps}/>}
     {page === 'superadmin' && (user?.is_superadmin ? <SuperadminPage token={token}/> : <div className="loading-state"><span className="spinner"/> Verifying superadmin access…</div>)}
     {page === 'superadmin-trivia' && (user?.is_superadmin ? <SuperadminTriviaPage token={token}/> : <div className="loading-state"><span className="spinner"/> Verifying superadmin access…</div>)}
     </>}

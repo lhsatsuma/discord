@@ -48,6 +48,8 @@ const SERVER_SETTING_CONFIG_CODES = [
     'trivia_categories',
     'court_channel_id',
     'court_vote_hours',
+    'music_enabled',
+    'music_sources',
 ] as const;
 const SERVER_SETTINGS_CACHE_KEY_PREFIX =
     `dbike-bot-srv-cfg:`;
@@ -78,6 +80,8 @@ export interface serverSettings
     trivia_categories: string[];
     court_channel_id: string | null;
     court_vote_hours: number;
+    music_enabled: boolean;
+    music_sources: ('youtube' | 'soundcloud')[];
 }
 
 const serverFields = {
@@ -278,6 +282,24 @@ export default class model_servers extends model_base
                             && Number(configValue('court_vote_hours')) <= 168
                             ? Number(configValue('court_vote_hours'))
                             : 24,
+                        music_enabled: configValue('music_enabled') === null
+                            ? true
+                            : isEnabled(configValue('music_enabled')),
+                        music_sources: (() => {
+                            try {
+                                const parsedSources: unknown = JSON.parse(configValue('music_sources') ?? '["youtube","soundcloud"]');
+                                if (Array.isArray(parsedSources)) {
+                                    const sources = [...new Set(parsedSources.filter(
+                                        (source): source is 'youtube' | 'soundcloud' =>
+                                            source === 'youtube' || source === 'soundcloud'
+                                    ))];
+                                    return sources.length ? sources : ['youtube', 'soundcloud'];
+                                }
+                            } catch {
+                                log.warning(`Invalid music source configuration for server ${serverId}.`);
+                            }
+                            return ['youtube', 'soundcloud'];
+                        })(),
                         admin_channels: adminChannels,
                         birthday_channels: birthdayChannels,
                         forbidden_channels: forbiddenChannels

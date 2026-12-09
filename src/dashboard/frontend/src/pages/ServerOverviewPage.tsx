@@ -34,6 +34,7 @@ const groups: { id: SettingGroup; title: string; description: string; icon: 'shi
   { id: 'trivia', title: 'Trivia', description: 'Choose trivia categories and the daily question count.', icon: 'spark' },
   { id: 'twitch', title: 'Twitch live alerts', description: 'Announce when selected Twitch broadcasters go live.', icon: 'spark' },
   { id: 'court', title: 'Community Court', description: 'Choose a trial channel and voting duration.', icon: 'lock' },
+  { id: 'music', title: 'Music', description: 'Enable music playback and choose its sources.', icon: 'spark' },
 ]
 
 type Props = { server: Server | null; error: string; onDismissError: () => void; onBack: () => void; onOpenGroup: (group: SettingGroup) => void }

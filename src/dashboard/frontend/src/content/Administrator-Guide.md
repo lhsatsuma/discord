@@ -22,6 +22,7 @@ GuildDesk checks your Discord permissions before loading and saving server setti
 - **Trivia:** choose the categories used by the server.
 - **Twitch live alerts:** add Twitch channel links, select a Discord destination, customize the announcement, and optionally choose a role to mention.
 - **Community Court:** choose the channel for cases, trials, and reports and set the voting period from 1 to 168 hours. Cases are posted publicly when opened; arguments and responses update the same post. Voting starts after both sides participate. Reports are posted in that channel, so people with access to it can see them.
+- **Music:** enable or disable music commands and choose YouTube and/or SoundCloud as sources.
 
 ## Shared game library
 

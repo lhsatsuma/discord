@@ -26,3 +26,4 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 composer.lock
+src/app/tmp/musics/
