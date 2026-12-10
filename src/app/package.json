@@ -1,6 +1,6 @@
 {
     "name": "dbike-bot",
-    "version": "1.1.0-b-2",
+    "version": "1.1.0",
     "license": "MIT",
     "description": "A Discord bot for Discord community.",
     "author": "BigBangDBIKE (Luis Satsuma)",
