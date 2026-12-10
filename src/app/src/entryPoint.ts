@@ -27,11 +27,13 @@ import db from '#includes/database/database_pg.ts';
 import log from '#includes/log.ts';
 import utils from '#includes/utils.ts';
 import {Client, GatewayIntentBits, Partials} from 'discord.js';
+import redisCache from '#includes/cache/redis_cache.ts';
 
 export default class entryPoint extends Client
 {
 	author: {name: string; iconURL?: string};
     runningPid: processRunning;
+    autoLoginAPI: boolean =  true;
     constructor()
     {
         super({
@@ -73,6 +75,11 @@ export default class entryPoint extends Client
             return false;
         }
 
+        
+        if (!await redisCache.checkConnection()) {
+            throw new Error('Redis is unavailable; the bot application cannot start.');
+        }
+
         if (!await this.runningPid.saveInfo()) {
             log.warning(`Could not save ${global.entryMode} process info to Redis during startup.`);
         }
@@ -108,6 +115,11 @@ export default class entryPoint extends Client
 
         log.debug('Connecting to the API...');
         try {
+            if(!this.autoLoginAPI){
+                log.warning('autoLoginAPI is disabled!');
+                return true;
+            }
+
             const loggedIn = await this.login(config.DISCORD_BOT_TOKEN);
             if (loggedIn) {
                 log.debug(`Connected to the Discord API as ${this.user?.tag}`);

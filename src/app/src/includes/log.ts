@@ -31,6 +31,7 @@ export const logLevelInterface ={
 	fatal: 16
 }
 export type logLevelInterface = typeof logLevelInterface[keyof typeof logLevelInterface];
+import Colors from 'colors';
 
 class log
 {
@@ -55,10 +56,12 @@ class log
 		void this.flush().finally(() => process.exit(signal === 'SIGINT' ? 130 : 143));
 	};
 
-    getDatePath()
+    getDatePath(dateFormat: Date | null = null)
 	{
-		let date = new Date();
-		return date.getFullYear()+(date.getMonth()+1).toString().padStart(2, '0')+date.getDate().toString().padStart(2, '0');
+		if(!dateFormat){
+			dateFormat = new Date();
+		}
+		return dateFormat.getFullYear()+(dateFormat.getMonth()+1).toString().padStart(2, '0')+dateFormat.getDate().toString().padStart(2, '0');
 	}
     setBasePath()
 	{
@@ -117,7 +120,23 @@ class log
 		this.scheduleFlush();
 		
 		if(options.echo){
-			console.log(str);
+			switch(options.level){
+				case 'INFO':
+					console.log(Colors.cyan(str));
+					break;
+				case 'WARN':
+					console.log(Colors.yellow(str));
+					break;
+				case 'ERROR':
+					console.log(Colors.red(str));
+					break;
+				case 'FATAL':
+					console.log(Colors.magenta(str));
+					break;
+				default:
+					console.log(Colors.gray(str));
+					break;
+			}
 		}
 		
 		if(options.die){
@@ -184,6 +203,33 @@ class log
         });
 	}
 
+
+	getPruneLogs()
+	{
+		let pathsDelete: Record<string, any> = [];
+		//Check if config is valid
+		if(config.LOG_DAYS_PRUNE <= 0){
+			return pathsDelete;
+		}
+		
+
+		let datePrune = new Date();
+		datePrune.setDate(datePrune.getDate() - config.LOG_DAYS_PRUNE);
+		let dateFormat = this.getDatePath(datePrune);
+
+		let basePath = path.resolve(process.cwd(), config.LOG_DIR);
+
+
+		let datesFind: string[] = fs.readdirSync(path.resolve(process.cwd(), config.LOG_DIR));
+
+		datesFind.forEach((date, idx) => {
+			if(date <= dateFormat){
+				pathsDelete.push(path.resolve(basePath, date));
+			}
+		});
+		
+		return pathsDelete;
+	}
 }
 const instance = new log(global.entryMode);
 

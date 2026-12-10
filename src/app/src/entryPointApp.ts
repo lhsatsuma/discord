@@ -51,10 +51,6 @@ export default class entryPointApp extends entryPoint
 
     async init(): Promise<boolean>
     {
-        if (!await redisCache.checkConnection()) {
-            throw new Error('Redis is unavailable; the bot application cannot start.');
-        }
-
         const initialized = await super.init();
         if (!initialized) {
             return false;

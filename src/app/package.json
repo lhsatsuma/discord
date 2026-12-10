@@ -1,6 +1,6 @@
 {
     "name": "dbike-bot",
-    "version": "1.0.2",
+    "version": "1.1.0",
     "license": "MIT",
     "description": "A Discord bot for Discord community.",
     "author": "BigBangDBIKE (Luis Satsuma)",
@@ -22,6 +22,7 @@
         "#src/*": "./src/*"
     },
     "dependencies": {
+        "colors": "^1.4.0",
         "discord.js": "^14.27",
         "imgur": "^2.3.0",
         "node-cron": "^4.6",
