@@ -33,5 +33,33 @@ export default class YoutubeMusicSource extends MusicSource
         'youtu.be',
         'www.youtu.be',
     ];
-    protected readonly searchPrefix = 'ytsearch1:';
+    supportsUrl(url: URL): boolean
+    {
+        return url.hostname.toLowerCase() === 'music.youtube.com'
+            && /^\/watch\/?$/.test(url.pathname);
+    }
+
+    normalizeTrackUrl(url: URL): string | null
+    {
+        if (this.supportsUrl(url)) return url.toString();
+
+        const canonicalYoutubeHosts = ['youtube.com', 'www.youtube.com', 'm.youtube.com'];
+        if (!canonicalYoutubeHosts.includes(url.hostname.toLowerCase())
+            || !/^\/watch\/?$/.test(url.pathname)
+            || !url.searchParams.has('v')) {
+            return null;
+        }
+
+        const musicUrl = new URL(url.toString());
+        musicUrl.hostname = 'music.youtube.com';
+        return musicUrl.toString();
+    }
+
+    searchQuery(query: string): string
+    {
+        const searchUrl = new URL('https://music.youtube.com/search');
+        searchUrl.searchParams.set('q', query);
+        searchUrl.searchParams.set('sp', 'EgWKAQIIAWoKEAoQAxAEEAkQBQ==');
+        return searchUrl.toString();
+    }
 }

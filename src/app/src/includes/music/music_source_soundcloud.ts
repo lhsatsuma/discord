@@ -31,5 +31,8 @@ export default class SoundcloudMusicSource extends MusicSource
         'm.soundcloud.com',
         'on.soundcloud.com',
     ];
-    protected readonly searchPrefix = 'scsearch1:';
+    searchQuery(query: string): string
+    {
+        return `scsearch1:${query}`;
+    }
 }

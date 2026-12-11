@@ -35,9 +35,10 @@ process.env.DB_PORT = '5432';
 process.env.TZ = 'UTC';
 ;(globalThis as typeof globalThis & {entryMode: string}).entryMode = 'test';
 
-const [{default: database}, {default: musicQueue}] = await Promise.all([
+const [{default: database}, {default: musicQueue}, {default: musicQueueSongs}] = await Promise.all([
     import('../src/includes/database/database_pg.ts'),
     import('../src/models/music_queue.ts'),
+    import('../src/models/music_queue_songs.ts'),
 ]);
 
 const originalQuery = database.query.bind(database);
@@ -121,6 +122,22 @@ test('creates a queue without deleting when the server has no existing queue', a
     assert.ok(statements[1].startsWith('INSERT INTO music_queue'));
 });
 
+test('stores the announcement channel on the queue', async () => {
+    let updateParameters: unknown[] = [];
+
+    database.query = async (sql: string, params?: unknown[]) => {
+        assert.match(sql, /^UPDATE music_queue SET channel_id = \$1, updated_at = \$2 WHERE id = \$3$/);
+        updateParameters = params ?? [];
+        return {rows: [], rowCount: 1} as QueryResult;
+    };
+
+    const updated = await new musicQueue().setAnnouncementChannel('queue-1', 'channel-1');
+
+    assert.equal(updated, true);
+    assert.deepEqual(updateParameters.slice(0, 1), ['channel-1']);
+    assert.equal(updateParameters[2], 'queue-1');
+});
+
 test('rolls back fresh queue creation when inserting the replacement fails', async () => {
     const transactionId = Symbol('music queue rollback test');
     let rolledBack = false;
@@ -149,4 +166,47 @@ test('rolls back fresh queue creation when inserting the replacement fails', asy
 
     assert.equal(result, false);
     assert.equal(rolledBack, true);
+});
+
+test('stores and selects the requester ID for queue songs', async () => {
+    const requesterId = '123456789012345678';
+    const selectedSongs = [{
+        id: 'song-1',
+        queue_id: 'queue-1',
+        title: 'Track',
+        source: 'youtube',
+        source_url: 'https://music.youtube.com/watch?v=track',
+        duration_seconds: 120,
+        queue_number: 1,
+        skipped: false,
+        played: false,
+        file_path: null,
+        created_by: requesterId,
+    }];
+    const statements: string[] = [];
+
+    database.query = async (sql: string, params?: unknown[]) => {
+        statements.push(sql);
+        if (sql.startsWith('SELECT id, queue_id')) {
+            assert.match(sql, /file_path, created_by/);
+            return {rows: selectedSongs, rowCount: selectedSongs.length} as QueryResult;
+        }
+        if (sql.startsWith('INSERT INTO music_queue_songs')) {
+            assert.ok(params?.includes(requesterId));
+            return {rows: [], rowCount: 1} as QueryResult;
+        }
+        throw new Error(`Unexpected SQL in music queue song test: ${sql}`);
+    };
+
+    const model = new musicQueueSongs();
+    const inserted = await model.addSong({
+        ...selectedSongs[0],
+        created_by: requesterId,
+    });
+    const listed = await model.listForQueue('queue-1');
+
+    assert.ok(inserted);
+    assert.equal(inserted.created_by, requesterId);
+    assert.deepEqual(listed, selectedSongs);
+    assert.equal(statements.length, 2);
 });

@@ -28,6 +28,7 @@ import type { fieldInterface } from '#interfaces/fieldInterface.ts';
 const musicQueueFields = {
     id: {label: 'ID', type: fieldTypeInterface.uuid, pk: true},
     server: {label: 'Server', type: fieldTypeInterface.string, minLength: 1, maxLength: 255},
+    channel_id: {label: 'Announcement Channel ID', type: fieldTypeInterface.string, maxLength: 255},
     created_at: {label: 'Created At', type: fieldTypeInterface.datetime},
     updated_at: {label: 'Updated At', type: fieldTypeInterface.datetime},
     created_by: {label: 'Created By', type: fieldTypeInterface.string, maxLength: 255},
@@ -65,6 +66,11 @@ export default class model_music_queue extends model_base
             log.warning(`Could not load music queue for server ${serverId}: ${error}`);
             return false;
         }
+    }
+
+    async setAnnouncementChannel(queueId: string, channelId: string): Promise<boolean>
+    {
+        return Boolean(await this.save({id: queueId, channel_id: channelId}));
     }
 
     async createFreshForServer(serverId: string): Promise<{id: string; server: string; previousQueueId: string | null} | false>

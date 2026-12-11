@@ -36,14 +36,18 @@ import type {Guild, VoiceBasedChannel} from 'discord.js';
 import log from '#includes/log.ts';
 import MusicPlayer from '#includes/music/music_player.ts';
 import MusicYtdlp, {type MusicAudioStream} from '#includes/music/music_ytdlp.ts';
-import type {MusicSourceId} from '#includes/music/music_source.ts';
+import type {MusicSourceId, ResolvedMusicTrack} from '#includes/music/music_source.ts';
 import model_music_queue from '#models/music_queue.ts';
 import model_music_queue_songs from '#models/music_queue_songs.ts';
 import type {musicQueueSong} from '#models/music_queue_songs.ts';
 
+const DEFAULT_MUSIC_VOLUME = 0.5;
+
 type PlaybackSession = {
     guildId: string;
+    guild: Guild;
     queueId: string;
+    announcementChannelId: string | null;
     connection: VoiceConnection;
     player: AudioPlayer;
     currentSong: musicQueueSong | null;
@@ -117,7 +121,9 @@ export default class MusicPlaybackCoordinator
 
             const session: PlaybackSession = {
                 guildId: guild.id,
+                guild,
                 queueId: queue.id,
+                announcementChannelId: null,
                 connection,
                 player: createAudioPlayer(),
                 currentSong: null,
@@ -150,12 +156,35 @@ export default class MusicPlaybackCoordinator
         return this.sessions.has(guildId);
     }
 
-    async queueTrack(guildId: string, query: string, sources: MusicSourceId[]): Promise<musicQueueSong>
+    async setAnnouncementChannel(guildId: string, channelId: string): Promise<void>
+    {
+        const session = this.sessions.get(guildId);
+        if (!session) throw new Error('Join a voice channel before setting the music announcement channel.');
+        if (!await new model_music_queue().setAnnouncementChannel(session.queueId, channelId)) {
+            throw new Error(`Could not save music announcement channel ${channelId} for server ${guildId}.`);
+        }
+        session.announcementChannelId = channelId;
+    }
+
+    async queueTrack(guildId: string, query: string, sources: MusicSourceId[], requesterId: string): Promise<musicQueueSong>
+    {
+        if (!this.sessions.has(guildId)) {
+            throw new Error('Join a voice channel with /music join before playing a song.');
+        }
+        const track = await this.resolveTrack(query, sources);
+        return this.queueResolvedTrack(guildId, track, requesterId);
+    }
+
+    resolveTrack(query: string, sources: MusicSourceId[]): Promise<ResolvedMusicTrack>
+    {
+        return this.musicYtdlp.resolveTrack(query, sources);
+    }
+
+    async queueResolvedTrack(guildId: string, track: ResolvedMusicTrack, requesterId: string): Promise<musicQueueSong>
     {
         return this.withQueueLock(guildId, async () => {
             const session = this.sessions.get(guildId);
             if (!session) throw new Error('Join a voice channel with /music join before playing a song.');
-            const track = await this.musicYtdlp.resolveTrack(query, sources);
             const songModel = new model_music_queue_songs();
             const queueNumber = await songModel.nextQueueNumber(session.queueId);
             if (queueNumber === false) throw new Error('Could not determine the next queue position.');
@@ -169,6 +198,7 @@ export default class MusicPlaybackCoordinator
                 duration_seconds: track.durationSeconds,
                 queue_number: queueNumber,
                 file_path: null,
+                created_by: requesterId,
             });
             if (!created) throw new Error('Could not save the song to the queue.');
 
@@ -252,7 +282,7 @@ export default class MusicPlaybackCoordinator
             session.currentSong = song;
             try {
                 if (song.skipped) continue;
-                await this.playStream(session, song.source_url);
+                await this.playStream(session, song);
 
                 if (isConnectionDestroyed(session.connection)) return;
                 if (session.currentSong?.skipped) continue;
@@ -271,14 +301,19 @@ export default class MusicPlaybackCoordinator
         }
     }
 
-    private playStream(session: PlaybackSession, url: string): Promise<void>
+    private playStream(session: PlaybackSession, song: musicQueueSong): Promise<void>
     {
-        const stream = this.musicYtdlp.createAudioStream(url);
+        const stream = this.musicYtdlp.createAudioStream(song.source_url);
         session.activeStream = stream;
 
         let resource;
         try {
-            resource = createAudioResource(stream.output, {inputType: StreamType.Raw});
+            resource = createAudioResource(stream.output, {
+                inputType: StreamType.Raw,
+                inlineVolume: true,
+            });
+            if (!resource.volume) throw new Error('Could not initialize music playback volume control.');
+            resource.volume.setVolume(DEFAULT_MUSIC_VOLUME);
         } catch (error) {
             stream.cancel();
             const clearActiveStream = () => {
@@ -332,7 +367,30 @@ export default class MusicPlaybackCoordinator
                 void finish();
                 return;
             }
+            void this.announceNowPlaying(session, song);
             session.player.play(resource);
         });
+    }
+
+    private async announceNowPlaying(session: PlaybackSession, song: musicQueueSong): Promise<void>
+    {
+        const channelId = session.announcementChannelId;
+        if (!channelId) return;
+
+        try {
+            const channel = await session.guild.client.channels.fetch(channelId);
+            if (!channel || !channel.isTextBased() || !('send' in channel) || typeof channel.send !== 'function') {
+                log.warning(`Music announcement channel ${channelId} is unavailable or not text based in server ${session.guildId}.`);
+                return;
+            }
+
+            const requester = /^\d{17,20}$/.test(song.created_by) ? `<@${song.created_by}>` : '@unknown';
+            await channel.send({
+                content: `Playing song ${song.title} requested by ${requester}`,
+                allowedMentions: {parse: []},
+            });
+        } catch (error) {
+            log.warning(`Could not announce music queue song ${song.id} in channel ${channelId}: ${error}`);
+        }
     }
 }

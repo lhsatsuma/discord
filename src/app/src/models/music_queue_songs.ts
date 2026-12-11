@@ -52,6 +52,7 @@ export type musicQueueSong = {
     skipped: boolean;
     played: boolean;
     file_path: string | null;
+    created_by: string;
 };
 
 export default class model_music_queue_songs extends model_base
@@ -64,7 +65,7 @@ export default class model_music_queue_songs extends model_base
         try {
             const playedFilter = includePlayed ? '' : ' AND played = false';
             const result = await this.select(
-                'id, queue_id, title, source, source_url, duration_seconds, queue_number, skipped, played, file_path',
+                'id, queue_id, title, source, source_url, duration_seconds, queue_number, skipped, played, file_path, created_by',
                 [],
                 `queue_id = ${this.bind(queueId)} AND skipped = false${playedFilter}`,
                 'queue_number'

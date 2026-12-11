@@ -60,9 +60,12 @@ export default class music_queue extends appSubCommandBase
             }
             const pagination = this.buildPagination(interaction, {limit: 10});
             pagination.setTitle(lang.translate(this.parentName, 'QUEUE_TITLE'));
-            pagination.setDescriptions(queue.songs.map(song =>
-                `**${song.queue_number}.** [${song.title}](${song.source_url}) — ${Math.floor(song.duration_seconds / 60)}:${String(song.duration_seconds % 60).padStart(2, '0')}`
-            ));
+            pagination.setDescriptions(queue.songs.map(song => {
+                const requester = /^\d{17,20}$/.test(song.created_by)
+                    ? `<@${song.created_by}>`
+                    : lang.translate(this.parentName, 'QUEUE_UNKNOWN_REQUESTER');
+                return `**${song.queue_number}.** [${song.title}](${song.source_url}) (${Math.floor(song.duration_seconds / 60)}:${String(song.duration_seconds % 60).padStart(2, '0')}) (${requester})`;
+            }));
             pagination.render();
         } catch (error) {
             log.warning(`Could not display the music queue in server ${guildId}: ${error}`);

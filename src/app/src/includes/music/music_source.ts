@@ -33,15 +33,20 @@ export abstract class MusicSource
 {
     abstract readonly id: MusicSourceId;
     protected abstract readonly hostnames: readonly string[];
-    protected abstract readonly searchPrefix: string;
+    abstract searchQuery(query: string): string;
 
     matchesUrl(url: URL): boolean
     {
         return this.hostnames.includes(url.hostname.toLowerCase());
     }
 
-    searchQuery(query: string): string
+    supportsUrl(url: URL): boolean
     {
-        return `${this.searchPrefix}${query}`;
+        return this.matchesUrl(url);
+    }
+
+    normalizeTrackUrl(url: URL): string | null
+    {
+        return this.supportsUrl(url) ? url.toString() : null;
     }
 }

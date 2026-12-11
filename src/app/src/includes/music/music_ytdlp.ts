@@ -26,14 +26,22 @@ import type {MusicSource, MusicSourceId, ResolvedMusicTrack} from '#includes/mus
 
 type YtDlpInfo = {
     title?: unknown;
+    artist?: unknown;
+    artists?: unknown;
+    creator?: unknown;
+    uploader?: unknown;
     duration?: unknown;
     webpage_url?: unknown;
     extractor_key?: unknown;
     entries?: unknown;
+    is_live?: unknown;
+    live_status?: unknown;
 };
 type ChildProcessResult = {code: number | null; error: Error | null};
 type MetadataExecutor = (args: string[], timeoutMs?: number) => Promise<string>;
 export type ProcessSpawner = typeof spawn;
+
+const MAX_TRACK_DURATION_SECONDS = 5 * 60;
 
 export type MusicAudioStream = {
     output: Readable;
@@ -42,6 +50,8 @@ export type MusicAudioStream = {
 };
 
 export class MusicTrackNotFoundError extends Error {}
+export class MusicTrackNotAllowedError extends Error {}
+export class MusicTrackTooLongError extends Error {}
 export class MusicToolError extends Error {}
 
 function runYtDlp(args: string[], timeoutMs = 180_000): Promise<string>
@@ -98,7 +108,34 @@ function processFailure(name: string, result: ChildProcessResult, stderr: string
     return null;
 }
 
-function parseTrackInfo(output: string, defaultSource: MusicSourceId): ResolvedMusicTrack
+function getArtist(info: YtDlpInfo): string
+{
+    if (typeof info.artist === 'string' && info.artist.trim()) return info.artist.trim();
+    if (Array.isArray(info.artists)) {
+        const artists = info.artists.filter((artist): artist is string => typeof artist === 'string' && Boolean(artist.trim()));
+        if (artists.length) return artists.map(artist => artist.trim()).join(', ');
+    }
+    if (typeof info.creator === 'string' && info.creator.trim()) return info.creator.trim();
+    return typeof info.uploader === 'string' ? info.uploader.trim() : '';
+}
+
+function getDisplayTitle(info: YtDlpInfo): string
+{
+    const title = typeof info.title === 'string' ? info.title.trim() : '';
+    if (!title) return '';
+
+    const artist = getArtist(info);
+    if (!artist) return title;
+
+    const normalizedTitle = title.toLocaleLowerCase();
+    const normalizedArtist = artist.toLocaleLowerCase();
+    const alreadyIncludesArtist = normalizedTitle === normalizedArtist
+        || [' - ', ' – ', ' — ', ': '].some(separator => normalizedTitle.startsWith(`${normalizedArtist}${separator}`));
+
+    return alreadyIncludesArtist ? title : `${artist} - ${title}`;
+}
+
+function parseTrackInfo(output: string, defaultSource: MusicSource, sources: MusicSource[]): ResolvedMusicTrack
 {
     let info: YtDlpInfo;
     try {
@@ -111,16 +148,40 @@ function parseTrackInfo(output: string, defaultSource: MusicSourceId): ResolvedM
         info = info.entries.find((entry): entry is YtDlpInfo => typeof entry === 'object' && entry !== null) ?? {};
     }
 
-    const title = typeof info.title === 'string' ? info.title.trim() : '';
+    const liveStatus = typeof info.live_status === 'string' ? info.live_status.toLowerCase() : '';
+    if (info.is_live === true || ['is_live', 'is_upcoming', 'was_live', 'post_live'].includes(liveStatus)) {
+        throw new MusicTrackNotAllowedError('Livestreams are not allowed.');
+    }
+
+    const title = getDisplayTitle(info);
     const url = typeof info.webpage_url === 'string' ? info.webpage_url : '';
     const durationSeconds = Number(info.duration);
-    if (!title || !url || !Number.isFinite(durationSeconds) || durationSeconds < 1) {
+    if (!title || !url) {
         throw new MusicTrackNotFoundError('The selected item is not a playable song.');
     }
 
+    let webpageUrl: URL;
+    try {
+        webpageUrl = new URL(url);
+    } catch {
+        throw new MusicTrackNotFoundError('The selected item has no valid track URL.');
+    }
+
     const extractor = typeof info.extractor_key === 'string' ? info.extractor_key.toLowerCase() : '';
-    const source: MusicSourceId = extractor.includes('soundcloud') ? 'soundcloud' : defaultSource;
-    return {title, source, url, durationSeconds: Math.floor(durationSeconds)};
+    const sourceId: MusicSourceId = extractor.includes('soundcloud') ? 'soundcloud' : defaultSource.id;
+    const source = sources.find(candidate => candidate.id === sourceId);
+    const trackUrl = source?.normalizeTrackUrl(webpageUrl);
+    if (!trackUrl) {
+        throw new MusicTrackNotAllowedError('Only YouTube Music and SoundCloud tracks are allowed.');
+    }
+    if (!Number.isFinite(durationSeconds) || durationSeconds < 1) {
+        throw new MusicTrackNotFoundError('The selected item has no playable duration.');
+    }
+    if (durationSeconds > MAX_TRACK_DURATION_SECONDS) {
+        throw new MusicTrackTooLongError('Tracks longer than five minutes are not allowed.');
+    }
+
+    return {title, source: sourceId, url: trackUrl, durationSeconds: Math.floor(durationSeconds)};
 }
 
 export default class MusicYtdlp
@@ -147,6 +208,9 @@ export default class MusicYtdlp
             const source = this.sources.find(candidate => candidate.matchesUrl(inputUrl));
             if (!source || !enabledSources.includes(source.id)) {
                 throw new MusicTrackNotFoundError('That link is not from an enabled music source.');
+            }
+            if (!source.supportsUrl(inputUrl)) {
+                throw new MusicTrackNotAllowedError('YouTube video pages, livestreams, and Shorts are not allowed.');
             }
             return this.getTrack(search, source);
         }
@@ -246,9 +310,11 @@ export default class MusicYtdlp
         const output = await this.executeMetadata([
             '--dump-single-json',
             '--no-playlist',
+            '--playlist-items',
+            '1',
             '--no-warnings',
             input,
         ]);
-        return parseTrackInfo(output, source.id);
+        return parseTrackInfo(output, source, this.sources);
     }
 }
