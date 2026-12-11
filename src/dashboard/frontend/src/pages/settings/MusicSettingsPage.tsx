@@ -38,7 +38,7 @@ export function MusicSettingsPage({ server, config, loading, saving, error, save
   return <ServerSettingsLayout server={server} title="Music" description="Enable voice playback and select the supported music sources." error={error} loading={loading} onBack={onBack} onDismissError={onDismissError}>
     <section className="settings-card">
       <div className="card-heading"><span className="card-icon blue"><Icon name="spark"/></span><div><h2>Music playback</h2><p>Members can use the music commands when playback is enabled.</p></div></div>
-      <div className="toggle-row"><span><b>Enable music commands</b><small>Allow members to join voice and play music.</small></span><button type="button" role="switch" aria-checked={config.music_enabled} className={`toggle ${config.music_enabled ? 'on' : ''}`} onClick={() => onConfigChange('music_enabled', !config.music_enabled)}><i/></button></div>
+      <div className="toggle-row"><span><b id="music-enabled-label">Enable music commands</b><small>Disabling blocks new commands but does not stop current playback.</small></span><button type="button" role="switch" aria-labelledby="music-enabled-label" aria-checked={config.music_enabled} className={`toggle ${config.music_enabled ? 'on' : ''}`} onClick={() => onConfigChange('music_enabled', !config.music_enabled)}><i/></button></div>
       <div className="card-fields">
         <div className="trivia-categories-heading"><div><b>Music sources</b><small>At least one source must be enabled.</small></div></div>
         <div className="trivia-category-grid">

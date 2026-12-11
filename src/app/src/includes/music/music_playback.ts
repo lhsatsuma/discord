@@ -1,0 +1,338 @@
+/*
+ * Copyright (c) 2025 Luis Satsuma
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+import {randomUUID} from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {
+    AudioPlayerStatus,
+    StreamType,
+    VoiceConnectionStatus,
+    createAudioPlayer,
+    createAudioResource,
+    type AudioPlayer,
+    type VoiceConnection,
+} from '@discordjs/voice';
+import type {Guild, VoiceBasedChannel} from 'discord.js';
+import log from '#includes/log.ts';
+import MusicPlayer from '#includes/music/music_player.ts';
+import MusicYtdlp, {type MusicAudioStream} from '#includes/music/music_ytdlp.ts';
+import type {MusicSourceId} from '#includes/music/music_source.ts';
+import model_music_queue from '#models/music_queue.ts';
+import model_music_queue_songs from '#models/music_queue_songs.ts';
+import type {musicQueueSong} from '#models/music_queue_songs.ts';
+
+type PlaybackSession = {
+    guildId: string;
+    queueId: string;
+    connection: VoiceConnection;
+    player: AudioPlayer;
+    currentSong: musicQueueSong | null;
+    activeStream: MusicAudioStream | null;
+    pump?: Promise<void>;
+    restartRequested: boolean;
+};
+
+async function removeMusicFile(filePath: string): Promise<void>
+{
+    for (let attempt = 0; attempt < 10; attempt++) {
+        try {
+            await fs.unlink(filePath);
+            return;
+        } catch (error) {
+            const errorCode = error instanceof Error && 'code' in error ? error.code : null;
+            if (errorCode === 'ENOENT') return;
+            if ((errorCode === 'EBUSY' || errorCode === 'EPERM') && attempt < 9) {
+                await new Promise(resolve => setTimeout(resolve, 100));
+                continue;
+            }
+            log.warning(`Could not remove legacy music file ${filePath}: ${error}`);
+            return;
+        }
+    }
+}
+
+async function clearLegacyMusicFiles(queueId: string): Promise<void>
+{
+    const directory = path.resolve(process.cwd(), 'tmp', 'musics', queueId);
+    const files = await fs.readdir(directory, {withFileTypes: true}).catch(error => {
+        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return [];
+        log.warning(`Could not inspect legacy music files in ${directory}: ${error}`);
+        return [];
+    });
+    for (const file of files) {
+        if (!file.isFile() && !file.isSymbolicLink()) continue;
+        await removeMusicFile(path.join(directory, file.name));
+    }
+}
+
+function isConnectionDestroyed(connection: VoiceConnection): boolean
+{
+    return connection.state.status === VoiceConnectionStatus.Destroyed;
+}
+
+export default class MusicPlaybackCoordinator
+{
+    private readonly sessions = new Map<string, PlaybackSession>();
+    private readonly enqueueTails = new Map<string, Promise<void>>();
+    private readonly musicPlayer: MusicPlayer;
+    private readonly musicYtdlp: MusicYtdlp;
+
+    constructor(musicPlayer: MusicPlayer, musicYtdlp: MusicYtdlp)
+    {
+        this.musicPlayer = musicPlayer;
+        this.musicYtdlp = musicYtdlp;
+    }
+
+    async join(guild: Guild, channel: VoiceBasedChannel): Promise<boolean>
+    {
+        if (this.sessions.has(guild.id)) return false;
+        const connection = await this.musicPlayer.join(guild, channel);
+        if (!connection) return false;
+
+        try {
+            const queue = await new model_music_queue().createFreshForServer(guild.id);
+            if (!queue) throw new Error('Could not create a fresh server music queue.');
+            if (queue.previousQueueId) await clearLegacyMusicFiles(queue.previousQueueId);
+            if (isConnectionDestroyed(connection)) throw new Error('Voice connection closed before queue creation.');
+
+            const session: PlaybackSession = {
+                guildId: guild.id,
+                queueId: queue.id,
+                connection,
+                player: createAudioPlayer(),
+                currentSong: null,
+                activeStream: null,
+                restartRequested: false,
+            };
+            this.sessions.set(guild.id, session);
+            connection.once(VoiceConnectionStatus.Destroyed, () => {
+                session.activeStream?.cancel();
+                session.player.stop(true);
+                if (this.sessions.get(guild.id) === session) this.sessions.delete(guild.id);
+            });
+            if (isConnectionDestroyed(connection)) {
+                session.player.stop(true);
+                this.sessions.delete(guild.id);
+                throw new Error('Voice connection closed before playback started.');
+            }
+            connection.subscribe(session.player);
+            this.startPlayback(session);
+            return true;
+        } catch (error) {
+            this.sessions.delete(guild.id);
+            this.musicPlayer.leave(guild.id);
+            throw error;
+        }
+    }
+
+    hasSession(guildId: string): boolean
+    {
+        return this.sessions.has(guildId);
+    }
+
+    async queueTrack(guildId: string, query: string, sources: MusicSourceId[]): Promise<musicQueueSong>
+    {
+        return this.withQueueLock(guildId, async () => {
+            const session = this.sessions.get(guildId);
+            if (!session) throw new Error('Join a voice channel with /music join before playing a song.');
+            const track = await this.musicYtdlp.resolveTrack(query, sources);
+            const songModel = new model_music_queue_songs();
+            const queueNumber = await songModel.nextQueueNumber(session.queueId);
+            if (queueNumber === false) throw new Error('Could not determine the next queue position.');
+
+            const created = await songModel.addSong({
+                id: randomUUID(),
+                queue_id: session.queueId,
+                title: track.title,
+                source: track.source,
+                source_url: track.url,
+                duration_seconds: track.durationSeconds,
+                queue_number: queueNumber,
+                file_path: null,
+            });
+            if (!created) throw new Error('Could not save the song to the queue.');
+
+            this.startPlayback(session);
+            return created;
+        });
+    }
+
+    async listQueue(guildId: string): Promise<{queueId: string; songs: musicQueueSong[]} | null>
+    {
+        let queueId = this.sessions.get(guildId)?.queueId;
+        if (!queueId) {
+            const queue = await new model_music_queue().getOrCreateForServer(guildId);
+            if (!queue) throw new Error('Could not load the server music queue.');
+            queueId = queue.id;
+        }
+        const songs = await new model_music_queue_songs().listForQueue(queueId, false);
+        if (songs === false) throw new Error('Could not load the server music queue.');
+        return {queueId, songs};
+    }
+
+    async skip(guildId: string): Promise<boolean>
+    {
+        const session = this.sessions.get(guildId);
+        if (!session?.currentSong) return false;
+
+        if (!await new model_music_queue_songs().markSkipped(session.currentSong)) {
+            throw new Error('Could not mark the current song as skipped.');
+        }
+        session.currentSong = {...session.currentSong, skipped: true, file_path: null};
+        session.activeStream?.cancel();
+        session.player.stop(true);
+        return true;
+    }
+
+    private async withQueueLock<T>(guildId: string, action: () => Promise<T>): Promise<T>
+    {
+        const previous = this.enqueueTails.get(guildId) ?? Promise.resolve();
+        let release!: () => void;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        const tail = previous.then(() => gate);
+        this.enqueueTails.set(guildId, tail);
+        await previous;
+        try {
+            return await action();
+        } finally {
+            release();
+            if (this.enqueueTails.get(guildId) === tail) this.enqueueTails.delete(guildId);
+        }
+    }
+
+    private startPlayback(session: PlaybackSession): void
+    {
+        if (session.pump) {
+            session.restartRequested = true;
+            return;
+        }
+        const pump = this.runPlayback(session)
+            .catch(error => {
+                log.warning(`Music playback failed for server ${session.guildId}: ${error}`);
+            })
+            .finally(() => {
+                if (session.pump === pump) session.pump = undefined;
+                if (session.restartRequested && !isConnectionDestroyed(session.connection)) {
+                    session.restartRequested = false;
+                    this.startPlayback(session);
+                }
+            });
+        session.pump = pump;
+    }
+
+    private async runPlayback(session: PlaybackSession): Promise<void>
+    {
+        const songModel = new model_music_queue_songs();
+        while (!isConnectionDestroyed(session.connection)) {
+            const songs = await songModel.listForQueue(session.queueId, false);
+            if (songs === false) throw new Error('Could not load the server music queue.');
+            if (!songs.length) return;
+
+            const song = songs[0];
+            session.currentSong = song;
+            try {
+                if (song.skipped) continue;
+                await this.playStream(session, song.source_url);
+
+                if (isConnectionDestroyed(session.connection)) return;
+                if (session.currentSong?.skipped) continue;
+                if (!await songModel.markPlayed(song)) {
+                    throw new Error(`Could not mark song ${song.id} as played.`);
+                }
+            } catch (error) {
+                if (session.currentSong?.skipped || isConnectionDestroyed(session.connection)) continue;
+                log.warning(`Could not play music queue song ${song.id} in server ${session.guildId}: ${error}`);
+                if (!await songModel.markSkipped(song)) {
+                    throw new Error(`Could not mark failed song ${song.id} as skipped.`);
+                }
+            } finally {
+                session.currentSong = null;
+            }
+        }
+    }
+
+    private playStream(session: PlaybackSession, url: string): Promise<void>
+    {
+        const stream = this.musicYtdlp.createAudioStream(url);
+        session.activeStream = stream;
+
+        let resource;
+        try {
+            resource = createAudioResource(stream.output, {inputType: StreamType.Raw});
+        } catch (error) {
+            stream.cancel();
+            const clearActiveStream = () => {
+                if (session.activeStream === stream) session.activeStream = null;
+            };
+            void stream.finished.then(clearActiveStream, clearActiveStream);
+            throw error;
+        }
+
+        return new Promise((resolve, reject) => {
+            let finished = false;
+            const finish = async (playerError?: Error) => {
+                if (finished) return;
+                finished = true;
+                session.player.off('error', onError);
+                session.player.off(AudioPlayerStatus.Idle, onIdle);
+                stream.output.off('error', onError);
+
+                if (playerError) stream.cancel();
+                let streamError: Error | null = null;
+                try {
+                    await stream.finished;
+                } catch (error) {
+                    streamError = error instanceof Error ? error : new Error(String(error));
+                }
+                if (session.activeStream === stream) session.activeStream = null;
+
+                if (session.currentSong?.skipped || isConnectionDestroyed(session.connection)) {
+                    resolve();
+                } else if (playerError || streamError) {
+                    reject(playerError ?? streamError);
+                } else {
+                    resolve();
+                }
+            };
+            const onIdle = () => { void finish(); };
+            const onError = (error: Error) => { void finish(error); };
+            const onStreamFailure = (error: unknown) => {
+                if (session.currentSong?.skipped || isConnectionDestroyed(session.connection)) return;
+                session.player.stop(true);
+                void finish(error instanceof Error ? error : new Error(String(error)));
+            };
+
+            session.player.once(AudioPlayerStatus.Idle, onIdle);
+            session.player.once('error', onError);
+            stream.output.once('error', onError);
+            void stream.finished.catch(onStreamFailure);
+
+            if (session.currentSong?.skipped || isConnectionDestroyed(session.connection)) {
+                stream.cancel();
+                void finish();
+                return;
+            }
+            session.player.play(resource);
+        });
+    }
+}

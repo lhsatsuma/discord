@@ -182,6 +182,26 @@ export default class model_base
 			: await this.insertRecord(values);
 	}
 
+	async deleteByPrimaryKey(value: unknown): Promise<boolean>
+	{
+		const primaryKey = this.getPrimaryKeyColumn();
+		if (!primaryKey) throw new Error(`Cannot delete from ${this.table}: primary key is not defined.`);
+		if (value === undefined || value === null) {
+			throw new Error(`Cannot delete from ${this.table}: primary key value is missing.`);
+		}
+
+		try {
+			const result = await this.query(
+				`DELETE FROM ${this.table} WHERE ${primaryKey} = $1`,
+				[value]
+			);
+			return result.rowCount === 1;
+		} catch (error) {
+			log.warning(`Could not delete a record from ${this.table}: ${error}`);
+			throw new Error(`Could not delete a record from ${this.table}: ${error}`);
+		}
+	}
+
 	async select(fields: string = '*', inner_join: any[] = [], where: string = '', order_by: string = '', limit: number = 0, group_by: string = '', returning: string = ''): Promise<any>
     {
 		try{

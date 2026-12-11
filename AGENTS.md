@@ -44,6 +44,146 @@ Each subsystem guide applies within its directory and supplements this shared gu
 
 Avoid duplicating implementation logic. Extract reused behavior into a helper, model, service, interface, or controller at the correct system boundary. Across applications, share stable API/data contracts and keep implementations local to their compatible runtime.
 
+## Software Engineering Principles
+
+All code generated, modified, or refactored by AI agents MUST follow SOLID principles, Clean Code practices, and established software engineering best practices.
+
+The primary goal is to produce code that is maintainable, readable, reusable, testable, scalable, and easy to extend.
+
+### SOLID Principles
+
+Apply the five SOLID principles consistently:
+
+Single Responsibility Principle (SRP): Each class, method, and function must have a single, well-defined responsibility. Avoid classes or methods that handle multiple unrelated concerns.
+
+Open/Closed Principle (OCP): Design components to allow new functionality through extension without unnecessarily modifying existing, stable code.
+
+Liskov Substitution Principle (LSP): Subtypes must be interchangeable with their base types without changing the expected behavior of the application.
+
+Interface Segregation Principle (ISP): Prefer small, focused interfaces over large interfaces that force implementations to depend on methods they do not need.
+
+Dependency Inversion Principle (DIP): High-level modules must not depend directly on low-level implementation details. Depend on abstractions and use dependency injection where appropriate.
+
+### Clean Code
+
+All code must prioritize readability and simplicity.
+
+Use descriptive, meaningful, and consistent names for variables, functions, classes, interfaces, and methods.
+
+Keep functions and methods small, focused, and limited to a single responsibility.
+
+Avoid deeply nested conditionals and excessive complexity. Prefer early returns and guard clauses when appropriate.
+
+Avoid duplicated code (DRY - Don't Repeat Yourself). Extract reusable logic when it provides a clear benefit.
+
+Avoid unnecessary abstractions, premature optimization, and overengineering.
+
+Keep business logic separate from infrastructure, presentation, and data access concerns.
+
+Avoid magic numbers and magic strings. Use constants, enums, or configuration where appropriate.
+
+Avoid unnecessary comments. Code should be self-explanatory; comments should explain intent, business rules, or non-obvious decisions.
+
+Handle errors and exceptions explicitly. Never silently swallow exceptions or hide failures.
+
+Avoid unnecessary side effects. Functions should have predictable behavior.
+
+Remove dead code, unused variables, obsolete methods, and unnecessary dependencies.
+
+### Architecture and Separation of Concerns
+
+Maintain clear boundaries between application layers and responsibilities.
+
+Follow the existing project architecture and established conventions.
+
+Keep controllers, routes, and entry points thin. Delegate business logic to appropriate application or domain services.
+
+Keep database queries and persistence logic separated from business rules when the architecture supports it.
+
+Use dependency injection instead of tightly coupling components to concrete implementations.
+
+Prefer composition over inheritance unless inheritance provides a clear and justified advantage.
+
+Avoid circular dependencies between modules.
+
+Do not introduce architectural patterns, interfaces, classes, or abstractions without a concrete justification.
+
+### Maintainability and Reusability
+
+Before implementing new functionality, inspect existing code and identify reusable components.
+
+Prefer extending existing functionality over creating duplicated implementations.
+
+Keep modules cohesive and minimize coupling between unrelated components.
+
+Ensure that changes do not introduce unnecessary breaking changes.
+
+Maintain backward compatibility unless explicitly requested otherwise.
+
+Follow the project's existing naming conventions, directory structure, formatting, and coding standards.
+
+### Testing and Reliability
+
+Write unit tests for business logic and critical application behavior.
+
+Write integration tests when multiple components or external dependencies interact.
+
+Cover expected behavior, edge cases, and failure scenarios.
+
+Do not modify or remove existing tests simply to make an implementation pass.
+
+Ensure that refactoring preserves existing functionality.
+
+Never claim that code is tested or working without actually executing the relevant tests or verification commands.
+
+### Code Modification Guidelines
+
+Before modifying code:
+
+Analyze the existing implementation and understand its responsibilities.
+
+Identify dependencies, integrations, and potential side effects.
+
+Check whether existing components can be reused.
+
+Choose the simplest solution that satisfies the requirements while respecting the established architecture.
+
+When implementing changes:
+
+Follow SOLID and Clean Code principles.
+
+Keep changes focused on the requested functionality.
+
+Avoid unrelated modifications and unnecessary refactoring.
+
+Preserve existing behavior unless the requirements explicitly demand a change.
+
+Update or create tests when necessary.
+
+Remove obsolete code introduced or made unnecessary by the changes.
+
+### Decision-Making Rules
+
+When multiple implementations are possible:
+
+Prefer simplicity over complexity.
+
+Prefer readability over clever or overly compact code.
+
+Prefer explicit behavior over implicit behavior.
+
+Prefer composition and dependency injection over tight coupling.
+
+Prefer reusable solutions when reuse is genuinely justified.
+
+Prefer established project conventions over introducing new patterns.
+
+Do not sacrifice maintainability for short-term implementation speed.
+
+IMPORTANT: SOLID and Clean Code principles must be applied pragmatically. Do not introduce unnecessary interfaces, abstractions, design patterns, or additional layers merely to satisfy a principle. Every architectural decision must provide a measurable benefit in readability, maintainability, testability, or extensibility.
+
+If an existing implementation violates these principles, evaluate whether correcting it is necessary for the requested task. Avoid large-scale refactoring unless explicitly requested.
+
 ## Change guidance
 
 - **New-file license requirement:** Start each new first-party text/source file with the full MIT License notice from the repository `LICENSE`, using a valid comment syntax. For PHP, keep `<?php` first and put the notice immediately after. For HTML or Blade, use a suitable comment without moving required declarations. JSON cannot contain comments; use supported `license` metadata where applicable. Do not add headers to binary assets.

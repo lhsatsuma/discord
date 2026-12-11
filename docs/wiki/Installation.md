@@ -210,7 +210,7 @@ pipx ensurepath
 pipx install yt-dlp
 ```
 
-Restart the shell after `pipx ensurepath` if required, then verify both commands with `yt-dlp --version` and `ffmpeg -version`. The bot downloads queued tracks to `src/app/tmp/musics/`; ensure the bot account can write there and that the host has enough temporary disk space.
+Restart the shell after `pipx ensurepath` if required, then verify both commands with `yt-dlp --version` and `ffmpeg -version`. Tracks stream through yt-dlp and FFmpeg without being saved locally. The bot selects a source audio format up to 128 kbps, so playback fails if the source does not offer a format within the bitrate limit. The next `/music join` also removes legacy cached music files for that server queue.
 
 Install PM2 globally and start the two configured processes from `src/app/`:
 

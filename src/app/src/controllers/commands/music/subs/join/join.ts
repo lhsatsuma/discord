@@ -26,7 +26,7 @@ import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 import lang from '#includes/lang.ts';
 import log from '#includes/log.ts';
 import model_servers from '#models/server.ts';
-import {musicPlayer} from '#includes/music.ts';
+import {musicPlayback} from '#includes/music.ts';
 
 export default class music_join extends appSubCommandBase
 {
@@ -54,7 +54,7 @@ export default class music_join extends appSubCommandBase
             await interaction.editReply(lang.translate(this.parentName, 'MUSIC_SERVER_ONLY'));
             return true;
         }
-        if (musicPlayer.hasSession(guild.id)) {
+        if (musicPlayback.hasSession(guild.id)) {
             await interaction.editReply(lang.translate(this.parentName, 'JOIN_ALREADY_CONNECTED'));
             return true;
         }
@@ -87,7 +87,7 @@ export default class music_join extends appSubCommandBase
         }
 
         try {
-            const joined = await musicPlayer.join(guild, channel);
+            const joined = await musicPlayback.join(guild, channel);
             await interaction.editReply(lang.translate(this.parentName, joined ? 'JOIN_CONNECTED' : 'JOIN_ALREADY_CONNECTED', [channel.name]));
         } catch (error) {
             log.warning(`Could not join voice channel ${channel.id} in server ${guild.id}: ${error}`);

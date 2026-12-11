@@ -66,4 +66,37 @@ export default class model_music_queue extends model_base
             return false;
         }
     }
+
+    async createFreshForServer(serverId: string): Promise<{id: string; server: string; previousQueueId: string | null} | false>
+    {
+        try {
+            if (!await this.beginTransaction()) return false;
+
+            const existing = await this.select(
+                'id, server',
+                [],
+                `server = ${this.bind(serverId)} FOR UPDATE`
+            );
+            const previousQueueId = existing.rows[0]?.id ?? null;
+            if (previousQueueId && !await this.deleteByPrimaryKey(previousQueueId)) {
+                throw new Error('Could not delete the previous music queue.');
+            }
+
+            const created = await this.save({server: serverId}, {forceInsert: true});
+            if (!created) throw new Error('Could not insert a fresh music queue.');
+            if (!await this.commit()) throw new Error('Could not commit the fresh music queue.');
+
+            return {
+                id: created.id,
+                server: created.server,
+                previousQueueId,
+            };
+        } catch (error) {
+            await this.rollBack().catch(rollbackError => {
+                log.warning(`Could not roll back music queue creation for server ${serverId}: ${rollbackError}`);
+            });
+            log.warning(`Could not create fresh music queue for server ${serverId}: ${error}`);
+            return false;
+        }
+    }
 }

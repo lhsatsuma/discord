@@ -25,7 +25,7 @@ import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 import lang from '#includes/lang.ts';
 import log from '#includes/log.ts';
 import model_servers from '#models/server.ts';
-import {musicPlayer} from '#includes/music.ts';
+import {musicPlayback} from '#includes/music.ts';
 
 export default class music_skip extends appSubCommandBase
 {
@@ -58,7 +58,7 @@ export default class music_skip extends appSubCommandBase
             return true;
         }
         try {
-            const skipped = await musicPlayer.skip(guildId);
+            const skipped = await musicPlayback.skip(guildId);
             await interaction.editReply(lang.translate(this.parentName, skipped ? 'SKIP_DONE' : 'SKIP_NOT_PLAYING'));
         } catch (error) {
             log.warning(`Could not skip the current song in server ${guildId}: ${error}`);

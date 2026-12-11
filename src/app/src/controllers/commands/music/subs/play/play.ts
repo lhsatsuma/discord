@@ -20,12 +20,12 @@
  * SOFTWARE.
  */
 
-import {SlashCommandSubcommandBuilder, type ChatInputCommandInteraction} from 'discord.js';
+import {SlashCommandSubcommandBuilder, type ChatInputCommandInteraction, type VoiceBasedChannel} from 'discord.js';
 import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 import lang from '#includes/lang.ts';
 import log from '#includes/log.ts';
 import model_servers from '#models/server.ts';
-import {MusicTrackNotFoundError, musicPlayer} from '#includes/music.ts';
+import {MusicTrackNotFoundError, musicPlayback} from '#includes/music.ts';
 
 export default class music_play extends appSubCommandBase
 {
@@ -49,11 +49,12 @@ export default class music_play extends appSubCommandBase
 
     async execute(interaction: ChatInputCommandInteraction)
     {
-        const guildId = interaction.guildId;
-        if (!guildId) {
+        const guild = interaction.guild;
+        if (!guild) {
             await interaction.editReply(lang.translate(this.parentName, 'MUSIC_SERVER_ONLY'));
             return true;
         }
+        const guildId = guild.id;
         const settings = await new model_servers().getServerSettings(guildId);
         if (settings === false) {
             await interaction.editReply(lang.translate('globals', 'DB_ERROR'));
@@ -63,13 +64,34 @@ export default class music_play extends appSubCommandBase
             await interaction.editReply(lang.translate(this.parentName, 'MUSIC_DISABLED'));
             return true;
         }
-        if (!musicPlayer.hasSession(guildId)) {
-            await interaction.editReply(lang.translate(this.parentName, 'PLAY_NOT_CONNECTED'));
-            return true;
+        if (!musicPlayback.hasSession(guildId)) {
+            let channel: VoiceBasedChannel | null = null;
+            try {
+                const member = await guild.members.fetch(interaction.user.id);
+                channel = member.voice.channel;
+            } catch (error) {
+                log.warning(`Could not find voice state for ${interaction.user.id} in server ${guildId}: ${error}`);
+            }
+            if (!channel) {
+                await interaction.editReply(lang.translate(this.parentName, 'PLAY_NO_VOICE_CHANNEL'));
+                return true;
+            }
+
+            try {
+                const joined = await musicPlayback.join(guild, channel);
+                if (!joined && !musicPlayback.hasSession(guildId)) {
+                    await interaction.editReply(lang.translate(this.parentName, 'JOIN_FAILED'));
+                    return true;
+                }
+            } catch (error) {
+                log.warning(`Could not auto-join voice channel ${channel.id} in server ${guildId}: ${error}`);
+                await interaction.editReply(lang.translate(this.parentName, 'JOIN_FAILED'));
+                return true;
+            }
         }
 
         try {
-            const song = await musicPlayer.queueTrack(
+            const song = await musicPlayback.queueTrack(
                 guildId,
                 interaction.options.getString(lang.translate(this.parentName, 'SUBCMD_PLAY_OPTION_SEARCH_NAME'), true),
                 settings.music_sources

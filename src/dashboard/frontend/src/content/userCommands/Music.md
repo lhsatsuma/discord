@@ -24,8 +24,12 @@ SOFTWARE.
 
 Music commands are available when a server administrator enables music and selects at least one source in the dashboard. The bot host must have `yt-dlp` and FFmpeg installed.
 
-- `/music join [channel]` — join the selected voice channel, or your current voice channel when omitted.
-- `/music play <search>` — search by title or provide a YouTube or SoundCloud link. YouTube is searched first, then SoundCloud.
+Tracks stream through yt-dlp and FFmpeg without being saved locally. The bot selects a source audio format up to 128 kbps; a track may fail if its source has no audio format within that limit.
+
+Disabling music blocks new commands, but does not stop playback already in progress.
+
+- `/music join [channel]` — join the selected voice channel, or your current voice channel when omitted. Each successful join starts a fresh queue and removes the previous queue and its songs.
+- `/music play <search>` — search by title or provide a YouTube or SoundCloud link. If the bot is disconnected and you are in a voice channel, it joins you automatically. YouTube is searched first, then SoundCloud.
 - `/music queue` — show songs that are waiting to play.
 - `/music skip` — skip the current song.
 

@@ -19,7 +19,7 @@ import appSubCommandBase from '#includes/commands/appSubCommandBase.ts';
 import lang from '#includes/lang.ts';
 import log from '#includes/log.ts';
 import model_servers from '#models/server.ts';
-import {musicPlayer} from '#includes/music.ts';
+import {musicPlayback} from '#includes/music.ts';
 
 export default class music_queue extends appSubCommandBase
 {
@@ -53,7 +53,7 @@ export default class music_queue extends appSubCommandBase
         }
 
         try {
-            const queue = await musicPlayer.listQueue(guildId);
+            const queue = await musicPlayback.listQueue(guildId);
             if (!queue?.songs.length) {
                 await interaction.editReply(lang.translate(this.parentName, 'QUEUE_EMPTY'));
                 return true;
