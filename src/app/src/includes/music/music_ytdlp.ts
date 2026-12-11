@@ -41,7 +41,7 @@ type ChildProcessResult = {code: number | null; error: Error | null};
 type MetadataExecutor = (args: string[], timeoutMs?: number) => Promise<string>;
 export type ProcessSpawner = typeof spawn;
 
-const MAX_TRACK_DURATION_SECONDS = 5 * 60;
+const MAX_TRACK_DURATION_SECONDS = 7 * 60;
 
 export type MusicAudioStream = {
     output: Readable;
@@ -178,7 +178,7 @@ function parseTrackInfo(output: string, defaultSource: MusicSource, sources: Mus
         throw new MusicTrackNotFoundError('The selected item has no playable duration.');
     }
     if (durationSeconds > MAX_TRACK_DURATION_SECONDS) {
-        throw new MusicTrackTooLongError('Tracks longer than five minutes are not allowed.');
+        throw new MusicTrackTooLongError('Tracks longer than seven minutes are not allowed.');
     }
 
     return {title, source: sourceId, url: trackUrl, durationSeconds: Math.floor(durationSeconds)};

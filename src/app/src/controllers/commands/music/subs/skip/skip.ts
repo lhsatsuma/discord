@@ -29,7 +29,7 @@ import {musicPlayback} from '#includes/music.ts';
 
 export default class music_skip extends appSubCommandBase
 {
-    deferEphemeral = true;
+    deferEphemeral = false;
     parentName = 'music';
     name = 'skip';
 
@@ -58,8 +58,14 @@ export default class music_skip extends appSubCommandBase
             return true;
         }
         try {
-            const skipped = await musicPlayback.skip(guildId);
-            await interaction.editReply(lang.translate(this.parentName, skipped ? 'SKIP_DONE' : 'SKIP_NOT_PLAYING'));
+            const skippedSong = await musicPlayback.skip(guildId);
+            const message = skippedSong
+                ? lang.translate(this.parentName, 'SKIP_DONE', [skippedSong.title, interaction.user.id])
+                : lang.translate(this.parentName, 'SKIP_NOT_PLAYING');
+            await interaction.editReply({
+                content: message,
+                allowedMentions: {parse: []},
+            });
         } catch (error) {
             log.warning(`Could not skip the current song in server ${guildId}: ${error}`);
             await interaction.editReply(lang.translate('globals', 'DB_ERROR'));

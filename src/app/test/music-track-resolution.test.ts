@@ -80,10 +80,10 @@ test('falls back to SoundCloud when YouTube has no playable result', async () =>
     assert.equal(queries[1], 'scsearch1:track name');
 });
 
-test('accepts YouTube Music tracks up to and including five minutes', async () => {
+test('accepts YouTube Music tracks up to and including seven minutes', async () => {
     const musicYtdlp = new MusicYtdlp([new YoutubeMusicSource()], async () => JSON.stringify({
         title: 'YouTube Music track',
-        duration: 300,
+        duration: 420,
         webpage_url: 'https://www.youtube.com/watch?v=track-id',
         extractor_key: 'YoutubeMusicSearch',
     }));
@@ -92,7 +92,7 @@ test('accepts YouTube Music tracks up to and including five minutes', async () =
 
     assert.equal(track.title, 'YouTube Music track');
     assert.equal(track.source, 'youtube');
-    assert.equal(track.durationSeconds, 300);
+    assert.equal(track.durationSeconds, 420);
     assert.equal(track.url, 'https://music.youtube.com/watch?v=track-id');
 });
 
@@ -148,7 +148,7 @@ test('rejects YouTube Shorts results instead of falling back to SoundCloud', asy
     assertYoutubeMusicSearchUrl(queries[0], 'track name');
 });
 
-test('rejects livestreams and tracks longer than five minutes', async t => {
+test('rejects livestreams and tracks longer than seven minutes', async t => {
     await t.test('livestream metadata', async () => {
         const musicYtdlp = new MusicYtdlp([new SoundcloudMusicSource()], async () => JSON.stringify({
             title: 'Live stream',
@@ -163,10 +163,10 @@ test('rejects livestreams and tracks longer than five minutes', async t => {
         );
     });
 
-    await t.test('duration over the limit', async () => {
+    await t.test('duration over seven minutes', async () => {
         const musicYtdlp = new MusicYtdlp([new SoundcloudMusicSource()], async () => JSON.stringify({
             title: 'Long track',
-            duration: 300.1,
+            duration: 420.1,
             webpage_url: 'https://soundcloud.com/artist/track',
             extractor_key: 'Soundcloud',
         }));

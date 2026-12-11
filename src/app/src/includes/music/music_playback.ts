@@ -34,6 +34,7 @@ import {
 } from '@discordjs/voice';
 import type {Guild, VoiceBasedChannel} from 'discord.js';
 import log from '#includes/log.ts';
+import lang from '#includes/lang.ts';
 import MusicPlayer from '#includes/music/music_player.ts';
 import MusicYtdlp, {type MusicAudioStream} from '#includes/music/music_ytdlp.ts';
 import type {MusicSourceId, ResolvedMusicTrack} from '#includes/music/music_source.ts';
@@ -156,6 +157,18 @@ export default class MusicPlaybackCoordinator
         return this.sessions.has(guildId);
     }
 
+    leave(guildId: string): boolean
+    {
+        const session = this.sessions.get(guildId);
+        if (!session) return false;
+
+        this.musicPlayer.leave(guildId);
+        session.activeStream?.cancel();
+        session.player.stop(true);
+        this.sessions.delete(guildId);
+        return true;
+    }
+
     async setAnnouncementChannel(guildId: string, channelId: string): Promise<void>
     {
         const session = this.sessions.get(guildId);
@@ -220,18 +233,19 @@ export default class MusicPlaybackCoordinator
         return {queueId, songs};
     }
 
-    async skip(guildId: string): Promise<boolean>
+    async skip(guildId: string): Promise<musicQueueSong | false>
     {
         const session = this.sessions.get(guildId);
         if (!session?.currentSong) return false;
+        const skippedSong = session.currentSong;
 
-        if (!await new model_music_queue_songs().markSkipped(session.currentSong)) {
+        if (!await new model_music_queue_songs().markSkipped(skippedSong)) {
             throw new Error('Could not mark the current song as skipped.');
         }
-        session.currentSong = {...session.currentSong, skipped: true, file_path: null};
+        session.currentSong = {...skippedSong, skipped: true, file_path: null};
         session.activeStream?.cancel();
         session.player.stop(true);
-        return true;
+        return skippedSong;
     }
 
     private async withQueueLock<T>(guildId: string, action: () => Promise<T>): Promise<T>
@@ -273,12 +287,18 @@ export default class MusicPlaybackCoordinator
     private async runPlayback(session: PlaybackSession): Promise<void>
     {
         const songModel = new model_music_queue_songs();
+        let lastCompletedSong: musicQueueSong | null = null;
         while (!isConnectionDestroyed(session.connection)) {
             const songs = await songModel.listForQueue(session.queueId, false);
             if (songs === false) throw new Error('Could not load the server music queue.');
-            if (!songs.length) return;
+            if (isConnectionDestroyed(session.connection)) return;
+            if (!songs.length) {
+                if (lastCompletedSong) void this.announceQueueFinished(session, lastCompletedSong);
+                return;
+            }
 
             const song = songs[0];
+            lastCompletedSong = null;
             session.currentSong = song;
             try {
                 if (song.skipped) continue;
@@ -289,6 +309,7 @@ export default class MusicPlaybackCoordinator
                 if (!await songModel.markPlayed(song)) {
                     throw new Error(`Could not mark song ${song.id} as played.`);
                 }
+                lastCompletedSong = song;
             } catch (error) {
                 if (session.currentSong?.skipped || isConnectionDestroyed(session.connection)) continue;
                 log.warning(`Could not play music queue song ${song.id} in server ${session.guildId}: ${error}`);
@@ -374,9 +395,27 @@ export default class MusicPlaybackCoordinator
 
     private async announceNowPlaying(session: PlaybackSession, song: musicQueueSong): Promise<void>
     {
+        const requester = /^\d{17,20}$/.test(song.created_by) ? `<@${song.created_by}>` : '@unknown';
+        await this.sendQueueAnnouncement(
+            session,
+            `Playing song ${song.title} requested by ${requester}`,
+            song.id
+        );
+    }
+
+    private async announceQueueFinished(session: PlaybackSession, song: musicQueueSong): Promise<void>
+    {
+        await this.sendQueueAnnouncement(
+            session,
+            lang.translate('music', 'QUEUE_PLAYBACK_FINISHED', [song.title]),
+            song.id
+        );
+    }
+
+    private async sendQueueAnnouncement(session: PlaybackSession, content: string, songId: string): Promise<void>
+    {
         const channelId = session.announcementChannelId;
         if (!channelId) return;
-
         try {
             const channel = await session.guild.client.channels.fetch(channelId);
             if (!channel || !channel.isTextBased() || !('send' in channel) || typeof channel.send !== 'function') {
@@ -384,13 +423,12 @@ export default class MusicPlaybackCoordinator
                 return;
             }
 
-            const requester = /^\d{17,20}$/.test(song.created_by) ? `<@${song.created_by}>` : '@unknown';
             await channel.send({
-                content: `Playing song ${song.title} requested by ${requester}`,
+                content,
                 allowedMentions: {parse: []},
             });
         } catch (error) {
-            log.warning(`Could not announce music queue song ${song.id} in channel ${channelId}: ${error}`);
+            log.warning(`Could not announce music queue song ${songId} in channel ${channelId}: ${error}`);
         }
     }
 }
