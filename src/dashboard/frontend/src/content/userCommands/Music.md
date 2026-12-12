@@ -24,7 +24,7 @@ SOFTWARE.
 
 Music commands are available when a server administrator enables music and selects at least one source in the dashboard. The bot host must have `yt-dlp` and FFmpeg installed.
 
-Tracks stream through yt-dlp and FFmpeg without being saved locally. The bot selects a source audio format up to 128 kbps and plays it at 50% volume; a track may fail if its source has no audio format within that limit.
+Tracks stream through yt-dlp and FFmpeg without being saved locally. The bot prefers a source audio format up to 128 kbps, falls back to the best available audio format if needed, and plays it at 50% volume.
 
 YouTube may require sign-in verification for automated requests. A bot administrator can configure the optional `YTDLP_COOKIES_FILE` environment variable on the bot host; cookies are credentials and must be kept private.
 
