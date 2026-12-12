@@ -30,9 +30,9 @@ export {MusicSource} from '#includes/music/music_source.ts';
 export {default as YoutubeMusicSource} from '#includes/music/music_source_youtube.ts';
 export {default as SoundcloudMusicSource} from '#includes/music/music_source_soundcloud.ts';
 export {
+    MusicPlaylistNotSupportedError,
     MusicTrackNotAllowedError,
     MusicTrackNotFoundError,
-    MusicTrackTooLongError,
 } from '#includes/music/music_ytdlp.ts';
 export {default as MusicYtdlp} from '#includes/music/music_ytdlp.ts';
 export {default as MusicPlayer} from '#includes/music/music_player.ts';

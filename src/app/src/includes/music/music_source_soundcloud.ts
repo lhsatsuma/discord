@@ -31,6 +31,13 @@ export default class SoundcloudMusicSource extends MusicSource
         'm.soundcloud.com',
         'on.soundcloud.com',
     ];
+
+    supportsPlaylistUrl(url: URL): boolean
+    {
+        return url.hostname.toLowerCase() !== 'on.soundcloud.com'
+            && /^\/[^/]+\/sets\/[^/]+\/?$/.test(url.pathname);
+    }
+
     searchQuery(query: string): string
     {
         return `scsearch1:${query}`;

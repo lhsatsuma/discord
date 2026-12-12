@@ -39,6 +39,18 @@ export default class YoutubeMusicSource extends MusicSource
             && /^\/watch\/?$/.test(url.pathname);
     }
 
+    supportsPlaylistUrl(url: URL): boolean
+    {
+        return url.hostname.toLowerCase() === 'music.youtube.com'
+            && /^\/playlist\/?$/.test(url.pathname)
+            && url.searchParams.has('list');
+    }
+
+    isPlaylistUrlUnsupported(url: URL): boolean
+    {
+        return this.supportsPlaylistUrl(url) && url.searchParams.get('list')?.startsWith('RD') === true;
+    }
+
     normalizeTrackUrl(url: URL): string | null
     {
         if (this.supportsUrl(url)) return url.toString();
