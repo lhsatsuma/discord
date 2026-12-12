@@ -32,6 +32,7 @@ type YtDlpInfo = {
     uploader?: unknown;
     duration?: unknown;
     webpage_url?: unknown;
+    url?: unknown;
     extractor_key?: unknown;
     entries?: unknown;
     is_live?: unknown;
@@ -41,8 +42,6 @@ type ChildProcessResult = {code: number | null; error: Error | null};
 type MetadataExecutor = (args: string[], timeoutMs?: number) => Promise<string>;
 export type ProcessSpawner = typeof spawn;
 
-const MAX_TRACK_DURATION_SECONDS = 7 * 60;
-
 export type MusicAudioStream = {
     output: Readable;
     finished: Promise<void>;
@@ -51,7 +50,7 @@ export type MusicAudioStream = {
 
 export class MusicTrackNotFoundError extends Error {}
 export class MusicTrackNotAllowedError extends Error {}
-export class MusicTrackTooLongError extends Error {}
+export class MusicPlaylistNotSupportedError extends Error {}
 export class MusicToolError extends Error {}
 
 function runYtDlp(args: string[], timeoutMs = 180_000): Promise<string>
@@ -177,11 +176,40 @@ function parseTrackInfo(output: string, defaultSource: MusicSource, sources: Mus
     if (!Number.isFinite(durationSeconds) || durationSeconds < 1) {
         throw new MusicTrackNotFoundError('The selected item has no playable duration.');
     }
-    if (durationSeconds > MAX_TRACK_DURATION_SECONDS) {
-        throw new MusicTrackTooLongError('Tracks longer than seven minutes are not allowed.');
+    return {title, source: sourceId, url: trackUrl, durationSeconds: Math.floor(durationSeconds)};
+}
+
+function parsePlaylistTracks(output: string, source: MusicSource, sources: MusicSource[]): ResolvedMusicTrack[]
+{
+    let playlist: YtDlpInfo;
+    try {
+        playlist = JSON.parse(output) as YtDlpInfo;
+    } catch {
+        throw new MusicToolError('yt-dlp did not return valid playlist information.');
     }
 
-    return {title, source: sourceId, url: trackUrl, durationSeconds: Math.floor(durationSeconds)};
+    if (!Array.isArray(playlist.entries)) {
+        throw new MusicTrackNotFoundError('The provided link is not a playable playlist.');
+    }
+
+    const tracks: ResolvedMusicTrack[] = [];
+    for (const entry of playlist.entries) {
+        if (typeof entry !== 'object' || entry === null) continue;
+        try {
+            const info = entry as YtDlpInfo;
+            const webpageUrl = typeof info.webpage_url === 'string'
+                ? info.webpage_url
+                : typeof info.url === 'string' ? info.url : '';
+            tracks.push(parseTrackInfo(JSON.stringify({...info, webpage_url: webpageUrl}), source, sources));
+        } catch (error) {
+            if (error instanceof MusicTrackNotAllowedError || error instanceof MusicTrackNotFoundError) continue;
+            throw error;
+        }
+    }
+    if (!tracks.length) {
+        throw new MusicTrackNotFoundError('The playlist has no playable songs.');
+    }
+    return tracks;
 }
 
 export default class MusicYtdlp
@@ -224,6 +252,24 @@ export default class MusicYtdlp
             }
         }
         throw new MusicTrackNotFoundError('No matching track was found.');
+    }
+
+    async resolveTracks(search: string, enabledSources: MusicSourceId[]): Promise<ResolvedMusicTrack[]>
+    {
+        const inputUrl = this.parseUrl(search);
+        if (inputUrl) {
+            const source = this.sources.find(candidate => candidate.matchesUrl(inputUrl));
+            if (source?.supportsPlaylistUrl(inputUrl)) {
+                if (source.isPlaylistUrlUnsupported(inputUrl)) {
+                    throw new MusicPlaylistNotSupportedError('YouTube Music radio playlists are not supported.');
+                }
+                if (!enabledSources.includes(source.id)) {
+                    throw new MusicTrackNotFoundError('That link is not from an enabled music source.');
+                }
+                return this.getPlaylistTracks(search, source);
+            }
+        }
+        return [await this.resolveTrack(search, enabledSources)];
     }
 
     createAudioStream(url: string): MusicAudioStream
@@ -316,5 +362,17 @@ export default class MusicYtdlp
             input,
         ]);
         return parseTrackInfo(output, source, this.sources);
+    }
+
+    private async getPlaylistTracks(input: string, source: MusicSource): Promise<ResolvedMusicTrack[]>
+    {
+        const output = await this.executeMetadata([
+            '--dump-single-json',
+            '--flat-playlist',
+            '--no-warnings',
+            '--yes-playlist',
+            input,
+        ]);
+        return parsePlaylistTracks(output, source, this.sources);
     }
 }

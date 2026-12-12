@@ -193,30 +193,65 @@ export default class MusicPlaybackCoordinator
         return this.musicYtdlp.resolveTrack(query, sources);
     }
 
+    resolveTracks(query: string, sources: MusicSourceId[]): Promise<ResolvedMusicTrack[]>
+    {
+        return this.musicYtdlp.resolveTracks(query, sources);
+    }
+
     async queueResolvedTrack(guildId: string, track: ResolvedMusicTrack, requesterId: string): Promise<musicQueueSong>
     {
+        const [song] = await this.queueResolvedTracks(guildId, [track], requesterId);
+        return song;
+    }
+
+    async queueResolvedTracks(
+        guildId: string,
+        tracks: ResolvedMusicTrack[],
+        requesterId: string
+    ): Promise<musicQueueSong[]>
+    {
+        if (!tracks.length) throw new Error('At least one music track is required to add songs to the queue.');
+
         return this.withQueueLock(guildId, async () => {
             const session = this.sessions.get(guildId);
             if (!session) throw new Error('Join a voice channel with /music join before playing a song.');
             const songModel = new model_music_queue_songs();
-            const queueNumber = await songModel.nextQueueNumber(session.queueId);
-            if (queueNumber === false) throw new Error('Could not determine the next queue position.');
+            if (!await songModel.beginTransaction()) throw new Error('Could not start a music queue transaction.');
 
-            const created = await songModel.addSong({
-                id: randomUUID(),
-                queue_id: session.queueId,
-                title: track.title,
-                source: track.source,
-                source_url: track.url,
-                duration_seconds: track.durationSeconds,
-                queue_number: queueNumber,
-                file_path: null,
-                created_by: requesterId,
-            });
-            if (!created) throw new Error('Could not save the song to the queue.');
+            let createdSongs: musicQueueSong[];
+            try {
+                const nextQueueNumber = await songModel.nextQueueNumber(session.queueId);
+                if (nextQueueNumber === false) throw new Error('Could not determine the next queue position.');
+
+                createdSongs = [];
+                for (const [index, track] of tracks.entries()) {
+                    const created = await songModel.addSong({
+                        id: randomUUID(),
+                        queue_id: session.queueId,
+                        title: track.title,
+                        source: track.source,
+                        source_url: track.url,
+                        duration_seconds: track.durationSeconds,
+                        queue_number: nextQueueNumber + index,
+                        file_path: null,
+                        created_by: requesterId,
+                    });
+                    if (!created) throw new Error(`Could not save playlist song ${index + 1} to the queue.`);
+                    createdSongs.push(created);
+                }
+                if (!await songModel.commit()) throw new Error('Could not commit music queue songs.');
+            } catch (error) {
+                try {
+                    const rolledBack = await songModel.rollBack();
+                    if (!rolledBack) log.warning(`Could not roll back music queue songs for server ${guildId}.`);
+                } catch (rollbackError) {
+                    log.warning(`Could not roll back music queue songs for server ${guildId}: ${rollbackError}`);
+                }
+                throw error;
+            }
 
             this.startPlayback(session);
-            return created;
+            return createdSongs;
         });
     }
 

@@ -26,9 +26,9 @@ import lang from '#includes/lang.ts';
 import log from '#includes/log.ts';
 import model_servers from '#models/server.ts';
 import {
+    MusicPlaylistNotSupportedError,
     MusicTrackNotAllowedError,
     MusicTrackNotFoundError,
-    MusicTrackTooLongError,
     musicPlayback,
 } from '#includes/music.ts';
 
@@ -84,7 +84,7 @@ export default class music_play extends appSubCommandBase
         }
 
         try {
-            const track = await musicPlayback.resolveTrack(
+            const tracks = await musicPlayback.resolveTracks(
                 interaction.options.getString(lang.translate(this.parentName, 'SUBCMD_PLAY_OPTION_SEARCH_NAME'), true),
                 settings.music_sources
             );
@@ -97,15 +97,18 @@ export default class music_play extends appSubCommandBase
             }
 
             await musicPlayback.setAnnouncementChannel(guildId, interaction.channelId);
-            const song = await musicPlayback.queueResolvedTrack(guildId, track, interaction.user.id);
-            await interaction.editReply(lang.translate(this.parentName, 'PLAY_QUEUED', [song.title, song.queue_number]));
+            const songs = await musicPlayback.queueResolvedTracks(guildId, tracks, interaction.user.id);
+            const message = songs.length === 1
+                ? lang.translate(this.parentName, 'PLAY_QUEUED', [songs[0].title, songs[0].queue_number])
+                : lang.translate(this.parentName, 'PLAYLIST_QUEUED', [songs.length, songs[0].queue_number]);
+            await interaction.editReply(message);
         } catch (error) {
-            if (error instanceof MusicTrackNotAllowedError) {
-                await interaction.editReply(lang.translate(this.parentName, 'PLAY_NOT_ALLOWED'));
+            if (error instanceof MusicPlaylistNotSupportedError) {
+                await interaction.editReply(lang.translate(this.parentName, 'PLAYLIST_NOT_SUPPORTED'));
                 return true;
             }
-            if (error instanceof MusicTrackTooLongError) {
-                await interaction.editReply(lang.translate(this.parentName, 'PLAY_TOO_LONG'));
+            if (error instanceof MusicTrackNotAllowedError) {
+                await interaction.editReply(lang.translate(this.parentName, 'PLAY_NOT_ALLOWED'));
                 return true;
             }
             if (error instanceof MusicTrackNotFoundError) {

@@ -37,7 +37,8 @@ process.env.TZ = 'UTC';
 const {
     default: MusicYtdlp,
     MusicTrackNotAllowedError,
-    MusicTrackTooLongError,
+    MusicTrackNotFoundError,
+    MusicPlaylistNotSupportedError,
 } = await import('../src/includes/music/music_ytdlp.ts');
 const [{default: YoutubeMusicSource}, {default: SoundcloudMusicSource}] = await Promise.all([
     import('../src/includes/music/music_source_youtube.ts'),
@@ -80,10 +81,10 @@ test('falls back to SoundCloud when YouTube has no playable result', async () =>
     assert.equal(queries[1], 'scsearch1:track name');
 });
 
-test('accepts YouTube Music tracks up to and including seven minutes', async () => {
+test('accepts YouTube Music tracks longer than seven minutes', async () => {
     const musicYtdlp = new MusicYtdlp([new YoutubeMusicSource()], async () => JSON.stringify({
         title: 'YouTube Music track',
-        duration: 420,
+        duration: 544,
         webpage_url: 'https://www.youtube.com/watch?v=track-id',
         extractor_key: 'YoutubeMusicSearch',
     }));
@@ -92,8 +93,70 @@ test('accepts YouTube Music tracks up to and including seven minutes', async () 
 
     assert.equal(track.title, 'YouTube Music track');
     assert.equal(track.source, 'youtube');
-    assert.equal(track.durationSeconds, 420);
+    assert.equal(track.durationSeconds, 544);
     assert.equal(track.url, 'https://music.youtube.com/watch?v=track-id');
+});
+
+test('resolves YouTube Music playlist entries without a duration limit', async () => {
+    let metadataArgs: string[] = [];
+    const musicYtdlp = new MusicYtdlp([new YoutubeMusicSource()], async args => {
+        metadataArgs = args;
+        return JSON.stringify({
+            title: 'Playlist',
+            entries: [
+                {
+                    title: 'Long song',
+                    duration: 900,
+                    url: 'https://music.youtube.com/watch?v=track-one',
+                },
+                {
+                    title: 'Another song',
+                    duration: 240,
+                    webpage_url: 'https://www.youtube.com/watch?v=track-two',
+                    extractor_key: 'YoutubeMusic',
+                },
+            ],
+        });
+    });
+
+    const tracks = await musicYtdlp.resolveTracks(
+        'https://music.youtube.com/playlist?list=PLplaylist-id',
+        ['youtube']
+    );
+
+    assert.ok(metadataArgs.includes('--yes-playlist'));
+    assert.ok(metadataArgs.includes('--flat-playlist'));
+    assert.ok(!metadataArgs.includes('--no-playlist'));
+    assert.ok(!metadataArgs.includes('--playlist-items'));
+    assert.deepEqual(tracks.map(track => track.title), ['Long song', 'Another song']);
+    assert.deepEqual(tracks.map(track => track.durationSeconds), [900, 240]);
+    assert.deepEqual(tracks.map(track => track.url), [
+        'https://music.youtube.com/watch?v=track-one',
+        'https://music.youtube.com/watch?v=track-two',
+    ]);
+});
+
+test('resolves SoundCloud playlist entries', async () => {
+    const musicYtdlp = new MusicYtdlp([new SoundcloudMusicSource()], async args => {
+        assert.ok(args.includes('--yes-playlist'));
+        return JSON.stringify({
+            entries: [{
+                title: 'SoundCloud playlist track',
+                duration: 720,
+                webpage_url: 'https://soundcloud.com/artist/track',
+                extractor_key: 'Soundcloud',
+            }],
+        });
+    });
+
+    const tracks = await musicYtdlp.resolveTracks(
+        'https://soundcloud.com/artist/sets/playlist',
+        ['soundcloud']
+    );
+
+    assert.equal(tracks.length, 1);
+    assert.equal(tracks[0].source, 'soundcloud');
+    assert.equal(tracks[0].durationSeconds, 720);
 });
 
 test('uses source artist metadata in the title instead of the search text', async () => {
@@ -148,7 +211,7 @@ test('rejects YouTube Shorts results instead of falling back to SoundCloud', asy
     assertYoutubeMusicSearchUrl(queries[0], 'track name');
 });
 
-test('rejects livestreams and tracks longer than seven minutes', async t => {
+test('rejects livestreams', async t => {
     await t.test('livestream metadata', async () => {
         const musicYtdlp = new MusicYtdlp([new SoundcloudMusicSource()], async () => JSON.stringify({
             title: 'Live stream',
@@ -162,34 +225,31 @@ test('rejects livestreams and tracks longer than seven minutes', async t => {
             MusicTrackNotAllowedError
         );
     });
+});
 
-    await t.test('duration over seven minutes', async () => {
-        const musicYtdlp = new MusicYtdlp([new SoundcloudMusicSource()], async () => JSON.stringify({
-            title: 'Long track',
-            duration: 420.1,
-            webpage_url: 'https://soundcloud.com/artist/track',
-            extractor_key: 'Soundcloud',
-        }));
-
-        await assert.rejects(
-            () => musicYtdlp.resolveTrack('long track', ['soundcloud']),
-            MusicTrackTooLongError
-        );
+test('rejects a playlist URL from a disabled source', async () => {
+    const musicYtdlp = new MusicYtdlp([new YoutubeMusicSource()], async () => {
+        throw new Error('yt-dlp should not be called for a disabled source');
     });
 
-    await t.test('YouTube Music search result over the limit', async () => {
-        const musicYtdlp = new MusicYtdlp([new YoutubeMusicSource()], async () => JSON.stringify({
-            title: 'Faroeste Caboclo',
-            duration: 544,
-            webpage_url: 'https://www.youtube.com/watch?v=track-id',
-            extractor_key: 'YoutubeMusicSearch',
-        }));
+    await assert.rejects(
+        () => musicYtdlp.resolveTracks('https://music.youtube.com/playlist?list=PLplaylist-id', []),
+        MusicTrackNotFoundError
+    );
+});
 
-        await assert.rejects(
-            () => musicYtdlp.resolveTrack('Faroeste Caboclo', ['youtube']),
-            MusicTrackTooLongError
-        );
+test('rejects YouTube Music radio playlists unsupported by yt-dlp', async () => {
+    let metadataRequested = false;
+    const musicYtdlp = new MusicYtdlp([new YoutubeMusicSource()], async () => {
+        metadataRequested = true;
+        return '';
     });
+
+    await assert.rejects(
+        () => musicYtdlp.resolveTracks('https://music.youtube.com/playlist?list=RDATG02zs97E', ['youtube']),
+        MusicPlaylistNotSupportedError
+    );
+    assert.equal(metadataRequested, false);
 });
 
 test('does not treat a YouTube tool failure as a missing result or try SoundCloud', async () => {

@@ -40,6 +40,16 @@ export abstract class MusicSource
         return this.hostnames.includes(url.hostname.toLowerCase());
     }
 
+    supportsPlaylistUrl(_url: URL): boolean
+    {
+        return false;
+    }
+
+    isPlaylistUrlUnsupported(_url: URL): boolean
+    {
+        return false;
+    }
+
     supportsUrl(url: URL): boolean
     {
         return this.matchesUrl(url);
