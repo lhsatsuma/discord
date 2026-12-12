@@ -53,7 +53,8 @@ export default class VoiceStateUpdate
                 return;
             }
 
-            log.debug(`[${newState.guild.id}][Event][VoiceStateUpdate][${member}] trigger`);
+            log.debug(`[${newState.guild?.name}#${newState.channelId}@${member.nickname}] [VoiceStateUpdate] trigger`);
+
             const settings = await new model_servers().getServerSettings(newState.guild.id);
             if (settings === false) {
                 log.warning(`Could not load voice update setting for guild ${newState.guild.id}.`);

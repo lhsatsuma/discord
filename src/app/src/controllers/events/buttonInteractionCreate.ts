@@ -41,6 +41,8 @@ export default class buttonInteractionCreate
             if (!interaction.isButton()) return;
             // pagination.djs handles these controls through its own collector.
             if (interaction.customId.startsWith('paginate-')) return;
+
+            log.debug(`[${interaction.guild?.name}#${interaction.channelId}@${interaction.user.username}] [buttonInteraction] ${interaction.customId}`);
             const buttonId = interaction.customId.split(':', 1)[0];
             const settings = interaction.guildId
                 ? await new model_servers().getServerSettings(interaction.guildId)
