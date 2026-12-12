@@ -24,6 +24,7 @@ import {spawn, type ChildProcessWithoutNullStreams} from 'node:child_process';
 import type {Readable} from 'node:stream';
 import type {MusicSource, MusicSourceId, ResolvedMusicTrack} from '#includes/music/music_source.ts';
 import config from '#includes/config.ts';
+import log from '#includes/log.ts';
 
 type YtDlpInfo = {
     title?: unknown;
@@ -40,7 +41,7 @@ type YtDlpInfo = {
     live_status?: unknown;
 };
 type ChildProcessResult = {code: number | null; error: Error | null};
-type MetadataExecutor = (args: string[], timeoutMs?: number) => Promise<string>;
+type MetadataExecutor = (args: string[], timeoutMs?: number, includeStderr?: boolean) => Promise<string>;
 export type ProcessSpawner = typeof spawn;
 
 export type MusicAudioStream = {
@@ -61,6 +62,30 @@ function getYtDlpCookieArgs(): string[]
     return cookieFile ? ['--cookies', cookieFile] : [];
 }
 
+function getYtDlpRuntimeArgs(): string[]
+{
+    return ['--js-runtimes', `node:${process.execPath}`];
+}
+
+function getSafeUrlLabel(url: string): string
+{
+    try {
+        const parsed = new URL(url);
+        const videoId = parsed.searchParams.get('v');
+        return videoId
+            ? `${parsed.origin}${parsed.pathname} (v=${videoId})`
+            : `${parsed.origin}${parsed.pathname}`;
+    } catch {
+        return 'unknown URL';
+    }
+}
+
+function redactCookiesPath(output: string): string
+{
+    const cookieFile = config.YTDLP_COOKIES_FILE.trim();
+    return cookieFile ? output.split(cookieFile).join('[redacted cookies path]') : output;
+}
+
 function createYtDlpError(message: string): Error
 {
     if (/sign in to confirm.{0,80}not a bot/i.test(message)) {
@@ -69,7 +94,7 @@ function createYtDlpError(message: string): Error
     return new MusicToolError(message);
 }
 
-function runYtDlp(args: string[], timeoutMs = 180_000): Promise<string>
+function runYtDlp(args: string[], timeoutMs = 180_000, includeStderr = false): Promise<string>
 {
     return new Promise((resolve, reject) => {
         const child = spawn('yt-dlp', args, {windowsHide: true});
@@ -99,7 +124,8 @@ function runYtDlp(args: string[], timeoutMs = 180_000): Promise<string>
             if (outputTooLarge) {
                 reject(new MusicToolError('yt-dlp returned too much track information.'));
             } else if (code === 0) {
-                resolve(stdout.trim());
+                const output = includeStderr ? `${stdout.trim()}\n${stderr.trim()}` : stdout.trim();
+                resolve(output.trim());
             } else {
                 reject(createYtDlpError(stderr.trim() || `yt-dlp exited with status ${code}.`));
             }
@@ -297,6 +323,7 @@ export default class MusicYtdlp
             '--no-playlist',
             '--no-progress',
             '--no-warnings',
+            ...getYtDlpRuntimeArgs(),
             ...getYtDlpCookieArgs(),
             '--format', 'bestaudio[abr<=128]/bestaudio/best',
             '--output', '-',
@@ -343,11 +370,16 @@ export default class MusicYtdlp
             if (ytDlp.exitCode === null && ytDlp.signalCode === null) ytDlp.kill();
             if (ffmpeg.exitCode === null && ffmpeg.signalCode === null) ffmpeg.kill();
         };
-        const finished = Promise.all([ytDlpExit, ffmpegExit]).then(([ytDlpResult, ffmpegResult]) => {
+        const finished = Promise.all([ytDlpExit, ffmpegExit]).then(async ([ytDlpResult, ffmpegResult]) => {
             if (cancelled) return;
             const error = processFailure('yt-dlp', ytDlpResult, ytDlpStderr)
                 ?? processFailure('ffmpeg', ffmpegResult, ffmpegStderr);
-            if (error) throw error;
+            if (error) {
+                if (/requested format is not available/i.test(ytDlpStderr)) {
+                    await this.logAvailableFormats(url);
+                }
+                throw error;
+            }
         });
         void finished.catch(() => undefined);
 
@@ -373,12 +405,13 @@ export default class MusicYtdlp
 
     private async getTrack(input: string, source: MusicSource): Promise<ResolvedMusicTrack>
     {
-        const output = await this.executeMetadata([
+        const output = await this.executeMetadataWithDiagnostics([
             '--dump-single-json',
             '--no-playlist',
             '--playlist-items',
             '1',
             '--no-warnings',
+            ...getYtDlpRuntimeArgs(),
             ...getYtDlpCookieArgs(),
             input,
         ]);
@@ -387,14 +420,50 @@ export default class MusicYtdlp
 
     private async getPlaylistTracks(input: string, source: MusicSource): Promise<ResolvedMusicTrack[]>
     {
-        const output = await this.executeMetadata([
+        const output = await this.executeMetadataWithDiagnostics([
             '--dump-single-json',
             '--flat-playlist',
             '--no-warnings',
             '--yes-playlist',
+            ...getYtDlpRuntimeArgs(),
             ...getYtDlpCookieArgs(),
             input,
         ]);
         return parsePlaylistTracks(output, source, this.sources);
+    }
+
+    private async executeMetadataWithDiagnostics(args: string[]): Promise<string>
+    {
+        try {
+            return await this.executeMetadata(args);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            const input = args[args.length - 1];
+            if (input && /requested format is not available/i.test(message)) {
+                await this.logAvailableFormats(input);
+            }
+            throw error;
+        }
+    }
+
+    private async logAvailableFormats(url: string): Promise<void>
+    {
+        const urlLabel = getSafeUrlLabel(url);
+        const cookies = config.YTDLP_COOKIES_FILE.trim() ? 'configured' : 'not configured';
+        log.warning(`yt-dlp could not select a format for ${urlLabel} (cookies ${cookies}); requesting available formats for diagnosis.`);
+        try {
+            const formats = await this.executeMetadata([
+                '--verbose',
+                '--list-formats',
+                '--no-playlist',
+                ...getYtDlpRuntimeArgs(),
+                ...getYtDlpCookieArgs(),
+                url,
+            ], 30_000, true);
+            log.warning(`Available yt-dlp formats for ${urlLabel}:\n${redactCookiesPath(formats).slice(0, 12_000) || '(no formats returned)'}`);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            log.warning(`Could not retrieve yt-dlp formats for ${urlLabel}: ${redactCookiesPath(message).slice(0, 12_000)}`);
+        }
     }
 }

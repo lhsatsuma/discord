@@ -65,6 +65,8 @@ test('streams yt-dlp output through the transcoder process with configured cooki
         assert.ok(commandArgs.get('yt-dlp')?.includes('--cookies'));
         const ytDlpArgs = commandArgs.get('yt-dlp') ?? [];
         assert.equal(ytDlpArgs[ytDlpArgs.indexOf('--cookies') + 1], 'C:\\private\\youtube-cookies.txt');
+        assert.ok(ytDlpArgs.includes('--js-runtimes'));
+        assert.equal(ytDlpArgs[ytDlpArgs.indexOf('--js-runtimes') + 1], `node:${process.execPath}`);
         assert.equal(ytDlpArgs[ytDlpArgs.indexOf('--format') + 1], 'bestaudio[abr<=128]/bestaudio/best');
         assert.ok(!commandArgs.get('ffmpeg')?.includes('--cookies'));
     } finally {
@@ -87,4 +89,32 @@ test('cancelling a stream terminates both child processes', async () => {
 
     assert.equal(children.length, 2);
     assert.ok(children.every(child => child.killed));
+});
+
+test('lists available formats when yt-dlp cannot select one', async () => {
+    const diagnosticArgs: string[][] = [];
+    let diagnosticIncludedStderr = false;
+    const processSpawner: ProcessSpawner = (command, _args, options) => {
+        const script = command === 'yt-dlp'
+            ? "process.stderr.write('ERROR: Requested format is not available.\\n'); process.exit(1)"
+            : "process.stdin.resume(); process.stdin.on('end', () => process.exit(1))";
+        return spawn(process.execPath, ['-e', script], options);
+    };
+    const executeMetadata = async (args: string[], _timeout: number | undefined, includeStderr?: boolean) => {
+        diagnosticArgs.push(args);
+        diagnosticIncludedStderr = includeStderr === true;
+        return 'format table';
+    };
+    const musicYtdlp = new MusicYtdlp([new SoundcloudMusicSource()], executeMetadata, processSpawner);
+    const stream = musicYtdlp.createAudioStream('https://soundcloud.com/artist/track');
+
+    await assert.rejects(stream.finished, /Requested format is not available/);
+
+    assert.equal(diagnosticArgs.length, 1);
+    assert.ok(diagnosticArgs[0].includes('--list-formats'));
+    assert.ok(diagnosticArgs[0].includes('--verbose'));
+    assert.ok(diagnosticArgs[0].includes('--js-runtimes'));
+    assert.equal(diagnosticArgs[0][diagnosticArgs[0].indexOf('--js-runtimes') + 1], `node:${process.execPath}`);
+    assert.ok(diagnosticIncludedStderr);
+    assert.ok(diagnosticArgs[0].includes('https://soundcloud.com/artist/track'));
 });

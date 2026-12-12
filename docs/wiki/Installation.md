@@ -207,10 +207,10 @@ Install the external music tools on the bot host and make sure `yt-dlp` and `ffm
 sudo apt-get update
 sudo apt-get install -y ffmpeg pipx
 pipx ensurepath
-pipx install yt-dlp
+pipx install "yt-dlp[default]"
 ```
 
-Restart the shell after `pipx ensurepath` if required, then verify both commands with `yt-dlp --version` and `ffmpeg -version`. Tracks stream through yt-dlp and FFmpeg without being saved locally. The bot prefers audio-only formats up to 128 kbps, then falls back to the best available format with audio if none match.
+The `default` dependency group installs yt-dlp's YouTube challenge solver scripts. The bot also tells yt-dlp to use the Node.js runtime already required by the bot. Restart the shell after `pipx ensurepath` if required, then verify both commands with `yt-dlp --version` and `ffmpeg -version`. Tracks stream through yt-dlp and FFmpeg without being saved locally. The bot prefers audio-only formats up to 128 kbps, then falls back to the best available format with audio if none match.
 
 YouTube may block automated yt-dlp requests with a sign-in verification. If this happens, configure `YTDLP_COOKIES_FILE` in `src/app/.env` to the path of a valid Netscape-format YouTube cookies file. Keep the file outside the repository, restrict access to the bot service account, and never commit or share it; cookies are credentials and expire. Restart the bot with `pm2 restart ecosystem.config.cjs --update-env` after changing the setting. The next `/music join` also removes legacy cached music files for that server queue.
 

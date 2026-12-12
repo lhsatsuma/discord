@@ -119,6 +119,41 @@ test('passes the configured cookies file to yt-dlp metadata requests', async () 
 
     assert.ok(args[0].includes('--cookies'));
     assert.equal(args[0][args[0].indexOf('--cookies') + 1], 'C:\\private\\youtube-cookies.txt');
+    assert.ok(args[0].includes('--js-runtimes'));
+    assert.equal(args[0][args[0].indexOf('--js-runtimes') + 1], `node:${process.execPath}`);
+});
+
+test('lists available formats when metadata resolution reports no matching format', async () => {
+    const originalCookiesFile = config.YTDLP_COOKIES_FILE;
+    const requests: string[][] = [];
+    let diagnosticIncludedStderr = false;
+    const metadataError = new Error('ERROR: [youtube] Requested format is not available.');
+    config.YTDLP_COOKIES_FILE = 'C:\\private\\youtube-cookies.txt';
+    const musicYtdlp = new MusicYtdlp([new YoutubeMusicSource()], async (args, _timeout, includeStderr) => {
+        requests.push(args);
+        if (args.includes('--dump-single-json')) throw metadataError;
+        diagnosticIncludedStderr = includeStderr === true;
+        return 'format table';
+    });
+
+    try {
+        await assert.rejects(
+            () => musicYtdlp.resolveTrack('https://music.youtube.com/watch?v=track-id', ['youtube']),
+            error => error === metadataError
+        );
+    } finally {
+        config.YTDLP_COOKIES_FILE = originalCookiesFile;
+    }
+
+    assert.equal(requests.length, 2);
+    assert.ok(requests[1].includes('--list-formats'));
+    assert.ok(requests[1].includes('--verbose'));
+    assert.ok(requests[1].includes('--js-runtimes'));
+    assert.equal(requests[1][requests[1].indexOf('--js-runtimes') + 1], `node:${process.execPath}`);
+    assert.ok(diagnosticIncludedStderr);
+    assert.ok(!requests[1].includes('--dump-single-json'));
+    assert.equal(requests[1][requests[1].indexOf('--cookies') + 1], 'C:\\private\\youtube-cookies.txt');
+    assert.equal(requests[1][requests[1].length - 1], 'https://music.youtube.com/watch?v=track-id');
 });
 
 test('resolves YouTube Music playlist entries without a duration limit', async () => {
