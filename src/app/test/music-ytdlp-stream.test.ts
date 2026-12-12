@@ -65,7 +65,7 @@ test('streams yt-dlp output through the transcoder process with configured cooki
         assert.ok(commandArgs.get('yt-dlp')?.includes('--cookies'));
         const ytDlpArgs = commandArgs.get('yt-dlp') ?? [];
         assert.equal(ytDlpArgs[ytDlpArgs.indexOf('--cookies') + 1], 'C:\\private\\youtube-cookies.txt');
-        assert.equal(ytDlpArgs[ytDlpArgs.indexOf('--format') + 1], 'bestaudio[abr<=128]/bestaudio');
+        assert.equal(ytDlpArgs[ytDlpArgs.indexOf('--format') + 1], 'bestaudio[abr<=128]/bestaudio/best');
         assert.ok(!commandArgs.get('ffmpeg')?.includes('--cookies'));
     } finally {
         config.YTDLP_COOKIES_FILE = originalCookiesFile;

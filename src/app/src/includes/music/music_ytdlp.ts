@@ -298,7 +298,7 @@ export default class MusicYtdlp
             '--no-progress',
             '--no-warnings',
             ...getYtDlpCookieArgs(),
-            '--format', 'bestaudio[abr<=128]/bestaudio',
+            '--format', 'bestaudio[abr<=128]/bestaudio/best',
             '--output', '-',
             url,
         ], {windowsHide: true});
