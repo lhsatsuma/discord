@@ -8,7 +8,7 @@
     "type": "module",
     "scripts": {
         "build": "tsc --noEmit",
-        "test": "node --test test/model-inserts.test.ts",
+        "test": "node --test test/model-inserts.test.ts test/music-track-resolution.test.ts test/music-queue.test.ts test/music-ytdlp-stream.test.ts",
         "app": "node --env-file=.env --trace-deprecation src/run.ts",
         "scheduler": "node --env-file=.env --trace-deprecation src/runScheduler.ts"
     },
@@ -22,10 +22,12 @@
         "#src/*": "./src/*"
     },
     "dependencies": {
+        "@discordjs/voice": "^0.19.2",
         "colors": "^1.4.0",
         "discord.js": "^14.27",
         "imgur": "^2.3.0",
         "node-cron": "^4.6",
+        "opusscript": "^0.0.8",
         "pagination.djs": "^4.0.18",
         "pg": "^8.23.0",
         "pidusage": "^4.1.0",

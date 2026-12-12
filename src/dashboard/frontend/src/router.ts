@@ -86,7 +86,7 @@ export function normalizeCurrentPathname(): string {
 
 export function resolveRoute(pathname: string): DashboardRoute {
   const normalizedPath = normalizePathname(pathname)
-  const serverRoute = normalizedPath.match(/^\/dashboard\/servers\/(\d+)(?:\/(autoban|memes|channels|voice|welcome|locale|trivia|twitch|court))?$/)
+  const serverRoute = normalizedPath.match(/^\/dashboard\/servers\/(\d+)(?:\/(autoban|memes|channels|voice|welcome|locale|trivia|twitch|court|music))?$/)
   const page = serverRoute
     ? (serverRoute[2] as SettingGroup | undefined) || 'server'
     : staticRoutes[normalizedPath] || (normalizedPath.startsWith('/dashboard/') ? 'home' : 'login')

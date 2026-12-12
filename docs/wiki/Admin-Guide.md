@@ -20,6 +20,7 @@ The dashboard checks your Discord server permissions before showing or saving se
 - **Welcome message:** enable the message, choose its channel, and edit its text. Use `[@user]` to mention the new member. The final message must fit Discord's 2,000-character limit.
 - **Trivia:** choose enabled question categories and set the daily question limit from 1 to 100 per player.
 - **Community Court:** choose the text channel for cases, trials, and reports, and set the voting period from 1 to 168 hours. Cases are posted publicly when opened; arguments and responses update the same post. Voting starts after both sides participate. Reports are posted in the configured channel and visible to members who can access it.
+- **Music:** enable or disable music commands and choose YouTube and/or SoundCloud as music sources.
 
 Saved settings are stored in PostgreSQL. The dashboard clears the bot's Redis settings cache after a successful save.
 

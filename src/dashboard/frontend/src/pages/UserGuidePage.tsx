@@ -27,6 +27,7 @@ import hangmanGuide from '../content/userCommands/Hangman.md?raw'
 import jankenponGuide from '../content/userCommands/Jankenpon.md?raw'
 import ticTacToeGuide from '../content/userCommands/Tic-tac-toe.md?raw'
 import triviaGuide from '../content/userCommands/Trivia.md?raw'
+import musicGuide from '../content/userCommands/Music.md?raw'
 import jokesGuide from '../content/userCommands/Jokes.md?raw'
 import memesGuide from '../content/userCommands/Memes.md?raw'
 import pickupLinesGuide from '../content/userCommands/Pickup-Lines.md?raw'
@@ -54,6 +55,7 @@ const userGuideGroups = [
     { label: 'Jankenpon', id: 'jankenpon', content: jankenponGuide },
     { label: 'Tic-tac-toe', id: 'tic-tac-toe', content: ticTacToeGuide },
     { label: 'Trivia', id: 'trivia', content: triviaGuide },
+    { label: 'Music', id: 'music', content: musicGuide },
   ] },
   { title: 'Entertainment', sections: [
     { label: 'Jokes', id: 'jokes', content: jokesGuide },

@@ -100,6 +100,7 @@ class AdminConfigController extends Controller
                 'twitch_broadcaster_channels',
                 'twitch_notification_message', 'twitch_mention_role_id',
                 'court_channel_id', 'court_vote_hours',
+                'music_enabled', 'music_sources',
             ]);
             $configValue = static function (string $code) use ($serverConfig): ?string {
                 $config = $serverConfig->get($code);
@@ -108,6 +109,16 @@ class AdminConfigController extends Controller
             };
             $twitchChannels = json_decode($configValue('twitch_broadcaster_channels') ?? '[]', true);
             $twitchChannels = is_array($twitchChannels) ? array_values(array_filter($twitchChannels, 'is_string')) : [];
+            $musicSources = json_decode($configValue('music_sources') ?? '["youtube","soundcloud"]', true);
+            $musicSources = is_array($musicSources)
+                ? array_values(array_intersect(
+                    ['youtube', 'soundcloud'],
+                    array_unique(array_filter($musicSources, 'is_string')),
+                ))
+                : ['youtube', 'soundcloud'];
+            if ($musicSources === []) {
+                $musicSources = ['youtube', 'soundcloud'];
+            }
             $locale = $configValue('locale');
             $locale = in_array($locale, self::SUPPORTED_LOCALES, true) ? $locale : self::DEFAULT_LOCALE;
             $availableTriviaCategoryIds = TriviaCategory::idsForLocale($locale);
@@ -156,6 +167,8 @@ class AdminConfigController extends Controller
                     'twitch_mention_role_id' => $configValue('twitch_mention_role_id'),
                     'court_channel_id' => $configValue('court_channel_id'),
                     'court_vote_hours' => (int) ($configValue('court_vote_hours') ?? 24),
+                    'music_enabled' => filter_var($configValue('music_enabled') ?? true, FILTER_VALIDATE_BOOLEAN),
+                    'music_sources' => $musicSources,
                 ],
                 'trivia_categories' => TriviaCategory::catalog()->map(static fn (TriviaCategory $category): array => [
                     'id' => (string) $category->id,
@@ -220,6 +233,9 @@ class AdminConfigController extends Controller
                 'birthday_channels.*' => ['required', 'string', 'regex:/^[0-9]{17,20}$/', 'distinct'],
                 'court_channel_id' => ['sometimes', 'nullable', 'string', 'regex:/^[0-9]{17,20}$/'],
                 'court_vote_hours' => ['sometimes', 'integer', 'between:1,168'],
+                'music_enabled' => ['sometimes', 'boolean'],
+                'music_sources' => ['sometimes', 'array', 'min:1', 'max:2'],
+                'music_sources.*' => ['required', 'string', 'in:youtube,soundcloud', 'distinct'],
             ]);
             if ($data === []) {
                 throw ValidationException::withMessages(['config' => 'Submit at least one server setting to save.']);
@@ -364,6 +380,12 @@ class AdminConfigController extends Controller
             }
             if (array_key_exists('court_vote_hours', $data)) {
                 $configValues['court_vote_hours'] = ['integer', (string) $data['court_vote_hours']];
+            }
+            if (array_key_exists('music_enabled', $data)) {
+                $configValues['music_enabled'] = ['boolean', $data['music_enabled'] ? 'true' : 'false'];
+            }
+            if (array_key_exists('music_sources', $data)) {
+                $configValues['music_sources'] = ['text', json_encode(array_values($data['music_sources']), JSON_THROW_ON_ERROR)];
             }
 
             $updated = DB::transaction(function () use ($serverId, $data, $configValues, $userId): int {

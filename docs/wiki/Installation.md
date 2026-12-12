@@ -13,6 +13,7 @@ The repository paths are:
 - PHP 8.3 or newer with the PHP extensions required by Laravel and the PostgreSQL/Redis drivers.
 - Composer 2.2 or newer (Laravel 13 requires Composer Runtime API 2.2+).
 - Node.js 22 or newer and npm.
+- Python 3, `yt-dlp`, and FFmpeg on the bot host for music downloads and audio playback.
 - PostgreSQL and Redis reachable by the bot and dashboard backend.
 - Nginx with PHP-FPM configured for the installed PHP version.
 - A Discord application with OAuth2 credentials and the bot credentials.
@@ -199,6 +200,17 @@ cp .env-example .env
 ```
 
 Fill in `.env` with the Discord bot credentials, PostgreSQL connection, Redis URL, and any optional Reddit/Imgur credentials used by enabled features. Set `DISCORD_BOT_SEND_COMMANDS_API=true` if this installation should publish or update application commands through the Discord API.
+
+Install the external music tools on the bot host and make sure `yt-dlp` and `ffmpeg` are available on the PATH used by PM2. On Debian/Ubuntu:
+
+```sh
+sudo apt-get update
+sudo apt-get install -y ffmpeg pipx
+pipx ensurepath
+pipx install yt-dlp
+```
+
+Restart the shell after `pipx ensurepath` if required, then verify both commands with `yt-dlp --version` and `ffmpeg -version`. Tracks stream through yt-dlp and FFmpeg without being saved locally. The bot selects a source audio format up to 128 kbps, so playback fails if the source does not offer a format within the bitrate limit. The next `/music join` also removes legacy cached music files for that server queue.
 
 Install PM2 globally and start the two configured processes from `src/app/`:
 
