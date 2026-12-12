@@ -32,6 +32,7 @@ class config
     TZ: string = '';
     DISCORD_BOT_HEARTBEAT: number = 0;
     DISCORD_BOT_ADMIN_CHANNEL: string = '';
+    YTDLP_COOKIES_FILE: string = '';
 
     DB_HOST: string = '';
     DB_USER: string = '';
@@ -80,6 +81,7 @@ class config
         this.TZ = process.env.TZ ?? 'America/Sao_Paulo';
         this.DISCORD_BOT_HEARTBEAT = Number(process.env.DISCORD_BOT_HEARTBEAT ?? 0);
         this.DISCORD_BOT_ADMIN_CHANNEL = process.env.DISCORD_BOT_ADMIN_CHANNEL ?? '';
+        this.YTDLP_COOKIES_FILE = process.env.YTDLP_COOKIES_FILE ?? '';
 
         this.DB_HOST = process.env.DB_HOST ?? '';
         this.DB_USER = process.env.DB_USER ?? '';

@@ -21,6 +21,7 @@
   "PLAY_NO_VOICE_CHANNEL": "Entre em um canal de voz antes de usar `/musica tocar`; o bot pode entrar automaticamente no seu canal.",
   "PLAY_NOT_FOUND": "Nenhuma música reproduzível foi encontrada nas fontes ativadas.",
   "PLAY_NOT_ALLOWED": "Este item não é uma faixa de música permitida. Use YouTube Music ou SoundCloud; páginas de vídeo do YouTube, Shorts e transmissões ao vivo não são permitidos.",
+  "PLAY_AUTH_REQUIRED": "O YouTube bloqueou esta solicitação. Peça ao administrador do bot para configurar YTDLP_COOKIES_FILE com um arquivo de cookies válido no servidor do bot.",
   "PLAYLIST_NOT_SUPPORTED": "Playlists de rádio/mix do YouTube Music (RD...) não são compatíveis. Use o link de uma playlist comum.",
   "PLAY_QUEUED": "Adicionada **{0}** à fila na posição {1}.",
   "PLAYLIST_QUEUED": "Adicionadas {0} músicas da playlist à fila a partir da posição {1}.",

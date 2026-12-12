@@ -26,6 +26,8 @@ Music commands are available when a server administrator enables music and selec
 
 Tracks stream through yt-dlp and FFmpeg without being saved locally. The bot selects a source audio format up to 128 kbps and plays it at 50% volume; a track may fail if its source has no audio format within that limit.
 
+YouTube may require sign-in verification for automated requests. A bot administrator can configure the optional `YTDLP_COOKIES_FILE` environment variable on the bot host; cookies are credentials and must be kept private.
+
 Disabling music blocks new commands, but does not stop playback already in progress.
 
 - `/music join [channel]` — join the selected voice channel, or your current voice channel when omitted. Each successful join starts a fresh queue and removes the previous queue and its songs.

@@ -40,22 +40,35 @@ const [{default: MusicYtdlp}, {default: SoundcloudMusicSource}] = await Promise.
     import('../src/includes/music/music_ytdlp.ts'),
     import('../src/includes/music/music_source_soundcloud.ts'),
 ]);
+const {default: config} = await import('../src/includes/config.ts');
 
-test('streams yt-dlp output through the transcoder process', async () => {
+test('streams yt-dlp output through the transcoder process with configured cookies', async () => {
+    const originalCookiesFile = config.YTDLP_COOKIES_FILE;
+    config.YTDLP_COOKIES_FILE = 'C:\\private\\youtube-cookies.txt';
+    const commandArgs = new Map<string, string[]>();
     const processSpawner: ProcessSpawner = (command, _args, options) => {
+        commandArgs.set(command, _args);
         const script = command === 'yt-dlp'
             ? "process.stdout.write(Buffer.from('music-data'))"
             : 'process.stdin.pipe(process.stdout)';
         return spawn(process.execPath, ['-e', script], options);
     };
-    const musicYtdlp = new MusicYtdlp([new SoundcloudMusicSource()], undefined, processSpawner);
-    const stream = musicYtdlp.createAudioStream('https://soundcloud.com/artist/track');
-    const chunks: Buffer[] = [];
+    try {
+        const musicYtdlp = new MusicYtdlp([new SoundcloudMusicSource()], undefined, processSpawner);
+        const stream = musicYtdlp.createAudioStream('https://soundcloud.com/artist/track');
+        const chunks: Buffer[] = [];
 
-    for await (const chunk of stream.output) chunks.push(Buffer.from(chunk));
-    await stream.finished;
+        for await (const chunk of stream.output) chunks.push(Buffer.from(chunk));
+        await stream.finished;
 
-    assert.equal(Buffer.concat(chunks).toString(), 'music-data');
+        assert.equal(Buffer.concat(chunks).toString(), 'music-data');
+        assert.ok(commandArgs.get('yt-dlp')?.includes('--cookies'));
+        const ytDlpArgs = commandArgs.get('yt-dlp') ?? [];
+        assert.equal(ytDlpArgs[ytDlpArgs.indexOf('--cookies') + 1], 'C:\\private\\youtube-cookies.txt');
+        assert.ok(!commandArgs.get('ffmpeg')?.includes('--cookies'));
+    } finally {
+        config.YTDLP_COOKIES_FILE = originalCookiesFile;
+    }
 });
 
 test('cancelling a stream terminates both child processes', async () => {

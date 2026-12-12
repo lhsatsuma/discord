@@ -30,6 +30,7 @@ export {MusicSource} from '#includes/music/music_source.ts';
 export {default as YoutubeMusicSource} from '#includes/music/music_source_youtube.ts';
 export {default as SoundcloudMusicSource} from '#includes/music/music_source_soundcloud.ts';
 export {
+    MusicAuthenticationRequiredError,
     MusicPlaylistNotSupportedError,
     MusicTrackNotAllowedError,
     MusicTrackNotFoundError,

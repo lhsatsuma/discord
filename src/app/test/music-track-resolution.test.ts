@@ -44,6 +44,7 @@ const [{default: YoutubeMusicSource}, {default: SoundcloudMusicSource}] = await 
     import('../src/includes/music/music_source_youtube.ts'),
     import('../src/includes/music/music_source_soundcloud.ts'),
 ]);
+const {default: config} = await import('../src/includes/config.ts');
 
 const soundCloudTrack = JSON.stringify({
     title: 'SoundCloud result',
@@ -95,6 +96,29 @@ test('accepts YouTube Music tracks longer than seven minutes', async () => {
     assert.equal(track.source, 'youtube');
     assert.equal(track.durationSeconds, 544);
     assert.equal(track.url, 'https://music.youtube.com/watch?v=track-id');
+});
+
+test('passes the configured cookies file to yt-dlp metadata requests', async () => {
+    const originalCookiesFile = config.YTDLP_COOKIES_FILE;
+    const args: string[][] = [];
+    config.YTDLP_COOKIES_FILE = 'C:\\private\\youtube-cookies.txt';
+    try {
+        const musicYtdlp = new MusicYtdlp([new YoutubeMusicSource()], async requestArgs => {
+            args.push(requestArgs);
+            return JSON.stringify({
+                title: 'Track',
+                duration: 120,
+                webpage_url: 'https://music.youtube.com/watch?v=track-id',
+            });
+        });
+
+        await musicYtdlp.resolveTrack('https://music.youtube.com/watch?v=track-id', ['youtube']);
+    } finally {
+        config.YTDLP_COOKIES_FILE = originalCookiesFile;
+    }
+
+    assert.ok(args[0].includes('--cookies'));
+    assert.equal(args[0][args[0].indexOf('--cookies') + 1], 'C:\\private\\youtube-cookies.txt');
 });
 
 test('resolves YouTube Music playlist entries without a duration limit', async () => {

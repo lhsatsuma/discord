@@ -23,6 +23,7 @@
 import {spawn, type ChildProcessWithoutNullStreams} from 'node:child_process';
 import type {Readable} from 'node:stream';
 import type {MusicSource, MusicSourceId, ResolvedMusicTrack} from '#includes/music/music_source.ts';
+import config from '#includes/config.ts';
 
 type YtDlpInfo = {
     title?: unknown;
@@ -51,7 +52,22 @@ export type MusicAudioStream = {
 export class MusicTrackNotFoundError extends Error {}
 export class MusicTrackNotAllowedError extends Error {}
 export class MusicPlaylistNotSupportedError extends Error {}
+export class MusicAuthenticationRequiredError extends Error {}
 export class MusicToolError extends Error {}
+
+function getYtDlpCookieArgs(): string[]
+{
+    const cookieFile = config.YTDLP_COOKIES_FILE.trim();
+    return cookieFile ? ['--cookies', cookieFile] : [];
+}
+
+function createYtDlpError(message: string): Error
+{
+    if (/sign in to confirm.{0,80}not a bot/i.test(message)) {
+        return new MusicAuthenticationRequiredError(message);
+    }
+    return new MusicToolError(message);
+}
 
 function runYtDlp(args: string[], timeoutMs = 180_000): Promise<string>
 {
@@ -85,7 +101,7 @@ function runYtDlp(args: string[], timeoutMs = 180_000): Promise<string>
             } else if (code === 0) {
                 resolve(stdout.trim());
             } else {
-                reject(new MusicToolError(stderr.trim() || `yt-dlp exited with status ${code}.`));
+                reject(createYtDlpError(stderr.trim() || `yt-dlp exited with status ${code}.`));
             }
         });
     });
@@ -103,7 +119,10 @@ function waitForChild(child: ChildProcessWithoutNullStreams): Promise<ChildProce
 function processFailure(name: string, result: ChildProcessResult, stderr: string): Error | null
 {
     if (result.error) return new MusicToolError(`Could not start ${name}: ${result.error.message}`);
-    if (result.code !== 0) return new MusicToolError(stderr.trim() || `${name} exited with status ${result.code}.`);
+    if (result.code !== 0) {
+        const message = stderr.trim() || `${name} exited with status ${result.code}.`;
+        return name === 'yt-dlp' ? createYtDlpError(message) : new MusicToolError(message);
+    }
     return null;
 }
 
@@ -278,6 +297,7 @@ export default class MusicYtdlp
             '--no-playlist',
             '--no-progress',
             '--no-warnings',
+            ...getYtDlpCookieArgs(),
             '--format', 'bestaudio[abr<=128]',
             '--output', '-',
             url,
@@ -359,6 +379,7 @@ export default class MusicYtdlp
             '--playlist-items',
             '1',
             '--no-warnings',
+            ...getYtDlpCookieArgs(),
             input,
         ]);
         return parseTrackInfo(output, source, this.sources);
@@ -371,6 +392,7 @@ export default class MusicYtdlp
             '--flat-playlist',
             '--no-warnings',
             '--yes-playlist',
+            ...getYtDlpCookieArgs(),
             input,
         ]);
         return parsePlaylistTracks(output, source, this.sources);

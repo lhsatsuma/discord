@@ -26,6 +26,7 @@ import lang from '#includes/lang.ts';
 import log from '#includes/log.ts';
 import model_servers from '#models/server.ts';
 import {
+    MusicAuthenticationRequiredError,
     MusicPlaylistNotSupportedError,
     MusicTrackNotAllowedError,
     MusicTrackNotFoundError,
@@ -103,6 +104,11 @@ export default class music_play extends appSubCommandBase
                 : lang.translate(this.parentName, 'PLAYLIST_QUEUED', [songs.length, songs[0].queue_number]);
             await interaction.editReply(message);
         } catch (error) {
+            if (error instanceof MusicAuthenticationRequiredError) {
+                log.warning(`YouTube requires authentication to resolve music in server ${guildId}: ${error.message}`);
+                await interaction.editReply(lang.translate(this.parentName, 'PLAY_AUTH_REQUIRED'));
+                return true;
+            }
             if (error instanceof MusicPlaylistNotSupportedError) {
                 await interaction.editReply(lang.translate(this.parentName, 'PLAYLIST_NOT_SUPPORTED'));
                 return true;
