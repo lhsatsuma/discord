@@ -54,6 +54,8 @@ Route::middleware(['dashboard.jwt', 'throttle:120,1'])->group(function (): void 
     Route::get('/servers', [AdminConfigController::class, 'servers']);
     Route::get('/servers/{serverId}/config', [AdminConfigController::class, 'show']);
     Route::put('/servers/{serverId}/config', [AdminConfigController::class, 'update']);
+    Route::get('/servers/{serverId}/config/{group}', [AdminConfigController::class, 'showGroup']);
+    Route::put('/servers/{serverId}/config/{group}', [AdminConfigController::class, 'updateGroup']);
     Route::delete('/servers/{serverId}/trivia/answers', [AdminConfigController::class, 'resetTriviaAnswers']);
     Route::get('/servers/{serverId}/trivia/content', [TriviaContentController::class, 'categories']);
     Route::post('/servers/{serverId}/trivia/categories', [TriviaContentController::class, 'storeCategory']);
