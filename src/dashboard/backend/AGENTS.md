@@ -57,7 +57,7 @@ The root `AGENTS.md` describes shared architecture, database conventions, migrat
 
 ## Backend feature ownership
 
-- `AdminConfigController` and its services own per-guild settings and authorization. Settings cover locale, moderation and channel rules, birthdays, memes, voice/welcome behavior, Trivia, Twitch alerts, and Community Court. Keep modular settings writes limited to the requested setting group.
+- `AdminConfigController` and its services own per-guild settings and authorization. Settings cover locale, moderation and channel rules, birthdays, memes, voice/welcome behavior, Trivia, Twitch alerts, and Community Court. Keep modular settings writes limited to the requested setting group; each group controller only accepts and validates its own configuration codes. Adjacent groups' fields are ignored by the dispatcher.
 - `TriviaContentController` and `HangmanContentController` own shared libraries, guild content, and member submissions. Superadmin review and approval operations belong in `SuperadminController` or the relevant content controller.
 - `SuperadminController` also serves process status and app/scheduler logs. Keep log paths and process data bounded and restricted to authorized superadmins.
 - Process metadata comes from Redis keys `ds-bot:app:info` and `ds-bot:scheduler:info` through the `bot_cache` connection. The bot refreshes each record with a 600-second TTL; process status is based on heartbeat freshness, not a PID check on the API host. `BOT_APP_PATH` is used to locate log files, not process metadata.

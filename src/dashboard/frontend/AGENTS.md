@@ -35,7 +35,7 @@ This guide applies to the React/Vite application in `src/dashboard/frontend/`. T
 ## Dashboard feature map
 
 - Public pages include the landing page, User Guide, Administrator Guide, terms, and privacy pages. Signed-in pages include server overview/settings, shared Trivia/game content libraries, Hangman word content, and superadmin review and process/log tools.
-- Per-server settings cover locale, moderation and channel rules, birthdays, memes, voice and welcome messages, Trivia, Twitch alerts, and Community Court. Settings sections save independently through the backend API.
+- Per-server settings cover locale, moderation and channel rules, birthdays, memes, voice and welcome messages, Trivia, Twitch alerts, and Community Court. Settings sections save independently through the backend API; each page submits only its relevant fields via `/servers/${serverId}/config?group={page}`. The locale page sends only `locale` in its payload, without cross-group dependencies such as `trivia_categories`.
 - The landing page displays app and scheduler status/version, active server count, and game category, Trivia question, and Hangman word totals for `en-US` and `pt-BR`. It consumes `/api/public-config`; keep the response type synchronized with Laravel and let the backend own content aggregation and Redis caching.
 - Content administration includes shared Trivia/game categories and questions, Hangman words/hints, member submissions, and superadmin approval/rejection. Follow existing server/admin access checks and do not imply that browser-visible guilds confer backend permission.
 
