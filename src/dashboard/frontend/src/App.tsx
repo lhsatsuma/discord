@@ -57,7 +57,7 @@ const settingsFieldsByPage: Partial<Record<SettingGroup, (keyof Config)[]>> = {
   channels: ['admin_channels', 'forbidden_channels', 'birthday_channels'],
   voice: ['send_voice_update'],
   welcome: ['welcome_message_active', 'welcome_channel_id', 'welcome_message'],
-  locale: ['locale', 'trivia_categories'],
+  locale: ['locale'],
   trivia: ['trivia_categories'],
   twitch: ['twitch_broadcasters', 'twitch_channel_id', 'twitch_notification_message', 'twitch_mention_role_id'],
   court: ['court_channel_id', 'court_vote_hours'],
@@ -403,7 +403,7 @@ function App() {
         payload.forbidden_channels = config.forbidden_channels.filter(id => availableChannelIds.has(id))
         payload.birthday_channels = config.birthday_channels.filter(id => availableChannelIds.has(id))
       }
-      const saveResult = await api<{ ok: boolean; twitch_sync_error?: string | null }>(`/servers/${serverId}/config`, token, {
+      const saveResult = await api<{ ok: boolean; twitch_sync_error?: string | null }>(`/servers/${serverId}/config?group=${page}`, token, {
         method: 'PUT',
         body: JSON.stringify(payload),
       })
